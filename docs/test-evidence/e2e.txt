@@ -1,0 +1,42 @@
+
+Running 36 tests using 2 workers
+
+  -   1 [mobile-android] › tests/e2e/report-pdf.spec.ts:5:1 › รายงานประจำวัน พิมพ์เป็น PDF ภาษาไทยได้ และบันทึก audit การส่งออก
+  -   3 [mobile-android] › tests/e2e/screenshots.spec.ts:7:1 › screens
+  ✓   2 [mobile-android] › tests/e2e/attendance.spec.ts:7:3 › Authentication › Login ด้วยบัญชีไม่ถูกต้อง → แสดงข้อความผิดพลาด (337ms)
+  ✓   4 [mobile-android] › tests/e2e/attendance.spec.ts:13:3 › Authentication › Login ด้วยบัญชีถูกต้อง → หน้าหลักแสดงชื่อ วันที่ และปุ่มลงเวลา (362ms)
+  ✓   5 [desktop] › tests/e2e/attendance.spec.ts:7:3 › Authentication › Login ด้วยบัญชีไม่ถูกต้อง → แสดงข้อความผิดพลาด (372ms)
+  ✓   6 [mobile-android] › tests/e2e/attendance.spec.ts:24:3 › Authentication › บัญชีถูกระงับ → ไม่เข้าหน้าลงเวลา (312ms)
+  ✓   8 [mobile-android] › tests/e2e/attendance.spec.ts:31:3 › Authentication › ไม่มีปุ่มสมัครสมาชิกเอง (228ms)
+  ✓   7 [desktop] › tests/e2e/attendance.spec.ts:13:3 › Authentication › Login ด้วยบัญชีถูกต้อง → หน้าหลักแสดงชื่อ วันที่ และปุ่มลงเวลา (351ms)
+  ✓  10 [desktop] › tests/e2e/attendance.spec.ts:24:3 › Authentication › บัญชีถูกระงับ → ไม่เข้าหน้าลงเวลา (340ms)
+  ✓   9 [mobile-android] › tests/e2e/attendance.spec.ts:38:3 › Authentication › Logout (483ms)
+  ✓  11 [desktop] › tests/e2e/attendance.spec.ts:31:3 › Authentication › ไม่มีปุ่มสมัครสมาชิกเอง (261ms)
+  ✓  12 [mobile-android] › tests/e2e/attendance.spec.ts:53:3 › Check-in › ไม่แสดงว่าสำเร็จจนกว่า Backend ยืนยัน แล้วแสดงเลขอ้างอิง (453ms)
+  ✓  13 [desktop] › tests/e2e/attendance.spec.ts:38:3 › Authentication › Logout (427ms)
+  ✓  14 [mobile-android] › tests/e2e/attendance.spec.ts:76:3 › Check-in › ผู้ใช้ปฏิเสธ GPS → ข้อความแนะนำ และลิงก์ยื่นคำขอลงเวลาด้วยเหตุจำเป็น (428ms)
+  ✓  15 [desktop] › tests/e2e/attendance.spec.ts:53:3 › Check-in › ไม่แสดงว่าสำเร็จจนกว่า Backend ยืนยัน แล้วแสดงเลขอ้างอิง (451ms)
+  ✓  16 [mobile-android] › tests/e2e/attendance.spec.ts:87:3 › Check-in › พิกัดคลาดเคลื่อนสูงทุกครั้ง → ไม่ส่งข้อมูล และแจ้งเกณฑ์ (450ms)
+  ✓  17 [desktop] › tests/e2e/attendance.spec.ts:76:3 › Check-in › ผู้ใช้ปฏิเสธ GPS → ข้อความแนะนำ และลิงก์ยื่นคำขอลงเวลาด้วยเหตุจำเป็น (403ms)
+  ✓  18 [mobile-android] › tests/e2e/attendance.spec.ts:100:3 › Check-in › อินเทอร์เน็ตขัดข้องระหว่างบันทึก → ส่งซ้ำด้วยคีย์เดิม (ไม่บันทึกซ้ำ) (490ms)
+  ✓  19 [desktop] › tests/e2e/attendance.spec.ts:87:3 › Check-in › พิกัดคลาดเคลื่อนสูงทุกครั้ง → ไม่ส่งข้อมูล และแจ้งเกณฑ์ (416ms)
+  ✓  20 [mobile-android] › tests/e2e/attendance.spec.ts:118:3 › Check-in › อยู่นอกสำนักงาน → Backend ขอประเภทภารกิจ → แสดงช่องรายละเอียด (431ms)
+  ✓  21 [desktop] › tests/e2e/attendance.spec.ts:100:3 › Check-in › อินเทอร์เน็ตขัดข้องระหว่างบันทึก → ส่งซ้ำด้วยคีย์เดิม (ไม่บันทึกซ้ำ) (497ms)
+  ✓  22 [mobile-android] › tests/e2e/attendance.spec.ts:131:3 › Check-in › Offline → แสดงสถานะและปิดปุ่มลงเวลา (393ms)
+  ✓  23 [desktop] › tests/e2e/attendance.spec.ts:118:3 › Check-in › อยู่นอกสำนักงาน → Backend ขอประเภทภารกิจ → แสดงช่องรายละเอียด (419ms)
+  ✓  24 [mobile-android] › tests/e2e/attendance.spec.ts:142:3 › Check-in › ยังไม่รับทราบ Privacy Notice → พาไปหน้าประกาศก่อน (475ms)
+  ✓  25 [desktop] › tests/e2e/attendance.spec.ts:131:3 › Check-in › Offline → แสดงสถานะและปิดปุ่มลงเวลา (380ms)
+  ✓  26 [mobile-android] › tests/e2e/attendance.spec.ts:153:3 › สิทธิ์และ PWA › พนักงานทั่วไปไม่เห็นเมนู Dashboard/ตั้งค่า และเข้าหน้าตรงไม่ได้ (386ms)
+  ✓  27 [desktop] › tests/e2e/attendance.spec.ts:142:3 › Check-in › ยังไม่รับทราบ Privacy Notice → พาไปหน้าประกาศก่อน (454ms)
+  ✓  28 [mobile-android] › tests/e2e/attendance.spec.ts:163:3 › สิทธิ์และ PWA › Director เห็นเมนู อนุมัติ และ Dashboard (362ms)
+  ✓  29 [desktop] › tests/e2e/attendance.spec.ts:153:3 › สิทธิ์และ PWA › พนักงานทั่วไปไม่เห็นเมนู Dashboard/ตั้งค่า และเข้าหน้าตรงไม่ได้ (370ms)
+  ✓  30 [mobile-android] › tests/e2e/attendance.spec.ts:170:3 › สิทธิ์และ PWA › มี Web App Manifest, ไอคอน, version.json และ Service Worker ลงทะเบียนสำเร็จ (315ms)
+  ✓  31 [desktop] › tests/e2e/attendance.spec.ts:163:3 › สิทธิ์และ PWA › Director เห็นเมนู อนุมัติ และ Dashboard (398ms)
+  ✓  32 [mobile-android] › tests/e2e/attendance.spec.ts:186:3 › สิทธิ์และ PWA › หน้าเว็บมี Content-Security-Policy ที่จำกัดปลายทาง (237ms)
+  ✓  33 [desktop] › tests/e2e/attendance.spec.ts:170:3 › สิทธิ์และ PWA › มี Web App Manifest, ไอคอน, version.json และ Service Worker ลงทะเบียนสำเร็จ (264ms)
+  ✓  34 [desktop] › tests/e2e/attendance.spec.ts:186:3 › สิทธิ์และ PWA › หน้าเว็บมี Content-Security-Policy ที่จำกัดปลายทาง (213ms)
+  -  36 [desktop] › tests/e2e/screenshots.spec.ts:7:1 › screens
+  ✓  35 [desktop] › tests/e2e/report-pdf.spec.ts:5:1 › รายงานประจำวัน พิมพ์เป็น PDF ภาษาไทยได้ และบันทึก audit การส่งออก (597ms)
+
+  3 skipped
+  33 passed (8.8s)

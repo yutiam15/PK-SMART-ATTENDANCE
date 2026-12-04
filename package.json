@@ -1,0 +1,40 @@
+{
+  "name": "pk-smart-attendance",
+  "private": true,
+  "version": "1.0.0",
+  "description": "PK Smart Attendance – ระบบลงเวลาปฏิบัติราชการและยืนยันพื้นที่ (สำนักตรวจเงินแผ่นดินจังหวัดสิงห์บุรี)",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run tests/unit",
+    "test:db": "vitest run tests/integration",
+    "test:e2e": "playwright test --trace off",
+    "db:local": "bash scripts/local-db.sh",
+    "boundary:sql": "node scripts/boundary-to-sql.mjs data/boundaries/TH-17_singburi_geoboundaries_gbOpen_2023.geojson > supabase/seed/boundary_TH-17.sql"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "exceljs": "^4.4.0",
+    "leaflet": "^1.9.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "pg": "^8.23.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

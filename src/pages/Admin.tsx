@@ -1,0 +1,181 @@
+import { useEffect, useState } from 'react';
+import { sb } from '../lib/supabase';
+import { rpc } from '../lib/api';
+import { useAuth } from '../lib/session';
+import { thaiDateTime, workDateThai, bangkokDateISO } from '../lib/thaiDate';
+import { ROLE_LABEL } from '../lib/labels';
+import { MapView, type MapOffice } from '../components/MapView';
+
+const ROLES = ['EMPLOYEE', 'HR_OFFICER', 'DIRECTOR', 'SYSTEM_ADMIN'];
+const DAYS = [[1, 'จ.'], [2, 'อ.'], [3, 'พ.'], [4, 'พฤ.'], [5, 'ศ.'], [6, 'ส.'], [7, 'อา.']] as const;
+
+export function Admin() {
+  const { status, hasRole, refresh } = useAuth();
+  const isAdmin = hasRole('SYSTEM_ADMIN');
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [settings, setSettings] = useState<any>(null);
+  const [layers, setLayers] = useState<{ province: any; offices: (MapOffice & { id: string; office_code: string; version: number; effective_from: string; effective_to: string | null })[] } | null>(null);
+  const [office, setOffice] = useState({ code: 'HQ', name: '', lat: '', lng: '', radius: '150', from: bangkokDateISO(), boundary: '' });
+  const [users, setUsers] = useState<any[]>([]);
+  const [roles, setRoles] = useState<any[]>([]);
+  const [groups, setGroups] = useState<any[]>([]);
+  const [audit, setAudit] = useState<any[]>([]);
+  const [invite, setInvite] = useState({ email: '', code: '', first: '', last: '', position: '', group: '', role: 'EMPLOYEE' });
+  const [newGroup, setNewGroup] = useState('');
+
+  const report = (r: { ok: boolean; message?: string; code?: string }, ok = 'บันทึกแล้ว') => setMsg({ ok: r.ok, t: r.ok ? (r.message ?? ok) : (r.message ?? r.code ?? 'ไม่สำเร็จ') });
+  const load = () => {
+    sb().from('system_settings').select('*').single().then(({ data }) => setSettings(data));
+    rpc<any>('get_map_layers').then((r) => r.ok && setLayers({ province: r.province, offices: r.offices }));
+    sb().from('work_groups').select('*').order('name').then(({ data }) => setGroups(data ?? []));
+    if (isAdmin) {
+      sb().from('profiles').select('*').order('employee_code').then(({ data }) => setUsers(data ?? []));
+      sb().from('user_roles').select('user_id, role').then(({ data }) => setRoles(data ?? []));
+    }
+    sb().from('audit_logs').select('*').order('id', { ascending: false }).limit(100).then(({ data }) => setAudit(data ?? []));
+  };
+  useEffect(load, [isAdmin]);
+
+  async function saveSettings() {
+    const keys = ['accuracy_threshold_m', 'max_position_age_s', 'clock_skew_flag_s', 'work_start', 'work_end', 'grace_minutes', 'workdays', 'max_speed_kmh',
+      'rate_limit_per_minute', 'correction_window_days', 'backup_approver_id', 'require_mfa_for_privileged', 'reverse_geocoding_enabled', 'privacy_notice_version', 'calendar_note'];
+    const p: Record<string, unknown> = {};
+    keys.forEach((k) => { p[k] = settings[k] === '' ? null : settings[k]; });
+    report(await rpc('admin_update_settings', { p })); load(); void refresh();
+  }
+  async function saveOffice() {
+    let boundary = null;
+    if (office.boundary.trim()) { try { boundary = JSON.parse(office.boundary); } catch { return setMsg({ ok: false, t: 'GeoJSON ของขอบเขตไม่ถูกต้อง' }); } }
+    report(await rpc('admin_save_office', { p_office_code: office.code, p_name: office.name, p_latitude: Number(office.lat), p_longitude: Number(office.lng),
+      p_radius_m: Number(office.radius), p_boundary_geojson: boundary, p_effective_from: office.from }));
+    load();
+  }
+  async function inviteUser() {
+    const { data, error } = await sb().functions.invoke('admin-invite-user', { body: { action: 'invite', email: invite.email, employee_code: invite.code, first_name: invite.first,
+      last_name: invite.last, position: invite.position, work_group_id: invite.group || null, roles: Array.from(new Set(['EMPLOYEE', invite.role])),
+      redirect_to: `${window.location.origin}${import.meta.env.BASE_URL}#/set-password` } });
+    setMsg(error ? { ok: false, t: `เชิญไม่สำเร็จ: ${error.message}` } : { ok: Boolean(data?.ok), t: data?.message ?? 'ส่งคำเชิญแล้ว' });
+    load();
+  }
+  async function setStatus(userId: string, st: string) {
+    const r = await rpc('admin_set_account_status', { p_user: userId, p_status: st });
+    report(r);
+    if (r.ok && st !== 'ACTIVE') await sb().functions.invoke('admin-invite-user', { body: { action: 'ban', user_id: userId } }).catch(() => {});
+    if (r.ok && st === 'ACTIVE') await sb().functions.invoke('admin-invite-user', { body: { action: 'unban', user_id: userId } }).catch(() => {});
+    load();
+  }
+  const S = (k: string, type: 'number' | 'text' | 'time' = 'number') => (
+    <input type={type} value={settings?.[k] ?? ''} disabled={!isAdmin}
+      onChange={(e) => setSettings({ ...settings, [k]: type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })} />
+  );
+
+  return (
+    <>
+      {msg && <div className={`alert ${msg.ok ? 'ok' : 'error'}`} role="status">{msg.t}</div>}
+      {settings && (
+        <section className="card">
+          <h1>ตั้งค่าระบบ {!isAdmin && <span className="hint">(ดูอย่างเดียว)</span>}</h1>
+          <div className="alert warn">{settings.calendar_note}</div>
+          <div className="grid grid-2">
+            <div><label>เกณฑ์ความแม่นยำพิกัด (เมตร)</label>{S('accuracy_threshold_m')}</div>
+            <div><label>อายุพิกัดสูงสุด (วินาที)</label>{S('max_position_age_s')}</div>
+            <div><label>เวลาเริ่มงาน</label>{S('work_start', 'time')}</div>
+            <div><label>เวลาเลิกงาน</label>{S('work_end', 'time')}</div>
+            <div><label>ช่วงเวลาผ่อนผัน (นาที)</label>{S('grace_minutes')}</div>
+            <div><label>วันทำงาน</label><div className="row">{DAYS.map(([d, t]) => (
+              <label key={d} style={{ flex: '0 0 auto', fontWeight: 400 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} disabled={!isAdmin}
+                checked={settings.workdays?.includes(d)} onChange={(e) => setSettings({ ...settings, workdays: e.target.checked ? [...settings.workdays, d].sort() : settings.workdays.filter((x: number) => x !== d) })} /> {t}</label>))}</div></div>
+            <div><label>ความเร็วผิดปกติ (กม./ชม.)</label>{S('max_speed_kmh')}</div>
+            <div><label>เกณฑ์นาฬิกาเครื่องคลาดเคลื่อน (วินาที)</label>{S('clock_skew_flag_s')}</div>
+            <div><label>จำกัดการกดลงเวลา (ครั้ง/นาที)</label>{S('rate_limit_per_minute')}</div>
+            <div><label>ยื่นคำขอแก้ไขย้อนหลังได้ (วัน)</label>{S('correction_window_days')}</div>
+            <div><label>ผู้อนุมัติสำรอง (กรณีรายการของผู้อำนวยการ)</label>
+              <select disabled={!isAdmin} value={settings.backup_approver_id ?? ''} onChange={(e) => setSettings({ ...settings, backup_approver_id: e.target.value || null })}>
+                <option value="">— ไม่กำหนด —</option>{users.filter((u) => u.status === 'ACTIVE').map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></div>
+            <div><label>ฉบับประกาศความเป็นส่วนตัว</label>{S('privacy_notice_version', 'text')}<div className="hint">เปลี่ยนฉบับ = ทุกคนต้องกดรับทราบใหม่</div></div>
+          </div>
+          <label style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} disabled={!isAdmin} checked={settings.require_mfa_for_privileged} onChange={(e) => setSettings({ ...settings, require_mfa_for_privileged: e.target.checked })} /> บังคับ MFA สำหรับผู้บริหาร/ผู้ดูแลระบบ</label>
+          <label style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} disabled={!isAdmin} checked={settings.reverse_geocoding_enabled} onChange={(e) => setSettings({ ...settings, reverse_geocoding_enabled: e.target.checked })} /> แสดงชื่อพื้นที่จาก Reverse Geocoding (Nominatim/OSM — ส่งเฉพาะพิกัด ต้องปฏิบัติตามนโยบายการใช้งาน)</label>
+          {isAdmin && <button className="btn" style={{ marginTop: 10 }} onClick={saveSettings}>บันทึกการตั้งค่า</button>}
+          <p className="hint">นโยบายเก็บรักษาข้อมูล: {settings.retention_policy_approved ? `อนุมัติแล้ว ${settings.retention_days} วัน` : 'ยังไม่อนุมัติ (ระบบจะไม่ลบข้อมูลอัตโนมัติ) — ตั้งค่าโดยผู้ดูแลฐานข้อมูลตาม ADMIN_GUIDE.md'}</p>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>สำนักงานและเขตพื้นที่ (Geofence)</h2>
+        <div className="alert warn">ห้ามใช้พิกัดสมมติในระบบจริง — วัดพิกัดสำนักงานจริงแล้วให้ผู้มีอำนาจกด "ยืนยัน" ก่อนเปิดใช้งาน</div>
+        {layers && <MapView offices={layers.offices} province={layers.province?.geojson} />}
+        {layers?.province && <p className="hint">ขอบเขตจังหวัด: {layers.province.name_th} · {layers.province.version} · {layers.province.license}</p>}
+        <div className="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>พิกัด</th><th>รัศมี</th><th>มีผล</th><th>สถานะ</th><th></th></tr></thead><tbody>
+          {layers?.offices.map((o) => (
+            <tr key={o.id}><td>{o.office_code} v{o.version}</td><td>{o.name}</td><td className="mono">{o.latitude.toFixed(6)}, {o.longitude.toFixed(6)}</td><td>{o.radius_m} ม.{o.boundary ? ' + Polygon' : ''}</td>
+              <td>{workDateThai(o.effective_from)} – {o.effective_to ? workDateThai(o.effective_to) : 'ปัจจุบัน'}</td>
+              <td>{o.is_confirmed ? <span className="badge tone-success">ยืนยันแล้ว</span> : <span className="badge tone-warning">รอยืนยัน</span>}</td>
+              <td>{!o.is_confirmed && <button className="btn small gold" onClick={async () => { report(await rpc('confirm_office', { p_id: o.id }), 'ยืนยันพิกัดแล้ว'); load(); }}>ยืนยัน</button>}</td></tr>
+          ))}
+        </tbody></table></div>
+        {isAdmin && (
+          <div>
+            <h3 style={{ marginTop: 12 }}>เพิ่มสำนักงาน / ย้ายที่ตั้ง (สร้างเวอร์ชันใหม่)</h3>
+            <div className="grid grid-2">
+              <div><label>รหัสสำนักงาน</label><input value={office.code} onChange={(e) => setOffice({ ...office, code: e.target.value })} /></div>
+              <div><label>ชื่อสำนักงาน</label><input value={office.name} onChange={(e) => setOffice({ ...office, name: e.target.value })} /></div>
+              <div><label>ละติจูด (WGS84)</label><input inputMode="decimal" value={office.lat} onChange={(e) => setOffice({ ...office, lat: e.target.value })} /></div>
+              <div><label>ลองจิจูด (WGS84)</label><input inputMode="decimal" value={office.lng} onChange={(e) => setOffice({ ...office, lng: e.target.value })} /></div>
+              <div><label>รัศมี (เมตร)</label><input type="number" value={office.radius} onChange={(e) => setOffice({ ...office, radius: e.target.value })} /></div>
+              <div><label>วันที่มีผล</label><input type="date" value={office.from} onChange={(e) => setOffice({ ...office, from: e.target.value })} /></div>
+            </div>
+            <label>ขอบเขตสำนักงานแบบ Polygon (GeoJSON, ไม่บังคับ)</label>
+            <textarea className="mono" value={office.boundary} onChange={(e) => setOffice({ ...office, boundary: e.target.value })} placeholder='{"type":"Polygon","coordinates":[[[100.1,14.9],...]]}' />
+            <button className="btn" style={{ marginTop: 8 }} onClick={saveOffice} disabled={!office.name || !office.lat || !office.lng}>บันทึก (รอยืนยัน)</button>
+          </div>
+        )}
+      </section>
+
+      {isAdmin && (
+        <section className="card">
+          <h2>บุคลากรและสิทธิ์</h2>
+          <p className="hint">ผู้ดูแลระบบไม่สามารถเปลี่ยนสิทธิ์หรือสถานะของตนเองได้ และไม่มีสิทธิ์อนุมัติรายการลงเวลา</p>
+          <div className="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>กลุ่ม</th><th>บทบาท</th><th>สถานะ</th></tr></thead><tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td>{u.employee_code}</td><td>{u.first_name} {u.last_name}<div className="hint">{u.email}</div></td>
+                <td>{groups.find((g) => g.id === u.work_group_id)?.name ?? '–'}</td>
+                <td>{ROLES.map((r) => {
+                  const has = roles.some((x) => x.user_id === u.id && x.role === r);
+                  return <label key={r} style={{ fontWeight: 400, display: 'block', margin: 0 }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={has} disabled={u.id === status?.profile.id}
+                    onChange={async (e) => { report(await rpc('admin_set_role', { p_user: u.id, p_role: r, p_grant: e.target.checked })); load(); }} /> {ROLE_LABEL[r]}</label>;
+                })}</td>
+                <td><select value={u.status} disabled={u.id === status?.profile.id} onChange={(e) => setStatus(u.id, e.target.value)}>
+                  <option value="ACTIVE">ใช้งาน</option><option value="SUSPENDED">ระงับ</option><option value="DISABLED">ปิดบัญชี</option></select></td>
+              </tr>
+            ))}
+          </tbody></table></div>
+          <h3 style={{ marginTop: 12 }}>เชิญบุคลากรใหม่ (ผ่าน Edge Function ที่ปลอดภัย)</h3>
+          <div className="grid grid-2">
+            <input placeholder="อีเมลราชการ" type="email" value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} />
+            <input placeholder="รหัสบุคลากรภายใน" value={invite.code} onChange={(e) => setInvite({ ...invite, code: e.target.value })} />
+            <input placeholder="ชื่อ" value={invite.first} onChange={(e) => setInvite({ ...invite, first: e.target.value })} />
+            <input placeholder="นามสกุล" value={invite.last} onChange={(e) => setInvite({ ...invite, last: e.target.value })} />
+            <input placeholder="ตำแหน่ง" value={invite.position} onChange={(e) => setInvite({ ...invite, position: e.target.value })} />
+            <select value={invite.group} onChange={(e) => setInvite({ ...invite, group: e.target.value })}><option value="">— กลุ่ม —</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
+            <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
+          </div>
+          <button className="btn" style={{ marginTop: 8 }} disabled={!invite.email || !invite.code || !invite.first || !invite.last} onClick={inviteUser}>ส่งคำเชิญ</button>
+          <h3 style={{ marginTop: 12 }}>กลุ่มตรวจสอบ</h3>
+          <div className="row"><input placeholder="ชื่อกลุ่มใหม่" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
+            <button className="btn" disabled={!newGroup} onClick={async () => { const { error } = await sb().from('work_groups').insert({ organization_id: status?.organization.id, name: newGroup });
+              setMsg(error ? { ok: false, t: error.message } : { ok: true, t: 'เพิ่มกลุ่มแล้ว' }); setNewGroup(''); load(); }}>เพิ่มกลุ่ม</button></div>
+        </section>
+      )}
+
+      <section className="card">
+        <h2>บันทึกการตรวจสอบ (Audit Log) ล่าสุด</h2>
+        <div className="table-wrap"><table><thead><tr><th>เวลา</th><th>การกระทำ</th><th>ประเภท</th><th>รายละเอียด</th></tr></thead><tbody>
+          {audit.map((a) => <tr key={a.id}><td>{thaiDateTime(a.created_at)}</td><td>{a.action}</td><td>{a.entity_type}</td><td className="hint mono" style={{ maxWidth: 420, wordBreak: 'break-all' }}>{JSON.stringify(a.details).slice(0, 240)}</td></tr>)}
+          {audit.length === 0 && <tr><td colSpan={4} className="center muted">ไม่มีสิทธิ์ดู หรือไม่มีรายการ</td></tr>}
+        </tbody></table></div>
+      </section>
+    </>
+  );
+}

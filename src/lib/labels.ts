@@ -1,0 +1,68 @@
+// ข้อความภาษาไทยและสีของสถานะ (แยก Location / Attendance / Work type / Approval)
+export type Tone = 'success' | 'info' | 'warning' | 'danger' | 'neutral' | 'gold';
+
+export const LOCATION_STATUS: Record<string, { label: string; tone: Tone }> = {
+  OFFICE: { label: 'ในสำนักงาน', tone: 'success' },
+  INSIDE_PROVINCE: { label: 'ในจังหวัดสิงห์บุรี (นอกสำนักงาน)', tone: 'info' },
+  OUTSIDE_PROVINCE: { label: 'นอกจังหวัดสิงห์บุรี', tone: 'danger' },
+  LOCATION_UNCERTAIN: { label: 'ยืนยันพื้นที่ไม่ได้แน่ชัด', tone: 'warning' },
+  LOCATION_UNAVAILABLE: { label: 'ไม่มีข้อมูลพิกัด', tone: 'neutral' },
+};
+
+export const ATTENDANCE_STATUS: Record<string, { label: string; tone: Tone }> = {
+  ON_TIME: { label: 'ลงเวลาตามกำหนด', tone: 'success' },
+  LATE: { label: 'ลงเวลาหลังเวลาที่กำหนด', tone: 'warning' },
+  EARLY_LEAVE: { label: 'ออกก่อนเวลาที่กำหนด', tone: 'warning' },
+  LATE_AND_EARLY_LEAVE: { label: 'เข้าหลังเวลา/ออกก่อนเวลา', tone: 'warning' },
+  NOT_CHECKED_IN: { label: 'ยังไม่ลงเวลา', tone: 'neutral' },
+  ON_LEAVE: { label: 'ลาราชการ', tone: 'info' },
+  OFFICIAL_DUTY: { label: 'ไปราชการ', tone: 'info' },
+  PENDING_REVIEW: { label: 'รอตรวจสอบ', tone: 'gold' },
+  NON_WORKING_DAY: { label: 'วันหยุด/ไม่ใช่วันทำงาน', tone: 'neutral' },
+};
+
+export const APPROVAL_STATUS: Record<string, { label: string; tone: Tone }> = {
+  NOT_REQUIRED: { label: 'ไม่ต้องอนุมัติ', tone: 'neutral' },
+  PENDING: { label: 'รอพิจารณา', tone: 'gold' },
+  APPROVED: { label: 'อนุมัติแล้ว', tone: 'success' },
+  REJECTED: { label: 'ไม่อนุมัติ', tone: 'danger' },
+  CANCELLED: { label: 'ยกเลิก', tone: 'neutral' },
+};
+
+export const WORK_TYPES: { value: string; label: string; needsDetail: boolean }[] = [
+  { value: 'OFFICE', label: 'ปฏิบัติงาน ณ สำนักงาน', needsDetail: false },
+  { value: 'AUDIT_FIELD', label: 'ออกตรวจสอบ ณ หน่วยรับตรวจ', needsDetail: true },
+  { value: 'EXTERNAL_MEETING', label: 'ประชุมภายนอกสำนักงาน', needsDetail: true },
+  { value: 'OFFICIAL_TRAVEL', label: 'เดินทางไปราชการ', needsDetail: true },
+  { value: 'OFFSITE', label: 'ปฏิบัติงานนอกสถานที่', needsDetail: true },
+  { value: 'WFH', label: 'ปฏิบัติงานที่บ้าน (Work From Home)', needsDetail: true },
+  { value: 'OTHER', label: 'อื่น ๆ', needsDetail: true },
+];
+export const WORK_TYPE_LABEL: Record<string, string> = {
+  ...Object.fromEntries(WORK_TYPES.map((w) => [w.value, w.label])),
+  LEAVE: 'ลาราชการ',
+};
+
+export const EVENT_TYPE_LABEL: Record<string, string> = { CHECK_IN: 'ลงเวลาเข้า', CHECK_OUT: 'ลงเวลาออก' };
+export const CORRECTION_TYPES: { value: string; label: string }[] = [
+  { value: 'FORGOT', label: 'ลืมลงเวลา' },
+  { value: 'NETWORK_FAILURE', label: 'อินเทอร์เน็ตขัดข้อง' },
+  { value: 'GPS_UNAVAILABLE', label: 'ไม่สามารถอ่านพิกัดได้' },
+  { value: 'WRONG_WORK_TYPE', label: 'ลงเวลาผิดประเภท' },
+  { value: 'OTHER', label: 'เหตุจำเป็นอื่น ๆ' },
+];
+export const CORRECTION_TYPE_LABEL = Object.fromEntries(CORRECTION_TYPES.map((c) => [c.value, c.label]));
+export const ROLE_LABEL: Record<string, string> = {
+  EMPLOYEE: 'บุคลากร', HR_OFFICER: 'เจ้าหน้าที่บริหารงานบุคคล', DIRECTOR: 'ผู้อำนวยการ/ผู้บริหาร', SYSTEM_ADMIN: 'ผู้ดูแลระบบ',
+};
+export const FLAG_LABEL: Record<string, string> = {
+  LATE: 'หลังเวลาที่กำหนด', EARLY_LEAVE: 'ก่อนเวลาเลิกงาน', DEVICE_CLOCK_SKEW: 'นาฬิกาเครื่องไม่ตรงกับเซิร์ฟเวอร์',
+  SPEED_ANOMALY: 'ระยะทาง/เวลาผิดปกติ (รอตรวจสอบ)', NEAR_OFFICE_EDGE: 'ใกล้ขอบเขตสำนักงาน', NEAR_PROVINCE_EDGE: 'ใกล้เส้นเขตจังหวัด',
+  NON_WORKING_DAY: 'วันหยุด', COVERED_BY_ASSIGNMENT: 'มีคำสั่ง/ภารกิจอนุมัติแล้ว', OFFICE_NOT_CONFIGURED: 'ยังไม่ได้ตั้งค่าสำนักงาน',
+  BOUNDARY_NOT_CONFIGURED: 'ยังไม่ได้นำเข้าขอบเขตจังหวัด', CORRECTED: 'แก้ไขตามคำขอที่อนุมัติ',
+};
+export const label = (m: Record<string, { label: string } | string>, k?: string | null) => {
+  if (!k) return '–';
+  const v = m[k];
+  return typeof v === 'string' ? v : v?.label ?? k;
+};

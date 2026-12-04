@@ -1,0 +1,31 @@
+
+ RUN  v5.1.2 /home/user/cb691122-cbg06/work/pk-smart-attendance
+
+ ✓ tests/unit/reports.test.ts > นิยามรายงาน > มีรายงานครบ 8 ประเภท 2ms
+ ✓ tests/unit/reports.test.ts > นิยามรายงาน > พิกัดละเอียดเฉพาะรายงานที่จำเป็น 0ms
+ ✓ tests/unit/reports.test.ts > นิยามรายงาน > สถานะพื้นที่ครบ 5 สถานะ และสถานะไม่มี "ขาดราชการ" 0ms
+ ✓ tests/unit/reports.test.ts > นิยามรายงาน > ชื่อไฟล์ 0ms
+ ✓ tests/unit/reports.test.ts > ส่งออก Excel ภาษาไทย > ไฟล์ Excel อ่านกลับได้และภาษาไทยไม่เพี้ยน 47ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > ใช้ enableHighAccuracy=true, maximumAge=0, timeout=15000 2ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > ลองใหม่เมื่อ Timeout แล้วสำเร็จ 1ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > ลองใหม่เมื่อพิกัดไม่แม่นยำ และคืนค่าแรกที่ผ่านเกณฑ์ 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > ไม่แม่นยำทุกครั้ง → ACCURACY_TOO_LOW พร้อมค่าที่ดีที่สุด 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > ผู้ใช้ปฏิเสธ GPS → หยุดทันที ไม่ลองซ้ำ 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > Timeout ทุกครั้ง → TIMEOUT 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > พิกัดเก่า (cached) → STALE 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > อุปกรณ์ไม่มี Geolocation (โน้ตบุ๊ก/เบราว์เซอร์ไม่รองรับ) → UNSUPPORTED 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > ไม่ใช่ HTTPS → INSECURE_CONTEXT 0ms
+ ✓ tests/unit/geo.test.ts > acquirePosition > แจ้งความคืบหน้าแต่ละครั้ง 1ms
+ ✓ tests/unit/geo.test.ts > haversineM > ระยะทางโดยประมาณถูกต้อง (1 ลิปดาละติจูด ≈ 1,852 ม.) 0ms
+ ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > แสดงปี พ.ศ. และเลขอารบิก 1ms
+ ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > ไม่มีเลขไทย 0ms
+ ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > ข้ามวัน: 17:30Z = 00:30 ของวันถัดไปเวลาไทย 1ms
+ ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > work_date ไม่เลื่อนวันไม่ว่าเครื่องอยู่เขตเวลาใด 0ms
+ ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > แปลงเวลาไทยเป็น UTC 0ms
+ ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > ช่วงเดือน (รวมปีอธิกสุรทิน) 1ms
+
+ Test Files  3 passed (3)
+      Tests  22 passed (22)
+   Start at  22:28:10
+   Duration  549ms (import 63%, tests 20%, transform 14%, worker 3%)
+

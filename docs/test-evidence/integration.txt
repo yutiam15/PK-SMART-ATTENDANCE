@@ -1,0 +1,59 @@
+
+ RUN  v5.1.2 /home/user/cb691122-cbg06/work/pk-smart-attendance
+
+ ✓ tests/integration/attendance.test.ts > Authentication & account > ไม่ได้ login (anon) เรียก RPC ลงเวลาไม่ได้ 3ms
+ ✓ tests/integration/attendance.test.ts > Authentication & account > anon อ่านตารางบุคลากรไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Authentication & account > บัญชีถูกระงับ ลงเวลาไม่ได้และมองไม่เห็นข้อมูลหน่วยงาน 9ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > Frontend เขียน attendance_events โดยตรงไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > ผู้ใช้เปลี่ยน role ของตนเองไม่ได้ (ทั้งตารางตรงและ RPC) 3ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > พนักงานแก้ไข profile/สถานะตนเองโดยตรงไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > พนักงานเห็นเฉพาะข้อมูลของตนเอง 46ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > ผู้ใช้ต่างหน่วยงาน (แม้เป็น Director) มองไม่เห็นข้อมูลข้ามหน่วยงาน 7ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > System Admin (ด้านเทคนิค) ไม่เห็นพิกัด/รายการลงเวลาของบุคลากรอื่น และอนุมัติไม่ได้ 4ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > anon/authenticated เรียกฟังก์ชัน service_* ไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > audit_logs แก้ไข/ลบไม่ได้ แม้ผู้ดูแลฐานข้อมูล 5ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาภายในสำนักงาน → OFFICE, ไม่ต้องอนุมัติ, ใช้เวลาเซิร์ฟเวอร์ 27ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > กดลงเวลาซ้ำ (idempotency key เดิม) → คืนรายการเดิม ไม่สร้างซ้ำ 5ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ส่งคำขอพร้อมกัน 5 คำขอ (คนละ key) → สำเร็จเพียง 1 18ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาออกก่อนลงเวลาเข้า → CHECK_IN_REQUIRED 2ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาออกหลังเวลาเลิกงาน → สรุป ON_TIME; ลงเวลาออกซ้ำไม่ได้ 31ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ภายในจังหวัดแต่นอกสำนักงาน: ต้องระบุประเภทภารกิจ แล้วบันทึกเป็น INSIDE_PROVINCE รออนุมัติ 9ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > มีคำสั่งไปราชการที่อนุมัติแล้ว → ไม่ต้องรออนุมัติ 7ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > นอกจังหวัด: ไม่ปฏิเสธ แต่ต้องมีเหตุผล และรอพิจารณา 6ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > บริเวณเส้นเขตจังหวัด (วงคลาดเคลื่อนทับเส้น) → LOCATION_UNCERTAIN 3ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > บริเวณขอบรัศมีสำนักงาน → LOCATION_UNCERTAIN (ไม่สรุปเด็ดขาด) 3ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > พิกัดคลาดเคลื่อนสูงเกินเกณฑ์ 100 ม. → ACCURACY_TOO_LOW (ไม่บันทึก) 1ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > พิกัดเก่า (อ่านไว้นานกว่า 120 วินาที) → POSITION_STALE 1ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ไม่มีพิกัด (ปฏิเสธ GPS / Timeout / โน้ตบุ๊กไม่มี GPS) → LOCATION_UNAVAILABLE 1ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ปรับเวลาบนอุปกรณ์ (เร็วไป 3 ชม.) → ใช้เวลาเซิร์ฟเวอร์ และติดธง DEVICE_CLOCK_SKEW 3ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาหลังเวลาที่กำหนด → LATE 3ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ออกก่อนเวลา → EARLY_LEAVE 4ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > เดินทางเร็วผิดธรรมชาติ → ธง SPEED_ANOMALY และรอตรวจสอบ (ไม่ใช่หลักฐานทุจริต) 6ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > วันหยุดราชการ → ลงเวลาได้ ติดธง NON_WORKING_DAY 6ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ข้ามวัน: 23:59 และ 00:01 เวลาไทย อยู่คนละ work_date 13ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ต้องรับทราบ Privacy Notice ก่อนลงเวลา 5ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > Rate limiting: เกิน 6 ครั้ง/นาที → RATE_LIMITED 9ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ตรวจ input ฝั่ง server: ค่าพิกัด/ประเภทผิด, LEAVE ลงเวลาไม่ได้ 4ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > ยื่นคำขอลืมลงเวลา (ไม่แก้ข้อมูลต้นฉบับ) 3ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > ยื่นคำขอสำหรับเวลาในอนาคตไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > พนักงานทั่วไป/HR/Admin อนุมัติไม่ได้ 4ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > ไม่อนุมัติต้องมีเหตุผล 2ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > Director อนุมัติ → สร้างรายการ CORRECTION ใหม่, ต้นฉบับไม่ถูกแก้, มี approval record + audit 7ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > Director อนุมัติรายการของตนเองไม่ได้ → ผู้อนุมัติสำรองพิจารณาแทน 4ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > อนุมัติ/ไม่อนุมัติรายการลงเวลาที่รอพิจารณา (นอกจังหวัด) 9ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > Dashboard สำหรับ Director แสดงตัวเลขสรุปและรายบุคคล 3ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > พนักงานดู Dashboard ไม่ได้ แต่ดูรายงานรายบุคคลของตนเองได้ 4ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > รายงานครบ 8 ประเภท 23ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > ยังไม่ลงเวลา ≠ ขาดราชการ (ระบบไม่มีสถานะขาดราชการอัตโนมัติ) 2ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > ตั้งค่าสำนักงานใหม่ต้องยืนยันก่อนมีผล และเก็บประวัติเวอร์ชัน 8ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > ตั้งค่าระบบนอกช่วงที่อนุญาต/คีย์แปลก → ถูกปฏิเสธ; พนักงานแก้ไม่ได้ 2ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > MFA: เมื่อบังคับ MFA ผู้ดูแลที่ยังเป็น aal1 ใช้สิทธิ์ระดับสูงไม่ได้ 6ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > HR บันทึกวันลาให้ผู้อื่นได้ แต่บันทึกให้ตนเองไม่ได้; สรุปเป็น ON_LEAVE 5ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > การเปลี่ยนสิทธิ์และการส่งออกรายงานถูกบันทึก audit 6ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > Retention: ไม่ทำงานจนกว่านโยบายได้รับอนุมัติ; เมื่ออนุมัติแล้วลบพิกัดแต่คงเวลา 3ms
+
+ Test Files  1 passed (1)
+      Tests  50 passed (50)
+   Start at  22:28:10
+   Duration  1.21s (tests 97%, import 2%, transform 1%)
+

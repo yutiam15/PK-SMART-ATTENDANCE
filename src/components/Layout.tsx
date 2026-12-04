@@ -1,0 +1,90 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { NavLink } from 'react-router-dom';
+import { BRAND } from '../branding';
+import { useAuth } from '../lib/session';
+import { useOnline } from '../lib/useOnline';
+import { appEnv } from '../lib/supabase';
+import { ErrorBoundary } from './ErrorBoundary';
+import { applyUpdate, onUpdateAvailable } from '../lib/pwa';
+
+export function Header() {
+  const { status } = useAuth();
+  const base = import.meta.env.BASE_URL;
+  return (
+    <header className="header">
+      <img className="logo" src={`${base}${BRAND.logoSrc}`} alt="โลโก้ PK" />
+      <div className="title">
+        <b>{BRAND.appName}</b>
+        <small>{status?.organization.name_th ?? BRAND.organization}</small>
+      </div>
+      <div className="emblem-slot" title="ตำแหน่งตราสำนักงานการตรวจเงินแผ่นดิน">
+        {BRAND.emblemSrc ? <img src={`${base}${BRAND.emblemSrc}`} alt="ตราสำนักงาน" /> : <span>ตรา<br />สตง.</span>}
+      </div>
+    </header>
+  );
+}
+
+export function Footer() {
+  return (
+    <footer className="footer">
+      <div><b>{BRAND.appName}</b> v{__APP_VERSION__} ({__BUILD_ID__}) · {BRAND.concept}</div>
+      <div>{BRAND.organization} · พัฒนาโดย {BRAND.developer}</div>
+      <div>แผนที่ © ผู้ร่วมให้ข้อมูล OpenStreetMap · ขอบเขตจังหวัด: geoBoundaries (ODbL)</div>
+    </footer>
+  );
+}
+
+function Banners() {
+  const online = useOnline();
+  const { status } = useAuth();
+  const [reg, setReg] = useState<ServiceWorkerRegistration | null>(null);
+  useEffect(() => { const off = onUpdateAvailable(setReg); return () => { off(); }; }, []);
+  const demo = appEnv === 'demo' || status?.organization.is_demo;
+  return (
+    <>
+      {demo && <div className="demo-ribbon" role="note">ระบบสาธิต (DEMO) — ข้อมูลสมมติ ไม่ใช่การลงเวลาทางราชการ</div>}
+      {!online && <div className="offline-bar" role="alert">ออฟไลน์ — ไม่สามารถลงเวลาได้ในขณะนี้ เมื่อกลับมาออนไลน์ให้ลงเวลาหรือยื่นคำขอลงเวลาด้วยเหตุจำเป็น</div>}
+      {reg && (
+        <div className="update-bar" role="status">
+          มีโปรแกรมเวอร์ชันใหม่
+          <button className="btn small gold" onClick={() => applyUpdate(reg)}>อัปเดตตอนนี้</button>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function Nav() {
+  const { hasRole, status } = useAuth();
+  const staff = hasRole('HR_OFFICER') || hasRole('DIRECTOR');
+  const items: [string, string, boolean][] = [
+    ['/', 'ลงเวลา', true],
+    ['/history', 'ประวัติของฉัน', true],
+    ['/corrections', 'คำขอแก้ไข', true],
+    ['/approvals', 'อนุมัติ', Boolean(status?.can_approve)],
+    ['/dashboard', 'Dashboard', staff],
+    ['/reports', 'รายงาน', true],
+    ['/hr', 'วันหยุด/ลา/ภารกิจ', hasRole('HR_OFFICER') || hasRole('SYSTEM_ADMIN')],
+    ['/admin', 'ตั้งค่าระบบ', hasRole('SYSTEM_ADMIN') || hasRole('DIRECTOR')],
+    ['/account', 'บัญชีของฉัน', true],
+  ];
+  return (
+    <nav className="nav" aria-label="เมนูหลัก">
+      {items.filter((i) => i[2]).map(([to, text]) => (
+        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>{text}</NavLink>
+      ))}
+    </nav>
+  );
+}
+
+export function Layout({ children, nav = true }: { children: ReactNode; nav?: boolean }) {
+  return (
+    <div className="app">
+      <Header />
+      <Banners />
+      {nav && <Nav />}
+      <main><ErrorBoundary label="หน้านี้เกิดข้อผิดพลาด">{children}</ErrorBoundary></main>
+      <Footer />
+    </div>
+  );
+}
