@@ -1,9 +1,48 @@
 -- =====================================================================
--- PK Smart Attendance v1.0.1 — ขั้นที่ 1: ตรวจความพร้อม Production (READ-ONLY)
--- วิธีใช้: Supabase Dashboard → SQL Editor → New query → วางทั้งไฟล์ → Run → คัดลอกผลลัพธ์ทั้งตารางส่งกลับ
--- ไฟล์นี้สร้างจากฐานข้อมูลทดสอบที่รัน migration ของ Repository (ค่าลายนิ้วมือ = md5 ของ source ฟังก์ชัน)
--- อ่านอย่างเดียว (SELECT) · ไม่แก้ไขข้อมูล · ไม่แสดงชื่อ-นามสกุล/อีเมล/พิกัดลงเวลาของบุคลากร
+-- PK Smart Attendance v1.0.1 — ชุดที่ 1: สำรองข้อมูล + ตรวจความพร้อมก่อนอัปเกรด
+-- วิธีใช้: Supabase → SQL Editor → New query → วางทั้งไฟล์ → Run → คัดลอกตารางผลทั้งหมดส่งให้ผู้ตรวจ
+-- ส่วนที่ 1 สำรอง: คัดลอกทุกตาราง public + นิยามฟังก์ชัน/Policy ไปไว้ใน schema backup_v100 (ไม่แตะข้อมูลเดิม)
+--   ถ้ามี backup_v100 อยู่แล้ว จะข้าม (ไม่เขียนทับ) · สำเนาไม่เปิดผ่าน API (ตัดสิทธิ์ anon/authenticated)
+-- ส่วนที่ 2 ตรวจ: อ่านอย่างเดียว · ไม่แสดงชื่อ/อีเมล/พิกัดลงเวลาของบุคลากร
+-- ผลที่ต้องได้: แถว 00 "ไม่ตรง 0" · แถว 07 = MISSING=9 · UNCHANGED=19 · V1_0_0=22 · แถว 08 "(ไม่มี — ตรงกับ Repository)"
+-- หยุดถ้า: มี Error สีแดง · แถว 00 ขึ้น "ไม่พบสำเนา" หรือ "ไม่ตรง" มากกว่า 0 · แถว 08 มีรายการ DIFFERENT
 -- =====================================================================
+-- ไฟล์นี้สร้างอัตโนมัติด้วย scripts/build-ops-sets.py — ห้ามแก้ด้วยมือ (แก้ที่ supabase/ops/_src แล้วสร้างใหม่)
+
+-- ส่วนที่ 1: สำรองข้อมูล
+do $$
+declare t record; n int := 0;
+begin
+  if to_regnamespace('backup_v100') is not null then
+    raise notice 'มีสำเนา backup_v100 อยู่แล้ว — ข้ามการสำรอง (ไม่เขียนทับสำเนาเดิม) · ดูผลตรวจแถว 00';
+    return;
+  end if;
+  execute 'create schema backup_v100';
+  for t in select c.relname from pg_class c join pg_namespace s on s.oid = c.relnamespace
+           where s.nspname = 'public' and c.relkind in ('r','p') and c.relname <> 'spatial_ref_sys' order by 1 loop
+    execute format('create table backup_v100.%I as table public.%I', t.relname, t.relname);
+    n := n + 1;
+  end loop;
+  create table backup_v100._functions as
+    select n.nspname as schema, p.proname as name, pg_get_function_identity_arguments(p.oid) as args,
+           pg_get_functiondef(p.oid) as definition, md5(p.prosrc) as fingerprint
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname in ('public','app') and p.prokind = 'f'
+      and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e');
+  create table backup_v100._policies as select * from pg_policies where schemaname = 'public';
+  create table backup_v100._grants as
+    select routine_schema, routine_name, grantee, privilege_type from information_schema.role_routine_grants
+    where routine_schema in ('public','app');
+  create table backup_v100._meta as select now() as taken_at, n as tables_copied, version() as pg_version;
+  execute 'revoke all on schema backup_v100 from public';
+  execute 'revoke all on all tables in schema backup_v100 from public';
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'revoke all on schema backup_v100 from anon, authenticated';
+    execute 'revoke all on all tables in schema backup_v100 from anon, authenticated';
+  end if;
+end $$;
+
+-- ส่วนที่ 2: ตรวจความพร้อม (อ่านอย่างเดียว)
 with exp_v100(sig, md5) as (values
     ('app.audit(p_org uuid, p_action text, p_entity_type text, p_entity_id text, p_details jsonb)','b2b7042522f1942cb81c8d950e01e7f4'),
     ('app.audit_row_change()','92aa1213cdfc2a99599fc3289e14a624'),
@@ -66,6 +105,7 @@ with exp_v100(sig, md5) as (values
     ('app.is_backup_approver()','dde4518686a83dec2b3553b250ad454b'),
     ('app.is_staff_viewer()','454ff7791788fcce898fc2bdb25eb6e0'),
     ('app.is_working_day(p_org uuid, p_date date)','1cf7823cd289e71c781d8c00036f8690'),
+    ('app.mfa_missing_privileged(p_org uuid, p_backup uuid)','02d01e0fd32fae464510988d038c8333'),
     ('app.next_reference(p_date date)','17ea635a25298d2db696dec33693075b'),
     ('app.recompute_daily_summary(p_user uuid, p_date date)','70bd7fbf0f2ab4c1bafabf8941bbe7b7'),
     ('app.recompute_on_calendar_change()','ae3ec7bc718a8c1995fc6fdc0a215467'),
@@ -77,7 +117,7 @@ with exp_v100(sig, md5) as (values
     ('public.admin_set_account_status(p_user uuid, p_status text)','33522a1faadea4fb96c67614ce2dc237'),
     ('public.admin_set_role(p_user uuid, p_role text, p_grant boolean)','605f869f141b7144dd93526495c5d1e1'),
     ('public.admin_update_profile(p_user uuid, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid)','d673a126004b52322b170c1c60193049'),
-    ('public.admin_update_settings(p jsonb)','3357fa987ab9b9dcc6dc33f648c5254f'),
+    ('public.admin_update_settings(p jsonb)','14a32b3978e8c68f53dc0cddd9b37767'),
     ('public.cancel_correction_request(p_id uuid)','5952c17b6635748199284a9bb01e4df7'),
     ('public.confirm_office(p_id uuid, p_note text)','2ffa678236277b3e1496cbc633d1e598'),
     ('public.decide_attendance_event(p_event_id uuid, p_decision text, p_reason text)','d3b8f61ab06b4ec2a5cc72057a599166'),
@@ -108,7 +148,14 @@ with exp_v100(sig, md5) as (values
               else 'DIFFERENT' end as st
   from live l full join exp_v100 a on a.sig = l.sig full join exp_v101 b on b.sig = coalesce(l.sig, a.sig)
 )
-select '01' as no, 'ฐานข้อมูล' as section, 'PostgreSQL / PostGIS' as item,
+select '00' as no, 'สำรองข้อมูล' as section, 'สำเนา backup_v100: ตาราง / แถว / แถวที่ไม่ตรงข้อมูลจริง (คาด 0) / เวลา' as item,
+       case when to_regnamespace('backup_v100') is null then 'ไม่พบสำเนา! (ห้ามทำชุดที่ 2)'
+       else (select count(*)||' ตาราง · '||sum(b)||' แถว · ไม่ตรง '||sum(d)||' · ถ่ายเมื่อ '||(select to_char(taken_at at time zone 'Asia/Bangkok','YYYY-MM-DD HH24:MI')||' น.' from backup_v100._meta)
+             from (select (xpath('/row/b/text()', x))[1]::text::bigint b, (xpath('/row/d/text()', x))[1]::text::bigint d
+                   from (select query_to_xml(format('select (select count(*) from backup_v100.%1$I) b, (select count(*) from (select t::text from backup_v100.%1$I t except all select u::text from public.%1$I u) z) d', c.relname), false, true, '') x
+                         from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='backup_v100' and c.relkind='r' and c.relname not like '\_%'
+                           and to_regclass('public.'||quote_ident(c.relname)) is not null) q) t) end as result
+union all select '01', 'ฐานข้อมูล' as section, 'PostgreSQL / PostGIS' as item,
        current_setting('server_version') || ' / ' || coalesce((select extversion from pg_extension where extname='postgis'), 'ไม่มี PostGIS') as result
 union all select '02', 'ฐานข้อมูล', 'btree_gist พร้อมติดตั้ง (ใช้ใน v1.0.1)',
        coalesce((select 'ติดตั้งแล้ว '||extversion from pg_extension where extname='btree_gist'),
@@ -121,7 +168,7 @@ union all select '05', 'โครงสร้าง', 'จำนวน RLS Polic
 union all select '06', 'โครงสร้าง', 'ประวัติ migration (supabase_migrations)',
        case when to_regclass('supabase_migrations.schema_migrations') is null then 'ไม่มีตารางประวัติ (นำเข้าผ่าน SQL Editor)'
             else (select string_agg(x::text, ', ') from unnest(xpath('//version/text()', query_to_xml('select version from supabase_migrations.schema_migrations order by 1', false, false, ''))) x) end
-union all select '07', 'ฟังก์ชัน', 'สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: UNCHANGED=19 · V1_0_0=22 · MISSING=8)',
+union all select '07', 'ฟังก์ชัน', 'สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: MISSING=9 · UNCHANGED=19 · V1_0_0=22)',
        (select string_agg(st || '=' || n, ' · ' order by st) from (select st, count(*) n from fn group by st) t)
 union all select '08', 'ฟังก์ชัน', 'ฟังก์ชันที่ต่างจาก Repository (DIFFERENT) / ขาด (MISSING) / มีเพิ่ม (EXTRA)',
        coalesce((select string_agg(st||': '||sig, E'\n' order by st, sig) from fn
@@ -166,4 +213,10 @@ union all select '19', 'ความพร้อม v1.0.1', 'ข้อมูล
        (select count(*) from public.office_locations a join public.office_locations b on a.organization_id=b.organization_id and a.office_code=b.office_code and a.id<b.id
           where a.is_confirmed and b.is_confirmed and daterange(a.effective_from,a.effective_to,'[]') && daterange(b.effective_from,b.effective_to,'[]'))||' / '||
        (select count(*) from public.work_assignments w join public.profiles p on p.id=w.approved_by where p.organization_id<>w.organization_id)
+union all select '20', 'MFA (เตรียมไว้ ยังไม่บังคับ)', 'ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (รหัสบุคลากร)',
+       case when to_regclass('auth.mfa_factors') is null then 'n/a'
+       else coalesce((select string_agg(x::text, ', ') from unnest(xpath('//c/text()', query_to_xml($q$
+         select p.employee_code c from public.profiles p where p.status='ACTIVE'
+           and exists (select 1 from public.user_roles r where r.user_id=p.id and r.role in ('DIRECTOR','SYSTEM_ADMIN'))
+           and not exists (select 1 from auth.mfa_factors f where f.user_id=p.id and f.status::text='verified') order by 1$q$, false, false, ''))) x), '(ครบทุกคน)') end
 order by 1;

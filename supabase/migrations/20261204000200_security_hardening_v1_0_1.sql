@@ -6,7 +6,7 @@
 --   * Incremental: ไม่ลบตาราง/ข้อมูลเดิม ไม่ปิด RLS · ข้อมูล audit/การลงเวลาเดิมคงอยู่ทั้งหมด
 --   * Fail-closed: ตรวจสิทธิ์ด้วย coalesce(..., false) / IS DISTINCT FROM ป้องกัน NULL (Three-valued logic)
 --   * ทุก SECURITY DEFINER มี search_path = '' · ทบทวน GRANT/REVOKE ท้ายไฟล์
---   * ก่อนรันบน Production: รัน supabase/ops/v1.0.1_01_precheck.sql และสำรองข้อมูลตาม DATABASE_BACKUP_GUIDE.md
+--   * ก่อนรันบน Production: รันชุดที่ 1 (supabase/ops/set1_backup_and_precheck.sql) ซึ่งสำรองข้อมูลและตรวจความพร้อม
 --   * ย้อนกลับ: supabase/rollback/v1.0.1_to_v1.0.0.sql (ดู ROLLBACK_GUIDE.md)
 -- =====================================================================
 create extension if not exists btree_gist with schema extensions;
@@ -1032,6 +1032,23 @@ end $$;
 -- ---------------------------------------------------------------------
 -- 10) SEC-012: ค่าตั้งระบบ — ช่วงค่าที่ปลอดภัย · ค่าเชิงนโยบายเป็นอำนาจผู้อำนวยการ · Audit ก่อน/หลัง
 -- ---------------------------------------------------------------------
+-- ความพร้อม MFA (ข้อ 1.4): รหัสบุคลากรที่มีสิทธิ์พิเศษ (DIRECTOR / SYSTEM_ADMIN / ผู้อนุมัติสำรอง) ที่ยังไม่มี MFA ที่ยืนยันแล้ว
+-- ใช้ก่อนเปิด "บังคับ MFA" เพื่อไม่ให้ผู้มีสิทธิ์ถูกล็อกออก · อ่าน auth.mfa_factors ด้วย dynamic SQL (ถ้าไม่มีตาราง = ไม่พร้อม)
+create or replace function app.mfa_missing_privileged(p_org uuid, p_backup uuid) returns text[]
+language plpgsql stable security definer set search_path = '' as $$
+declare v text[];
+begin
+  if to_regclass('auth.mfa_factors') is null then return array['(ไม่พบระบบ MFA)']; end if;
+  execute $q$
+    select coalesce(array_agg(p.employee_code order by p.employee_code), '{}')
+    from public.profiles p
+    where p.organization_id = $1 and p.status = 'ACTIVE'
+      and (p.id = $2 or exists (select 1 from public.user_roles r where r.user_id = p.id and r.role in ('DIRECTOR','SYSTEM_ADMIN')))
+      and not exists (select 1 from auth.mfa_factors f where f.user_id = p.id and f.status::text = 'verified')$q$
+    into v using p_org, p_backup;
+  return v;
+end $$;
+
 create or replace function public.admin_update_settings(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1049,6 +1066,7 @@ declare
   v_key text;
   v_changed text[] := '{}';
   v_diff jsonb := '{}';
+  v_missing text[];
 begin
   if v_org is null or not (v_admin or v_dir) then
     return jsonb_build_object('ok', false, 'code', 'NOT_AUTHORIZED', 'message', 'เฉพาะผู้ดูแลระบบหรือผู้อำนวยการ');
@@ -1141,6 +1159,14 @@ begin
   end loop;
   if cardinality(v_changed) = 0 then
     return jsonb_build_object('ok', true, 'changed', '[]'::jsonb, 'message', 'ไม่มีค่าที่เปลี่ยนแปลง');
+  end if;
+  -- เปิดบังคับ MFA ได้เมื่อผู้มีสิทธิ์พิเศษทุกคนตั้ง MFA แล้ว (กันการล็อกตนเอง/ผู้อนุมัติออกจากระบบ)
+  if v_new.require_mfa_for_privileged and not coalesce(v_old.require_mfa_for_privileged, false) then
+    v_missing := app.mfa_missing_privileged(v_org, v_new.backup_approver_id);
+    if cardinality(v_missing) > 0 then
+      return jsonb_build_object('ok', false, 'code', 'MFA_NOT_READY', 'missing', to_jsonb(v_missing),
+        'message', 'ยังเปิดบังคับ MFA ไม่ได้ — บัญชีรหัสต่อไปนี้ยังไม่ได้ตั้ง MFA: ' || array_to_string(v_missing, ', '));
+    end if;
   end if;
 
   update public.system_settings s set
@@ -1489,5 +1515,5 @@ alter default privileges in schema public revoke execute on functions from publi
 
 -- ---------------------------------------------------------------------
 -- 15) คำนวณสรุปรายวันใหม่ตามหลักเกณฑ์ v1.0.1 (ข้อมูลสรุปเป็นข้อมูลคำนวณ ไม่ใช่ต้นฉบับ)
---     ทำในไฟล์ supabase/ops/v1.0.1_03_recompute.sql หลัง migration (ต้อง commit ค่า enum ก่อน)
+--     ทำในชุดที่ 3 (supabase/ops/set3_postcheck.sql) หลัง migration (ต้อง commit ค่า enum ก่อน)
 -- ---------------------------------------------------------------------

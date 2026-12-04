@@ -4,20 +4,34 @@
 > **ไม่ได้ทดสอบบน Supabase Production และอุปกรณ์จริง** — E2E ใช้ Supabase จำลอง (`e2e-mock.supabase.co`) · Integration ใช้ฐานข้อมูลจริงในเครื่องที่จำลอง `auth.uid()`/`auth.jwt()` · ข้อมูลสมมติทั้งหมด
 > หลักฐานดิบอยู่ใน `docs/test-evidence/v1.0.1/` · รายงานรุ่น 1.0.0 ย้ายไปที่ `docs/TEST_REPORT_v1.0.0.md`
 
-## 1. ชุดทดสอบอัตโนมัติ (รันจริง)
+## 1. ชุดทดสอบอัตโนมัติ (รันจริง · รอบ Production Readiness 4–5 ธ.ค. 2569)
 | ชุด | คำสั่ง | ผล | หลักฐาน |
 |---|---|---|---|
+| ช่องโหว่ Dependencies | `npm audit` (หลัก + tools/lint) | **0 vulnerabilities** ทั้งสองชุด (แก้ uuid ด้วย overrides) | `npm_audit.txt` |
+| ESLint | `npm run lint` | **0 error** · 56 warning (ส่วนใหญ่ `any` และ exhaustive-deps ที่ตรวจแล้วว่าตั้งใจ) | `eslint.txt` |
 | Type check (TypeScript strict) | `npm run typecheck` | ผ่าน (exit 0) | `typecheck.txt` |
-| Unit | `npm test` | **22/22 PASS** | `unit.txt` |
-| Integration (DB จริง) | `npm run test:db` | **95/95 PASS** (เดิม 50 + ความปลอดภัย v1.0.1 45) | `integration.txt` |
-| E2E (Pixel 7 จำลอง + Desktop Chrome) | `npm run test:e2e` | **37 PASS · 3 skipped** (กำหนดให้รันเฉพาะ Desktop) · 0 FAIL | `e2e.txt` |
-| Production build | `npm run build` | สำเร็จ | `build.txt` |
-| Secret scan (ซอร์ส + dist) | รูปแบบเดียวกับ CI | ไม่พบคีย์ลับ | `security_secret_scan.txt` |
-| อัปเกรด PWA 1.0.0 → 1.0.1 | Chromium headless | PASS | `T029_T037_pwa_upgrade_1.0.0_to_1.0.1.txt` |
-| วงจรฐานข้อมูล สำรอง → ตรวจ → ติดตั้ง → ตรวจรับ → ย้อนกลับ → ติดตั้งซ้ำ | `supabase/ops/*` บนฐานข้อมูลรุ่น 1.0.0 | P01–P12 PASS ทั้งสองรอบ · ข้อมูลครบ | `db_upgrade_cycle_local.txt` |
-| Bootstrap ผู้ดูแลระบบ A / B / ย้อนกลับ | `v1.0.1_04_…` | PASS | `bootstrap_admin_options_local.txt` |
+| Unit (รวม Edge Function 10 กรณี) | `npm test` | **32/32 PASS** | `unit.txt` |
+| Edge Function: Deno type check + runtime smoke | `deno check` · `deno run` | exit 0 · OPTIONS 200 · origin อื่น 403 · ไม่มี JWT 401 | `edge_function_deno_check.txt` |
+| Integration (PostgreSQL 16 + PostGIS จริง) | `npm run test:db` | **111/111 PASS** (รวมความเข้ากันได้ Frontend 1.0.0 ↔ DB 1.0.1 10 กรณี · MFA readiness · ชุด SQL + กู้ข้อมูล 4 กรณี) | `integration.txt` |
+| E2E (Pixel 7 + Desktop Chrome + หน้าจอ 5 ขนาด) | `npm run test:e2e` | **48 PASS · 8 skipped** (กำหนดให้รันเฉพาะโปรเจกต์ desktop) · 0 FAIL | `e2e.txt`, `screens/` |
+| Service Worker / Cache หลัง Login จริง | E2E `pwa-cache-responsive.spec.ts` | Cache มีเฉพาะไฟล์ Static same-origin · ไม่มี API/Auth/Edge/แผนที่ · ไม่มีพิกัด/ชื่อ/เลขอ้างอิงใน Cache หรือ Storage · Logout ล้าง session | `e2e.txt` |
+| ชุด SQL 1→2→3→4→5→2→3 + กู้ข้อมูล | `scripts/ops-cycle-test.sh` บนฐาน v1.0.0 (ตัวอย่าง + สร้างใหม่จาก commit 8a8c5df) | **33/33 PASS** ทั้งสองฐาน | `ops_sets_cycle.txt` |
+| Production build จาก `release/v1.0.1` | `npm run build` + ตรวจรูปแบบ Variables | สำเร็จ · version 1.0.1 · ตัวตรวจปฏิเสธ `sb_secret_` | `build.txt` |
+| Secret scan (ซอร์ส + dist) | `scripts/scan-secrets.mjs` | ไม่พบคีย์ลับ · ทดสอบว่าจับ service_role JWT (base64url) และ `sb_secret_` ได้จริง | `security_secret_scan.txt` |
+| อัปเกรด PWA 1.0.0 → 1.0.1 | Chromium headless (รอบก่อน) | PASS | `T029_T037_pwa_upgrade_1.0.0_to_1.0.1.txt` |
 | ยืนยันช่องโหว่บนรุ่น 1.0.0 (ก่อนแก้) | SEC-001, SEC-005 | ยืนยันว่ามีช่องโหว่จริง | `SEC-001_SEC-005_v1.0.0_reproduction.txt` |
-| Lint (ESLint) | — | **ไม่ได้ทำ** — Repository ยังไม่มี ESLint (การเพิ่ม dependency ต้องได้รับอนุมัติ) | — |
+| (ประวัติ) วงจรฐานข้อมูลด้วยไฟล์ชุดเก่า `v1.0.1_0x` / Bootstrap A+B | — | ถูกแทนด้วยชุดใหม่ข้างต้น | `db_upgrade_cycle_local.txt`, `bootstrap_admin_options_local.txt` |
+
+### ข้อบกพร่องที่พบและแก้ในรอบนี้ (ทดสอบซ้ำแล้ว)
+| ข้อบกพร่อง | ผลกระทบ | การแก้ | ทดสอบซ้ำ |
+|---|---|---|---|
+| CI ตรวจ service_role JWT ด้วย `base64 -d` (ไม่รองรับ base64url) | อาจไม่จับคีย์ลับบางรูปแบบ | `scripts/scan-secrets.mjs` + `check-frontend-config.mjs` | `security_secret_scan.txt` |
+| เปิด “บังคับ MFA” ได้ทั้งที่ผู้มีสิทธิ์พิเศษยังไม่ตั้ง MFA | เสี่ยงล็อกผู้อำนวยการ/ผู้ดูแลระบบออก | ตัวป้องกัน `MFA_NOT_READY` (ข้อ 1.4) | Integration + `ops_sets_cycle.txt` |
+| Edge Function ไม่ได้ตั้ง `ALLOWED_ORIGIN` แล้วยังตอบคำขอ | CORS เปิดกว้างเกินจำเป็น | fail-closed (500) | Unit edge |
+| ข้อผิดพลาดหน้าหนึ่งค้างทุกหน้าจนกด “ลองอีกครั้ง” (ErrorBoundary ไม่ reset เมื่อเปลี่ยนเมนู) | ผู้ใช้เข้าใจว่าระบบล่ม | reset ตามเส้นทาง | E2E “ความทนทานของหน้าจอ” + หน้าจอ 5 ขนาด |
+| หน้าอนุมัติล้มเมื่อเซิร์ฟเวอร์ตอบรูปแบบข้อผิดพลาด | หน้าว่าง | ตรวจรูปแบบผลลัพธ์ แสดงข้อความ | E2E เดียวกัน |
+| `tsc` ไม่ผ่านเพราะ import `.ts` ของ Edge Function ในชุดทดสอบ | CI typecheck ล้ม | `allowImportingTsExtensions` | `typecheck.txt` |
+| ESLint: ตัวแปรไม่ใช้ใน scan-secrets | lint ล้ม | แก้ชื่อ | `eslint.txt` |
 
 ## 2. กรณีทดสอบ T001–T040
 | รหัส | กรณี | สถานะ | หลักฐาน / ชุดทดสอบ | หมายเหตุ |
@@ -51,14 +65,14 @@
 | T027 | ส่งออกรายงาน | PASS | Unit Excel + E2E PDF + Integration `REPORT_EXPORT` | |
 | T028 | ติดตั้ง PWA | NOT TESTED | อัตโนมัติ: Manifest/ไอคอน/Service Worker ผ่าน | การติดตั้งบนอุปกรณ์จริง → UAT |
 | T029 | อัปเดตแอปรุ่นเดิม | PASS | `T029_T037…txt` | Chromium headless ไม่ใช่อุปกรณ์จริง |
-| T030 | มือถือ | NOT TESTED | E2E Pixel 7 จำลองผ่าน | → UAT |
-| T031 | แท็บเล็ต | NOT TESTED | — | → UAT |
-| T032 | โน้ตบุ๊ก | NOT TESTED | E2E Desktop Chrome จำลองผ่าน | → UAT |
+| T030 | มือถือ | NOT TESTED | E2E Pixel 7 + ขนาด S25 Ultra 412×915 / iPhone 390×844 จำลองผ่าน (ไม่ล้นแนวนอนทุกเมนู) | อุปกรณ์จริง → `UAT_DEVICES.md` |
+| T031 | แท็บเล็ต | NOT TESTED | ขนาด Android tablet 800×1280 / iPad 820×1180 จำลองผ่าน | อุปกรณ์จริง → `UAT_DEVICES.md` |
+| T032 | โน้ตบุ๊ก | NOT TESTED | ขนาด 1366×768 จำลองผ่าน | Windows จริง → `UAT_DEVICES.md` |
 | T033 | อินเทอร์เน็ตขัดข้อง | PASS | E2E “Offline → ปิดปุ่ม” + “ขัดข้องระหว่างบันทึก → ส่งอีกครั้ง” | ไม่สร้างรายการย้อนหลังจาก Offline |
 | T034 | ไม่มีขอบเขตจังหวัด | PASS | Integration T034 | |
 | T035 | พิกัดสำนักงานยังไม่ยืนยัน | PASS | Integration T035 + E2E T035 | |
 | T036 | ส่งคำขอพร้อมกัน | PASS | Integration T011/T036 (5 คำขอ) | |
-| T037 | การจัดการ Cache | PASS | cache มีเฉพาะไฟล์ same-origin · API ถูก cache 0 · cache รุ่นเก่าถูกลบ | ระหว่างทดสอบไม่ได้ login จึงไม่มีคำขอ API เกิดขึ้น ข้อสรุปเรื่อง API อาศัยโค้ด SW ที่ข้าม cross-origin |
+| T037 | การจัดการ Cache | PASS | หลัง Login + ลงเวลา + Dashboard + รายงาน: cache มีเฉพาะไฟล์ Static same-origin · API/Auth ถูก cache 0 · cache รุ่นเก่าถูกลบ | Supabase จำลอง · Chromium (ไม่ใช่ Safari) |
 | T038 | ยกเลิก Session | PASS | Integration T003/T038: Session เดิมของบัญชีที่ถูกระงับเรียกข้อมูลไม่ได้ | การ ban ใน Supabase Auth ผ่าน Edge Function ยังไม่ทดสอบบน Production |
 | T039 | สิทธิผู้อนุมัติสำรอง | PASS | Integration SEC-002 (4 กรณี) | |
 | T040 | Security Regression | PASS | anon เรียก RPC ไม่ได้ · search_path · RLS ทุกตาราง + ชุด v1.0.0 ทั้งหมด | |
@@ -71,12 +85,14 @@
 | NOT TESTED | **4** (T028, T030, T031, T032 — อุปกรณ์จริง) |
 | รวม | **40** |
 
-## 3. การตรวจบน Production — BLOCKED
-| รายการ | สถานะ | เหตุ |
+## 3. การตรวจบน Production — BLOCKED (รอเจ้าของโครงการ)
+| รายการ | สถานะ | เหตุ / วิธีปลดล็อก |
 |---|---|---|
-| Precheck / Apply / Postcheck บน `ldtzsacbkaoolyyvfyhw` | BLOCKED | เครือข่ายของเซสชันพัฒนาเข้าถึง Supabase ไม่ได้ และต้องได้รับอนุมัติจากเจ้าของโครงการ |
-| เปิด https://yutiam15.github.io/PK-SMART-ATTENDANCE/ | BLOCKED | `github.io` ถูกปิดกั้นจากเครือข่ายของเซสชันพัฒนา |
-| ตรวจ GitHub Actions Variables | BLOCKED | API ตอบ 403 |
+| ชุด SQL 1–4 บน `ldtzsacbkaoolyyvfyhw` | BLOCKED | เซสชันพัฒนาไม่มีสิทธิ์/เครือข่ายเข้าถึง Supabase — เจ้าของโครงการทำตาม `OWNER_RUNBOOK.md` แล้วส่งผลขั้น 1 และ 4 |
+| Deploy Edge Function | BLOCKED | ต้องมี secret `SUPABASE_ACCESS_TOKEN` และการกดรันของเจ้าของโครงการ |
+| เปิด https://yutiam15.github.io/PK-SMART-ATTENDANCE/ | BLOCKED | `github.io` ถูกปิดกั้นจากเครือข่ายเซสชันพัฒนา |
+| GitHub Actions Variables | ตรวจทางอ้อม | API ตอบ 403 → งาน `build` บน PR แสดงตาราง “ตรวจ GitHub Variables” แทน |
+| ทดสอบ Restore จาก Backup ของ Supabase (ระดับ Project) | NOT TESTED | ต้องใช้แผน Pro/PITR · ทดสอบแล้วเฉพาะการกู้ภายในฐานข้อมูล (`backup_v100`) |
 
 ## 4. UAT บนอุปกรณ์จริง
-ขั้นตอนและแบบบันทึกผล: [ACCEPTANCE_CHECKLIST.md](ACCEPTANCE_CHECKLIST.md) ส่วน C
+ฉบับย่อ 5 อุปกรณ์: [UAT_DEVICES.md](UAT_DEVICES.md) · ฉบับเต็ม: [ACCEPTANCE_CHECKLIST.md](ACCEPTANCE_CHECKLIST.md) ส่วน C · **ยังไม่ได้ทดสอบบนอุปกรณ์จริงทุกเครื่อง (NOT TESTED)**

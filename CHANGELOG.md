@@ -8,7 +8,7 @@
 - SEC-002 ผู้อนุมัติสำรองต้อง ACTIVE + หน่วยงานเดียวกัน + MFA ตามนโยบาย · SEC-003 ตรวจ GPS/เวลา/ความผิดปกติเข้ม · SEC-004 คำขอแก้ไขตรวจเจ้าของ/ลำดับเวลา/ธงพิจารณา · SEC-006 Edge Function ตรวจสิทธิ์ตามหน่วยงาน + ขั้นตอน Bootstrap · SEC-007 เลือกสำนักงานที่ครอบคลุมจริง · SEC-008 รออนุมัติวันนี้/สะสม · SEC-009 หลักเกณฑ์สถานะเดียวกัน + `NOT_APPROVED` · SEC-010 Input validation ทุก RPC · SEC-011 รายการที่มีผล/ลำดับเวลา · SEC-012 ช่วงค่าปลอดภัย + แยกอำนาจผู้อำนวยการ/ผู้ดูแลระบบ · SEC-013 กันเวอร์ชันพิกัดซ้อน/ซ้ำ ยืนยันโดยผู้อำนวยการ · SEC-014 Audit ครบพร้อมค่าก่อน/หลัง
 - เพิ่ม: ตัดสิทธิ์ execute จาก PUBLIC/anon ทุกฟังก์ชัน · ปฏิเสธ Secret/service_role key ที่หน้าเว็บและใน CI · สแกน `dist/`
 ### ฐานข้อมูล
-- Migration `20261204000100` (enum) และ `20261204000200` (แพตช์) · ชุดคำสั่ง `supabase/ops/` (สำรอง/ตรวจก่อน/ติดตั้ง/ตรวจรับ/Bootstrap) · `supabase/rollback/`
+- Migration `20261204000100` (enum) และ `20261204000200` (แพตช์) · ชุดคำสั่ง `supabase/ops/` (ชุดที่ 1–5 + กู้ข้อมูล) · `supabase/rollback/`
 ### หน้าจอ
 - หน้าหลัก: ชื่อหน่วยงาน สถานะพื้นที่ ระยะ ความแม่นยำ คำเตือนตั้งค่าไม่ครบ · Dashboard: 15 ตัวชี้วัด แตะดูรายชื่อ · ตั้งค่า: แยกค่าเชิงนโยบาย (★) ปุ่มยืนยันพิกัดของผู้อำนวยการ เหตุผลย้อนหลัง · อนุมัติ: แสดงธงพิจารณา
 - รองรับ `VITE_SUPABASE_PUBLISHABLE_KEY`
@@ -16,6 +16,14 @@
 - เวอร์ชัน 1.0.1 · ทดสอบอัปเกรดจาก 1.0.0: แจ้งอัปเดต ล้าง cache เก่า ไม่ cache API
 ### ทดสอบ
 - Unit 22 · Integration 95 (เพิ่ม 45) · E2E 37 (+3 skipped) — ผ่านทั้งหมดในสภาพแวดล้อมทดสอบ · อุปกรณ์จริง NOT TESTED
+### Production Readiness (4–5 ธ.ค. 2569)
+- ข้อ 1.4 เตรียม MFA: ตัวป้องกัน `MFA_NOT_READY` (เปิดบังคับไม่ได้จนผู้มีสิทธิ์พิเศษทุกคนตั้ง MFA) · หน้า บัญชีของฉัน แสดงจำนวนอุปกรณ์ + เพิ่มอุปกรณ์สำรอง
+- ข้อ 1.3 ESLint (เครื่องมือแยกใน `tools/lint`) + `npm audit` ใน CI · แก้ช่องโหว่ uuid (overrides) → 0 vulnerabilities
+- Edge Function: แยก `handler.ts` ทดสอบได้ · fail-closed เมื่อไม่ตั้ง `ALLOWED_ORIGIN` · Workflow Deploy แบบกดรันเอง + Smoke test
+- CI: ตัวสแกนคีย์ลับรองรับ base64url · ตรวจรูปแบบ Variables · Build บน PR (ไม่ Deploy) · ตรวจว่าชุด SQL ตรงกับ migration + ทดสอบวงจรชุด 1–5 ทุกครั้ง
+- ชุด SQL ใหม่สำหรับโทรศัพท์ `supabase/ops/set1…set5` + `restore_1/2` (แทน `v1.0.1_0x`) · ทางเลือก B เท่านั้น · `OWNER_RUNBOOK.md`, `UAT_DEVICES.md`
+- แก้: ErrorBoundary ไม่ reset เมื่อเปลี่ยนเมนู · หน้าอนุมัติล้มเมื่อได้ผลลัพธ์ผิดรูปแบบ · tsc import `.ts`
+- ทดสอบ: Unit 32 · Integration 111 · E2E 48 (+8 skipped) · ชุด SQL 33/33 — ผ่านทั้งหมดในสภาพแวดล้อมทดสอบ · อุปกรณ์จริง/Production ยังไม่ได้ทดสอบ
 ### Breaking changes
 - ค่าเชิงเทคนิคต้องเป็น SYSTEM_ADMIN · ค่าเชิงนโยบายและการยืนยันพิกัดต้องเป็น DIRECTOR
 - `admin_save_office(…, p_reason)` · `confirm_office(uuid, p_note)` · `record_attendance` ต้องมี `p_client_time`

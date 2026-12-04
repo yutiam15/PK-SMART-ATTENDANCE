@@ -4,8 +4,8 @@
 
 ## วิธีที่ 1 — Snapshot ภายในฐานข้อมูล (ทำได้จากโทรศัพท์ · ใช้ก่อนอัปเกรดทุกครั้ง)
 1. เปิด [SQL Editor](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/sql/new)
-2. เปิดไฟล์ [`supabase/ops/v1.0.1_00_backup_snapshot.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/v1.0.1_00_backup_snapshot.sql) → ปุ่ม Copy raw file → วางใน SQL Editor → **Run**
-3. ผลที่คาดหวัง: ตารางรายชื่อตาราง ทุกแถวคอลัมน์ `same` = `true` และมี `_functions`, `_policies`
+2. เปิดไฟล์ชุดที่ 1 [`supabase/ops/set1_backup_and_precheck.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set1_backup_and_precheck.sql) → ปุ่ม Copy raw file → วางใน SQL Editor → **Run** (สำรอง + ตรวจความพร้อมในครั้งเดียว)
+3. ผลที่คาดหวัง: แถว 00 = `… ตาราง · … แถว · ไม่ตรง 0 · ถ่ายเมื่อ …` (ตรวจทุกแถวของทุกตารางว่าสำเนาเนื้อหาตรงกับข้อมูลจริง ไม่ใช่แค่จำนวน)
 4. ตรวจภายหลัง: `select * from backup_v100._meta;` → เห็นเวลาที่สำรอง
 - สำเนาอยู่ใน schema `backup_v100` ซึ่ง **ไม่ถูกเปิดผ่าน API** (ตัดสิทธิ์ anon/authenticated) · สคริปต์ไม่เขียนทับสำเนาเดิม
 - ข้อจำกัด: อยู่ในฐานข้อมูลเดียวกัน ถ้า Project เสียหายสำเนาก็เสียด้วย → ใช้ร่วมกับวิธีที่ 2 หรือ 3
@@ -36,5 +36,10 @@ npx supabase db dump --linked --data-only -f pksa_data_$(date +%Y%m%d).sql
 | สถานการณ์ | วิธี |
 |---|---|
 | ฟังก์ชัน/สิทธิ์หลังอัปเกรดผิดพลาด (ข้อมูลไม่เสียหาย) | `ROLLBACK_GUIDE.md` (ไม่ต้องกู้ข้อมูล) |
-| ข้อมูลบางตารางเสียหาย | ติดต่อผู้พัฒนาเพื่อเขียนคำสั่งคืนจาก `backup_v100.<ตาราง>` เป็นรายกรณี (ห้าม truncate ตารางจริงเอง) |
+| แถวข้อมูลหาย (ลบโดยไม่ตั้งใจ) | 1) [`restore_1_preview.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/restore_1_preview.sql) อ่านอย่างเดียว → ดูคอลัมน์ “หาย” 2) เมื่อผู้ตรวจยืนยัน [`restore_2_missing_rows.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/restore_2_missing_rows.sql) → เพิ่มเฉพาะแถวที่หาย (เรียงตาม Foreign Key, ไม่แก้/ไม่ลบแถวที่มี, บันทึก Audit `DATA_RESTORE`) → ผล “หาย = 0” ทุกตาราง · ห้าม truncate ตารางจริงเอง |
+| แถวถูกแก้ไขเนื้อหา (คอลัมน์ “ต่าง”) | ไม่กู้ทับอัตโนมัติ (อาจเป็นการแก้ไขปกติ) — ผู้ตรวจพิจารณารายกรณี |
 | ทั้ง Project เสียหาย | กู้จาก Backup ของ Supabase (วิธีที่ 2) หรือไฟล์ (วิธีที่ 3) ตามคำแนะนำ Supabase |
+
+## หลักฐานการทดสอบกู้คืน (ในเครื่อง ไม่ใช่ Production)
+- `docs/test-evidence/v1.0.1/ops_sets_cycle.txt` — ลบแถวลงเวลา/Audit/พิกัด/การรับทราบ Privacy แบบ superuser แล้วกู้คืน: หาย = 0 และเนื้อหาตรงกับสำเนาทุกแถว
+- `tests/integration/ops_sets.test.ts` — กู้ลงเวลา + คำขอแก้ไข + อนุมัติ + วันลา + Audit (รวมวงจร Foreign Key ลงเวลา↔คำขอแก้ไข) จากสำเนาที่มีโครงสร้างแบบ v1.0.0

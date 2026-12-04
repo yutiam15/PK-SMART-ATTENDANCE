@@ -1,9 +1,12 @@
 -- =====================================================================
--- PK Smart Attendance v1.0.1 — ขั้นที่ 3: คำนวณสรุปรายวันใหม่ + ตรวจรับหลังติดตั้ง
--- วิธีใช้: SQL Editor → New query → วางทั้งไฟล์ → Run → คัดลอกผลลัพธ์ส่งกลับ (ทุกแถวควรเป็น PASS)
--- ไฟล์นี้สร้างจากฐานข้อมูลทดสอบที่รัน migration ของ Repository (ค่าลายนิ้วมือ = md5 ของ source ฟังก์ชัน)
--- อ่านอย่างเดียว (SELECT) · ไม่แก้ไขข้อมูล · ไม่แสดงชื่อ-นามสกุล/อีเมล/พิกัดลงเวลาของบุคลากร
+-- PK Smart Attendance v1.0.1 — ชุดที่ 3: คำนวณสรุปรายวันใหม่ + ตรวจรับหลังติดตั้ง
+-- วิธีใช้: SQL Editor → New query → วางทั้งไฟล์ → Run → คัดลอกตารางผลทั้งหมดส่งให้ผู้ตรวจ
+-- ส่วนที่ 1 แก้ไขข้อมูลคำนวณเท่านั้น: คำนวณ attendance_daily_summary ใหม่ตามหลักเกณฑ์ v1.0.1
+--   (ไม่แตะข้อมูลต้นฉบับ: ลงเวลา / อนุมัติ / Audit) · รันซ้ำได้
+-- ส่วนที่ 2 ตรวจ (อ่านอย่างเดียว): ฟังก์ชัน, RLS, Policy, สิทธิ์ anon, ข้อมูลไม่หายเมื่อเทียบสำเนา
+-- ผลที่ต้องได้: ทุกแถว PASS (แถว INFO เป็นข้อมูลประกอบ) · หยุดถ้า: มี FAIL แม้แถวเดียว → ส่งผลให้ผู้ตรวจ
 -- =====================================================================
+-- ไฟล์นี้สร้างอัตโนมัติด้วย scripts/build-ops-sets.py — ห้ามแก้ด้วยมือ (แก้ที่ supabase/ops/_src แล้วสร้างใหม่)
 do $$ declare r record; begin
   for r in select user_id, work_date from public.attendance_daily_summary loop
     perform app.recompute_daily_summary(r.user_id, r.work_date);
@@ -30,6 +33,7 @@ with exp_v101(sig, md5) as (values
     ('app.is_backup_approver()','dde4518686a83dec2b3553b250ad454b'),
     ('app.is_staff_viewer()','454ff7791788fcce898fc2bdb25eb6e0'),
     ('app.is_working_day(p_org uuid, p_date date)','1cf7823cd289e71c781d8c00036f8690'),
+    ('app.mfa_missing_privileged(p_org uuid, p_backup uuid)','02d01e0fd32fae464510988d038c8333'),
     ('app.next_reference(p_date date)','17ea635a25298d2db696dec33693075b'),
     ('app.recompute_daily_summary(p_user uuid, p_date date)','70bd7fbf0f2ab4c1bafabf8941bbe7b7'),
     ('app.recompute_on_calendar_change()','ae3ec7bc718a8c1995fc6fdc0a215467'),
@@ -41,7 +45,7 @@ with exp_v101(sig, md5) as (values
     ('public.admin_set_account_status(p_user uuid, p_status text)','33522a1faadea4fb96c67614ce2dc237'),
     ('public.admin_set_role(p_user uuid, p_role text, p_grant boolean)','605f869f141b7144dd93526495c5d1e1'),
     ('public.admin_update_profile(p_user uuid, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid)','d673a126004b52322b170c1c60193049'),
-    ('public.admin_update_settings(p jsonb)','3357fa987ab9b9dcc6dc33f648c5254f'),
+    ('public.admin_update_settings(p jsonb)','14a32b3978e8c68f53dc0cddd9b37767'),
     ('public.cancel_correction_request(p_id uuid)','5952c17b6635748199284a9bb01e4df7'),
     ('public.confirm_office(p_id uuid, p_note text)','2ffa678236277b3e1496cbc633d1e598'),
     ('public.decide_attendance_event(p_event_id uuid, p_decision text, p_reason text)','d3b8f61ab06b4ec2a5cc72057a599166'),
@@ -62,8 +66,25 @@ with exp_v101(sig, md5) as (values
   select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(p.prosrc) as md5, p.oid
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+), pk as (
+  select c.relname, array_agg(quote_ident(a.attname) order by k.ord) cols
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+  join pg_index i on i.indrelid = c.oid and i.indisprimary
+  cross join lateral unnest(i.indkey) with ordinality k(attnum, ord)
+  join pg_attribute a on a.attrelid = c.oid and a.attnum = k.attnum
+  where c.relkind = 'r' and to_regclass('backup_v100.' || quote_ident(c.relname)) is not null
+  group by c.relname
+), lost as (
+  select relname, (xpath('/row/n/text()', query_to_xml(format('select count(*) n from backup_v100.%I b where not exists (select 1 from public.%I p where (%s) = (%s))',
+           relname, relname, (select string_agg('p.'||x, ',') from unnest(cols) x), (select string_agg('b.'||x, ',') from unnest(cols) x)), false, true, '')))[1]::text::bigint n
+  from pk
+), changed as (   -- เทียบเฉพาะคอลัมน์ที่มีในสำเนา (คอลัมน์ใหม่ของ v1.0.1 ไม่นับ)
+  select pk.relname, (xpath('/row/n/text()', query_to_xml(format('select count(*) n from (select %2$s from backup_v100.%1$I except all select %2$s from public.%1$I) z',
+           pk.relname, (select string_agg(quote_ident(a.attname), ',' order by a.attnum) from pg_attribute a
+                        where a.attrelid = to_regclass('backup_v100.' || quote_ident(pk.relname)) and a.attnum > 0 and not a.attisdropped)), false, true, '')))[1]::text::bigint n
+  from pk where pk.relname in ('attendance_events','approval_records','audit_logs','attendance_attempts','privacy_notice_acknowledgements')
 ), chk(no, item, ok, detail) as (
-  select 'P01', 'ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (47)',
+  select 'P01', 'ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48)',
          not exists (select 1 from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5),
          coalesce((select string_agg(e.sig, ', ') from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5), 'ครบ')
   union all select 'P02', 'ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง',
@@ -82,9 +103,28 @@ with exp_v101(sig, md5) as (values
   union all select 'P09', 'สถานะ NOT_APPROVED พร้อมใช้', exists (select 1 from pg_enum where enumlabel = 'NOT_APPROVED'), ''
   union all select 'P10', 'authenticated เรียก service_provision_profile ไม่ได้',
          not has_function_privilege('authenticated', 'public.service_provision_profile(uuid,uuid,uuid,text,text,text,text,uuid,text,text[])', 'execute'), ''
-  union all select 'P11', 'ข้อมูลเดิมยังอยู่ครบ (events/audit/office/DIR001)', true,
-         (select count(*) from public.attendance_events)||' / '||(select count(*) from public.audit_logs)||' / '||(select count(*) from public.office_locations)||' / '||
-         (select count(*) from public.profiles where employee_code='DIR001')
+  union all select 'P11', 'ไม่มีแถวข้อมูลหายเมื่อเทียบกับสำเนา backup_v100 (ตรวจ Primary Key ทุกตาราง)',
+         case when to_regnamespace('backup_v100') is null then false else coalesce((select sum(n) = 0 from lost), true) end,
+         case when to_regnamespace('backup_v100') is null then 'ไม่พบสำเนา backup_v100'
+              else coalesce((select string_agg(relname||' หาย '||n, ', ') from lost where n > 0), 'ครบทุกตาราง ('||(select count(*) from lost)||' ตาราง)') end
+  union all select 'P11b', 'ประวัติลงเวลา/อนุมัติ/Audit ไม่ถูกแก้ไข (เนื้อหาตรงกับสำเนาทุกแถว)',
+         case when to_regnamespace('backup_v100') is null then false else coalesce((select sum(n) = 0 from changed), true) end,
+         coalesce((select string_agg(relname||' ต่าง '||n, ', ') from changed where n > 0), 'ตรงกัน')
   union all select 'P12', 'สรุปรายวันที่คำนวณใหม่', true, (select count(*)::text from public.attendance_daily_summary)
+  union all select 'P13', 'ตัวป้องกันเปิดบังคับ MFA ก่อนพร้อม (MFA_NOT_READY)', to_regprocedure('app.mfa_missing_privileged(uuid,uuid)') is not null, ''
+  union all select 'P14', 'ขอบเขตจังหวัดสิงห์บุรี TH-17 เปิดใช้งาน', null::boolean,
+         coalesce((select 'มีแล้ว · '||dataset_version||' · '||round((extensions.st_area(geom)/1e6)::numeric,1)||' ตร.กม.' from public.province_boundaries where province_code='TH-17' and is_active), 'ยังไม่มี → ต้องนำเข้า (ดูคู่มือ)')
+  union all select 'P15', 'พิกัดสำนักงานที่ผู้อำนวยการยืนยันแล้ว', null::boolean,
+         coalesce((select string_agg(office_code||' v'||version||' · '||case when is_confirmed then 'ยืนยันแล้ว' else 'รอผู้อำนวยการยืนยัน' end, E'\n' order by office_code, version)
+                   from public.office_locations where effective_to is null or effective_to >= current_date), 'ยังไม่มีสำนักงาน')
+  union all select 'P16', 'ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (ยังไม่บังคับ)', null::boolean,
+         case when to_regclass('auth.mfa_factors') is null then 'n/a' else coalesce((select string_agg(x::text, ', ') from unnest(xpath('//c/text()', query_to_xml($q$
+           select p.employee_code c from public.profiles p where p.status='ACTIVE'
+             and exists (select 1 from public.user_roles r where r.user_id=p.id and r.role in ('DIRECTOR','SYSTEM_ADMIN'))
+             and not exists (select 1 from auth.mfa_factors f where f.user_id=p.id and f.status::text='verified') order by 1$q$, false, false, ''))) x), '(ครบทุกคน)') end
+  union all select 'P17', 'บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเลือก B)', null::boolean,
+         (select count(*) filter (where r.role='SYSTEM_ADMIN')||' บัญชี SYSTEM_ADMIN · ถือคู่กับ DIRECTOR '||
+                 count(*) filter (where r.role='SYSTEM_ADMIN' and exists (select 1 from public.user_roles d where d.user_id=r.user_id and d.role='DIRECTOR'))||' บัญชี'
+          from public.user_roles r)
 )
-select no, item, case when ok then 'PASS' else 'FAIL' end as result, detail from chk order by no;
+select no, item, case when ok is null then 'INFO' when ok then 'PASS' else 'FAIL' end as result, detail from chk order by no;

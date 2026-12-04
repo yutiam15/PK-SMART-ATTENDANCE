@@ -1,5 +1,6 @@
 # PK Smart Attendance — CI/CD
-# test: unit + integration (PostgreSQL+PostGIS จริง) + E2E · deploy: GitHub Pages (เฉพาะ branch main)
+# test: audit + lint + typecheck + unit + integration (PostgreSQL+PostGIS จริง) + E2E + secret scan
+# build: ทุก PR และ main (ตรวจ Variables + สแกน dist) · deploy: GitHub Pages เฉพาะ push เข้า main
 # ตั้งค่า Repository → Settings → Secrets and variables → Actions → Variables:
 #   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY (หรือ VITE_SUPABASE_ANON_KEY — ค่า public), VITE_APP_ENV (demo|production)
 name: CI and Deploy
@@ -26,25 +27,32 @@ jobs:
     env: { PGHOST: localhost, PGPORT: '5432', PGUSER: postgres, PGPASSWORD: postgres }
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }   # ต้องมีประวัติ git เพื่อสร้างฐาน v1.0.0 (commit 8a8c5df) สำหรับเทียบลายนิ้วมือฟังก์ชัน
       - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
+        with: { node-version: 22, cache: npm, cache-dependency-path: 'package-lock.json' }
       - run: npm ci
+      - name: ตรวจช่องโหว่ Dependencies (หยุดเมื่อระดับ high ขึ้นไป)
+        run: npm audit --audit-level=high
+      - name: ESLint (เครื่องมือแยกใน tools/lint)
+        run: npm run lint:install && npm audit --prefix tools/lint --audit-level=high && npm run lint
       - run: npm run typecheck
       - run: npm test
       - run: npm run test:db
+      - name: ชุดคำสั่ง SQL ของเจ้าของโครงการ (supabase/ops) ตรงกับ migration ปัจจุบัน
+        run: python3 scripts/build-ops-sets.py && git diff --exit-code -- supabase/ops
+      - name: ทดสอบวงจร ชุดที่ 1→2→3→4→5 + กู้ข้อมูล บนฐาน v1.0.0
+        run: git archive 8a8c5df | (mkdir -p /tmp/v100 && tar -x -C /tmp/v100) && (cd /tmp/v100 && bash scripts/local-db.sh pksa_v100ci) && bash scripts/ops-cycle-test.sh pksa_v100ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - name: Secret scan (กันคีย์รั่ว)
-        run: |
-          ! grep -RInE "SUPABASE_SERVICE_ROLE_KEY=.+|sb_secret_[A-Za-z0-9_-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}" \
-            --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist \
-            --exclude=*.md --exclude=ci-deploy.yml --exclude=index.ts --exclude=create-demo-users.mjs --exclude=*.sql --exclude=.env.example --exclude-dir=test-results .
+      - name: Secret scan ซอร์สโค้ด (กันคีย์รั่ว)
+        run: node scripts/scan-secrets.mjs .
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: test-results, path: test-results/, retention-days: 14 }
 
+  # Production build: รันทั้ง PR (ตรวจก่อน merge — ไม่ Deploy) และ main (Build แล้ว Deploy)
   build:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     needs: test
     runs-on: ubuntu-latest
     permissions: { contents: read, pages: write }
@@ -53,16 +61,14 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
-      - name: ตรวจค่าตั้ง Supabase (ห้าม Secret key · แจ้งเตือนถ้ายังไม่ตั้งค่า)
+      - name: ตรวจ GitHub Variables (ห้าม Secret key · main ต้องตั้งครบ)
         env:
           URL: ${{ vars.VITE_SUPABASE_URL }}
-          KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || vars.VITE_SUPABASE_ANON_KEY }}
-        run: |
-          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::ยังไม่ได้ตั้ง VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY — หน้าเว็บจะแสดง 'ยังไม่ได้เชื่อมต่อ Backend'"; exit 0; fi
-          case "$URL" in https://*.supabase.co) ;; *) echo "::error::VITE_SUPABASE_URL ต้องเป็น https://<ref>.supabase.co"; exit 1;; esac
-          case "$KEY" in sb_secret_*) echo "::error::ห้ามใช้ Secret key ที่ Frontend"; exit 1;; esac
-          if echo "$KEY" | cut -d. -f2 | base64 -d 2>/dev/null | grep -q '"service_role"'; then echo "::error::ห้ามใช้ service_role key ที่ Frontend"; exit 1; fi
-          echo "ค่าตั้ง Supabase ผ่านการตรวจ"
+          PUB: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          ANON: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          APP_ENV: ${{ vars.VITE_APP_ENV }}
+          REQUIRE: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
+        run: node scripts/check-frontend-config.mjs
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
@@ -71,18 +77,20 @@ jobs:
           VITE_APP_ENV: ${{ vars.VITE_APP_ENV || 'demo' }}
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
       - name: ตรวจ Build Artifact ไม่มี Secret
+        run: node scripts/scan-secrets.mjs dist
+      - name: สรุป Build
         run: |
-          ! grep -RInE "sb_secret_[A-Za-z0-9_-]{10,}|SUPABASE_SERVICE_ROLE_KEY" dist
-          for t in $(grep -RhoE "eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+" dist | sort -u); do
-            if echo "$t" | cut -d. -f2 | base64 -d 2>/dev/null | grep -q '"service_role"'; then echo "::error::พบ service_role key ใน dist"; exit 1; fi
-          done
-          echo "dist สะอาด"
+          { echo "### Production build"; echo "- version.json: $(cat dist/version.json)"; echo "- ขนาด dist: $(du -sh dist | cut -f1)"; } >> "$GITHUB_STEP_SUMMARY"
+          cat dist/version.json
       - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with: { path: dist }
 
   # แยก job ตามแม่แบบของ GitHub: deploy-pages ต้องหา artifact ที่อัปโหลดจาก job ก่อนหน้า
   deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions: { pages: write, id-token: write }

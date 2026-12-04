@@ -1251,6 +1251,7 @@ drop function if exists app.fallback_day_status(uuid, uuid, date);
 drop function if exists app.effective_event(uuid, date, public.attendance_event_type);
 drop function if exists app.can_approve_any();
 drop function if exists app.is_backup_approver();
+drop function if exists app.mfa_missing_privileged(uuid, uuid);
 
 -- 5) คำนวณสรุปรายวันใหม่ด้วยหลักเกณฑ์ v1.0.0
 do $$ declare r record; begin

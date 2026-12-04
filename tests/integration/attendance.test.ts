@@ -1,7 +1,7 @@
 // Integration tests: ทดสอบกับ PostgreSQL 16 + PostGIS จริง ผ่านบทบาท authenticated + RLS
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
-import { P, U, ack, asUser, attend, createDb, installTestClock, key, pool } from './db';
+import { P, U, ack, asUser, attend, createDb, installTestClock, key, pool, enrollMfa } from './db';
 
 let db: pg.Pool;
 // วันจันทร์ 7 ธ.ค. 2569 (2026-12-07) เวลาไทย = UTC+7
@@ -360,6 +360,7 @@ describe('Dashboard, reports & admin', () => {
     expect(c[0].r.code).toBe('NOT_AUTHORIZED');
   });
   it('MFA: เมื่อบังคับ MFA ผู้ดูแลที่ยังเป็น aal1 ใช้สิทธิ์ระดับสูงไม่ได้', async () => {
+    await enrollMfa(db, [U.admin, U.director, U.hr]);   // v1.0.1 (HR = ผู้อนุมัติสำรองใน seed): ต้องตั้ง MFA ครบก่อนเปิดบังคับ
     await asUser(db, U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": true}'::jsonb)`);
     const r = await asUser(db, U.director, `select public.get_dashboard('2026-12-07') as r`, [], { aal: 'aal1' });
     expect(r[0].r.code).toBe('NOT_AUTHORIZED');

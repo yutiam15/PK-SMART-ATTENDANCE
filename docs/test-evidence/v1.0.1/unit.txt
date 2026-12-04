@@ -1,15 +1,19 @@
-
-> pk-smart-attendance@1.0.1 test
-> vitest run tests/unit --reporter=verbose
-
-
- RUN  v5.1.2 /home/user/pk-smart-attendance
-
+# unit 2026-12-04T22:56:08Z
  ✓ tests/unit/reports.test.ts > นิยามรายงาน > มีรายงานครบ 8 ประเภท 2ms
  ✓ tests/unit/reports.test.ts > นิยามรายงาน > พิกัดละเอียดเฉพาะรายงานที่จำเป็น 0ms
  ✓ tests/unit/reports.test.ts > นิยามรายงาน > สถานะพื้นที่ครบ 5 สถานะ และสถานะไม่มี "ขาดราชการ" 0ms
  ✓ tests/unit/reports.test.ts > นิยามรายงาน > ชื่อไฟล์ 0ms
- ✓ tests/unit/reports.test.ts > ส่งออก Excel ภาษาไทย > ไฟล์ Excel อ่านกลับได้และภาษาไทยไม่เพี้ยน 45ms
+ ✓ tests/unit/reports.test.ts > ส่งออก Excel ภาษาไทย > ไฟล์ Excel อ่านกลับได้และภาษาไทยไม่เพี้ยน 42ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > OPTIONS ตอบ CORS เฉพาะโดเมนที่อนุญาต 27ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > ไม่ได้ตั้ง ALLOWED_ORIGIN → 500 (fail-closed) 1ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > Origin อื่น → 403 · ไม่มี JWT → 401 · JWT ไม่ถูกต้อง → 401 2ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > ไม่ใช่ SYSTEM_ADMIN → 403 · SYSTEM_ADMIN ของหน่วยงานอื่น → 403 2ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > หน่วยงานบังคับ MFA: aal1 → 403 · aal2 ผ่านไปตรวจข้อมูล 3ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > JSON ไม่ถูกต้อง / เป็น array → 400 1ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > ระงับ: ตนเอง 400 · UUID ผิด 400 · ต่างหน่วยงาน 404 · ยัง ACTIVE 409 · ระงับแล้ว 200 + ban + audit 5ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > เชิญ: ข้อมูลผิด/บทบาทไม่รู้จัก/ยาวเกิน → 400 (ไม่ส่งคำเชิญ) 2ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > เชิญสำเร็จ: ใช้ผู้เรียก/หน่วยงานจาก JWT (ไม่เชื่อค่าจาก Client) · เพิ่ม EMPLOYEE · ไม่ซ้ำ 2ms
+ ✓ tests/unit/edge-admin-invite.test.ts > Edge Function admin-invite-user > สร้างโปรไฟล์ไม่สำเร็จ → ลบบัญชี Auth ที่เพิ่งเชิญ (rollback) 1ms
  ✓ tests/unit/geo.test.ts > acquirePosition > ใช้ enableHighAccuracy=true, maximumAge=0, timeout=15000 2ms
  ✓ tests/unit/geo.test.ts > acquirePosition > ลองใหม่เมื่อ Timeout แล้วสำเร็จ 1ms
  ✓ tests/unit/geo.test.ts > acquirePosition > ลองใหม่เมื่อพิกัดไม่แม่นยำ และคืนค่าแรกที่ผ่านเกณฑ์ 0ms
@@ -27,10 +31,5 @@
  ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > work_date ไม่เลื่อนวันไม่ว่าเครื่องอยู่เขตเวลาใด 0ms
  ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > แปลงเวลาไทยเป็น UTC 0ms
  ✓ tests/unit/thaiDate.test.ts > วันที่ภาษาไทย ปีพุทธศักราช เลขอารบิก (Asia/Bangkok) > ช่วงเดือน (รวมปีอธิกสุรทิน) 1ms
-
- Test Files  3 passed (3)
-      Tests  22 passed (22)
-   Start at  21:51:13
-   Duration  770ms (import 78%, tests 13%, transform 7%, worker 2%)
-
-exit=0
+ Test Files  4 passed (4)
+      Tests  32 passed (32)

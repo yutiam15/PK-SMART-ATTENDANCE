@@ -10,7 +10,11 @@ export function Approvals() {
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [mapEv, setMapEv] = useState<any>(null);
-  const load = () => rpc<any>('list_pending_approvals').then(setData).catch((e) => setMsg({ ok: false, t: e.message }));
+  // ป้องกันหน้าล้มถ้าได้ผลลัพธ์ที่ไม่มีรายการ (เช่น ข้อผิดพลาดจากเซิร์ฟเวอร์) — แสดงข้อความแทน
+  const load = () => rpc<any>('list_pending_approvals').then((r) => {
+    setData({ events: Array.isArray(r?.events) ? r.events : [], corrections: Array.isArray(r?.corrections) ? r.corrections : [] });
+    if (r && r.ok === false) setMsg({ ok: false, t: r.message ?? 'โหลดรายการไม่สำเร็จ' });
+  }).catch((e) => setMsg({ ok: false, t: e.message }));
   useEffect(() => { void load(); }, []);
 
   async function decide(kind: 'event' | 'correction', id: string, decision: 'APPROVED' | 'REJECTED') {

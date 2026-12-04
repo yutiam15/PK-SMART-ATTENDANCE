@@ -4,20 +4,26 @@
 > ลิงก์ลัด: [SQL Editor](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/sql/new) · [API Keys](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/settings/api-keys) · [Auth Users](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/auth/users) · [MFA](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/auth/mfa) · [Backups](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/database/backups/scheduled) · [GitHub Variables](https://github.com/yutiam15/PK-SMART-ATTENDANCE/settings/variables/actions) · [GitHub Actions](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions)
 
 ## อัปเกรด 1.0.0 → 1.0.1 (ฐานข้อมูล Production ที่มีอยู่แล้ว)
-ทำบนโทรศัพท์หรือคอมพิวเตอร์ได้ ผ่าน SQL Editor (เปิดลิงก์ → วางคำสั่ง → กด **Run**) · ทุกไฟล์อยู่ใน `supabase/ops/` ของ Repository (เปิดไฟล์บน GitHub → ปุ่ม **Copy raw file**)
+**คู่มือทีละขั้นสำหรับโทรศัพท์: [`OWNER_RUNBOOK.md`](OWNER_RUNBOOK.md)** · ไฟล์ทั้งหมดอยู่ใน [`supabase/ops/`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/tree/release/v1.0.1/supabase/ops) (สร้างอัตโนมัติด้วย `scripts/build-ops-sets.py` และ CI ตรวจว่าตรงกับ migration ทุกครั้ง)
 
 | ลำดับ | ไฟล์ | ประเภท | ผลที่คาดหวัง | ถ้าไม่ตรง |
 |---|---|---|---|---|
-| 1 | `v1.0.1_00_backup_snapshot.sql` | สำรอง | ทุกแถวคอลัมน์ `same` = `true` | หยุด แจ้งผู้พัฒนา |
-| 2 | `v1.0.1_01_precheck.sql` | ตรวจ (อ่านอย่างเดียว) | แถว 07 = `UNCHANGED=19 · V1_0_0=22 · MISSING=8` · แถว 04/09 ว่าง · แถว 19 = `0 / 0 / 0` · แถว 11 DIR001 = ACTIVE | หยุด ส่งผลทั้งตารางให้ผู้พัฒนา |
-| 3 | `v1.0.1_02_apply.sql` | แก้ไข (transaction เดียว) | ข้อความ Success · ถ้าผิดพลาดจะ rollback ทั้งหมดเอง | ข้อความ `PRECHECK_FAILED` = ข้อมูลขัด constraint → ส่งข้อความให้ผู้พัฒนา |
-| 4 | `v1.0.1_03_postcheck.sql` | ตรวจรับ | P01–P12 = `PASS` ทุกแถว | ใช้ `ROLLBACK_GUIDE.md` |
-| 5 | `v1.0.1_04_bootstrap_admin_options.sql` | เลือกทางเลือก A หรือ B | พบ SYSTEM_ADMIN ≥ 1 บัญชี | — |
-| 6 | (ถ้าแถว 15 ของ precheck ว่าง) `supabase/seed/10_boundary_TH-17.sql` | นำเข้าขอบเขต | `{"ok": true, "area_km2": 844.7…}` | — |
-| 7 | ผู้อำนวยการยืนยันพิกัดสำนักงานผ่านหน้าเว็บ | ดู `DIRECTOR_MANUAL.md` | หน้าหลักไม่มีคำเตือน “พิกัดสำนักงานยังไม่ยืนยัน” | — |
+| 1 📤 | [`set1_backup_and_precheck.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set1_backup_and_precheck.sql) | สำรอง + ตรวจ (ไม่แตะข้อมูลเดิม) | แถว 00 `ไม่ตรง 0` · 07 = `MISSING=9 · UNCHANGED=19 · V1_0_0=22` · 08 ตรงกับ Repository · 04/09 ว่าง · 19 = `0 / 0 / 0` | หยุด ส่งผลให้ผู้ตรวจ |
+| 2 | [`set2_apply_v1.0.1.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set2_apply_v1.0.1.sql) | ติดตั้ง (transaction เดียว · หยุดเองถ้าไม่มีสำเนาหรือติดตั้งแล้ว) | `ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ` | Error = ไม่มีอะไรเปลี่ยน · ส่งข้อความให้ผู้ตรวจ |
+| 3 📤 | [`set3_postcheck.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set3_postcheck.sql) | คำนวณสรุปใหม่ + ตรวจรับ | P01–P13 + P11b = `PASS` · P14–P17 = `INFO` | ROLLBACK_GUIDE.md |
+| 4 | [`set4_bootstrap_system_admin_B.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set4_bootstrap_system_admin_B.sql) | ผู้ดูแลระบบแยกจาก DIR001 (ทางเลือก B) | ADM… = SYSTEM_ADMIN · DIR001 = DIRECTOR | ข้อความ `STOP:` บอกวิธีแก้ |
+| 5 | Edge Function `admin-invite-user` | GitHub Actions → [Deploy Edge Function](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/workflows/deploy-edge-function.yml) (พิมพ์ `DEPLOY`) | check + deploy เขียว · ไม่มี JWT → 401 | OWNER_RUNBOOK ขั้น 7 |
+| 6 | Merge PR #1 (หลังผู้ตรวจอนุมัติ) | หน้าเว็บ 1.0.1 | `version.json` = 1.0.1 | ROLLBACK_GUIDE ส่วนที่ 2 |
+| ฉุกเฉิน | [`set5_rollback_to_v1.0.0.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set5_rollback_to_v1.0.0.sql) · [`restore_1_preview.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/restore_1_preview.sql) · [`restore_2_missing_rows.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/restore_2_missing_rows.sql) | ย้อนกลับ / กู้แถวที่หาย | ดู ROLLBACK_GUIDE / DATABASE_BACKUP_GUIDE | — |
 
-ทดสอบลำดับ 1→4 + ย้อนกลับ + ติดตั้งซ้ำ บนสำเนาฐานข้อมูลรุ่น 1.0.0 แล้ว: `docs/test-evidence/v1.0.1/db_upgrade_cycle_local.txt`
-**ลำดับสำคัญ:** อัปเกรดฐานข้อมูล (1–4) **ก่อน** merge Frontend 1.0.1 เข้า `main` (Frontend 1.0.1 เรียก `admin_save_office`/`confirm_office` รุ่นใหม่)
+**ลำดับสำคัญ:** ฐานข้อมูล (1–4) → Edge Function (5) → หน้าเว็บ (6) · ช่วงเปลี่ยนผ่าน หน้าเว็บ 1.0.0 ใช้กับฐานข้อมูล 1.0.1 ได้ (ทดสอบ `tests/integration/compat_v100_frontend.test.ts` 10/10) ยกเว้นผู้ดูแลระบบแก้ค่าเชิงนโยบายไม่ได้แล้ว (ตั้งใจ — SEC-012)
+หลักฐาน: วงจร 1→2→3→4→5→2→3 + กู้ข้อมูล บนสำเนา v1.0.0 — `docs/test-evidence/v1.0.1/ops_sets_cycle.txt` (CI รันซ้ำทุกครั้ง)
+
+### Edge Function — รายละเอียดการ Deploy
+- Workflow: `.github/workflows/deploy-edge-function.yml` (กดรันเองเท่านั้น) ต้องมี Repository secret `SUPABASE_ACCESS_TOKEN` (สร้างที่ [Account → Access Tokens](https://supabase.com/dashboard/account/tokens))
+- ขั้นตอนใน workflow: ทดสอบตรรกะ (vitest) + `deno check` → `supabase secrets set ALLOWED_ORIGIN=https://yutiam15.github.io` → `supabase functions deploy admin-invite-user` → Smoke test (ไม่มี JWT ต้องได้ 401, origin อื่นต้องได้ 401/403)
+- ฟังก์ชันปฏิเสธทุกคำขอถ้าไม่ได้ตั้ง `ALLOWED_ORIGIN` (fail-closed) · `SUPABASE_URL`/`SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` Supabase ใส่ให้อัตโนมัติฝั่งเซิร์ฟเวอร์ — ห้ามใส่ใน Repository
+- ทางเลือกจากคอมพิวเตอร์: `npx supabase functions deploy admin-invite-user --project-ref ldtzsacbkaoolyyvfyhw`
 
 ### ตัวแปร GitHub Actions (รุ่น 1.0.1)
 [Settings → Secrets and variables → Actions → Variables](https://github.com/yutiam15/PK-SMART-ATTENDANCE/settings/variables/actions)

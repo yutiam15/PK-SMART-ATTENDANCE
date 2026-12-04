@@ -91,6 +91,7 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         at_office: 2, inside_province: 0, outside_province: 1, on_leave: 1, offsite: 1, official_duty: 0, pending_approval: 1, pending_today: 1, pending_total: 4,
         not_approved: 0, location_unverified: 0 } });
     }
+    if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: [] });
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});
   });

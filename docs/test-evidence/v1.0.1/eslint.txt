@@ -1,0 +1,6 @@
+# ESLint 2026-12-04T22:55:48Z (errors=fail · warnings=รายงาน)
+  105:36  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 56 problems (0 errors, 56 warnings)
+
+exit=0

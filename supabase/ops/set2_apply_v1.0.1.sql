@@ -1,11 +1,28 @@
 -- =====================================================================
--- PK Smart Attendance v1.0.1 — ขั้นที่ 2: ติดตั้ง Security Patch (รวม 2 migration ในไฟล์เดียว)
--- ทำหลังจาก: (1) รันไฟล์ 01_precheck แล้วผลข้อ 19 = 0 / 0 / 0  (2) สำรองข้อมูลตาม DATABASE_BACKUP_GUIDE.md
--- วิธีใช้: SQL Editor → New query → วางทั้งไฟล์ → Run · ถ้ามีข้อผิดพลาด ระบบจะยกเลิกทั้งชุด (ไม่ค้างครึ่งทาง)
+-- PK Smart Attendance v1.0.1 — ชุดที่ 2: ติดตั้ง Security Patch v1.0.1 (ฐานข้อมูล)
+-- ทำหลังจาก: ผู้ตรวจยืนยันผลชุดที่ 1 แล้วเท่านั้น
+-- วิธีใช้: SQL Editor → New query → วางทั้งไฟล์ → Run (ทั้งชุดอยู่ใน transaction เดียว ผิดพลาด = ยกเลิกทั้งหมด)
+-- ตัวป้องกัน: หยุดทันทีถ้ายังไม่มีสำเนา backup_v100 หรือเคยติดตั้งแล้ว
 -- ไม่ลบตาราง/ข้อมูลเดิม · ไม่ปิด RLS · ไม่แก้พิกัดสำนักงาน/บัญชี DIR001
--- ไฟล์ต้นฉบับ: supabase/migrations/20261204000100_v1_0_1_enum.sql + 20261204000200_security_hardening_v1_0_1.sql
+-- ผลที่ต้องได้: 1 แถว "ติดตั้งสำเร็จ" · หยุดถ้า: มี Error (อ่านข้อความ STOP แล้วส่งให้ผู้ตรวจ)
+-- ต้นฉบับ: supabase/migrations/20261204000100_v1_0_1_enum.sql + 20261204000200_security_hardening_v1_0_1.sql
 -- =====================================================================
+-- ไฟล์นี้สร้างอัตโนมัติด้วย scripts/build-ops-sets.py — ห้ามแก้ด้วยมือ (แก้ที่ supabase/ops/_src แล้วสร้างใหม่)
 begin;
+
+do $$
+begin
+  if to_regnamespace('backup_v100') is null or to_regclass('backup_v100._meta') is null then
+    raise exception 'STOP: ยังไม่มีสำเนา backup_v100 — ต้องรันชุดที่ 1 ก่อน (ไม่มีการเปลี่ยนแปลงใด ๆ)';
+  end if;
+  if to_regprocedure('app.fallback_day_status(uuid,uuid,date)') is not null then
+    raise exception 'STOP: ฐานข้อมูลติดตั้ง v1.0.1 แล้ว — ไม่ต้องรันชุดที่ 2 ซ้ำ ให้รันชุดที่ 3 (ไม่มีการเปลี่ยนแปลงใด ๆ)';
+  end if;
+  if to_regclass('public.attendance_events') is null or to_regclass('public.profiles') is null then
+    raise exception 'STOP: ไม่พบตารางของ PK Smart Attendance v1.0.0 — ตรวจว่าเลือกโปรเจกต์ถูกต้อง';
+  end if;
+end $$;
+
 -- =====================================================================
 -- PK Smart Attendance v1.0.1 — Migration 20261204000100 (แยกไฟล์ตามข้อจำกัด PostgreSQL)
 -- เพิ่มสถานะ "ไม่ได้รับอนุมัติ" (SEC-009/SEC-011) — ค่า enum ใหม่ต้อง commit ก่อนจึงใช้ได้
@@ -21,7 +38,7 @@ alter type public.attendance_status add value if not exists 'NOT_APPROVED';
 --   * Incremental: ไม่ลบตาราง/ข้อมูลเดิม ไม่ปิด RLS · ข้อมูล audit/การลงเวลาเดิมคงอยู่ทั้งหมด
 --   * Fail-closed: ตรวจสิทธิ์ด้วย coalesce(..., false) / IS DISTINCT FROM ป้องกัน NULL (Three-valued logic)
 --   * ทุก SECURITY DEFINER มี search_path = '' · ทบทวน GRANT/REVOKE ท้ายไฟล์
---   * ก่อนรันบน Production: รัน supabase/ops/v1.0.1_01_precheck.sql และสำรองข้อมูลตาม DATABASE_BACKUP_GUIDE.md
+--   * ก่อนรันบน Production: รันชุดที่ 1 (supabase/ops/set1_backup_and_precheck.sql) ซึ่งสำรองข้อมูลและตรวจความพร้อม
 --   * ย้อนกลับ: supabase/rollback/v1.0.1_to_v1.0.0.sql (ดู ROLLBACK_GUIDE.md)
 -- =====================================================================
 create extension if not exists btree_gist with schema extensions;
@@ -1047,6 +1064,23 @@ end $$;
 -- ---------------------------------------------------------------------
 -- 10) SEC-012: ค่าตั้งระบบ — ช่วงค่าที่ปลอดภัย · ค่าเชิงนโยบายเป็นอำนาจผู้อำนวยการ · Audit ก่อน/หลัง
 -- ---------------------------------------------------------------------
+-- ความพร้อม MFA (ข้อ 1.4): รหัสบุคลากรที่มีสิทธิ์พิเศษ (DIRECTOR / SYSTEM_ADMIN / ผู้อนุมัติสำรอง) ที่ยังไม่มี MFA ที่ยืนยันแล้ว
+-- ใช้ก่อนเปิด "บังคับ MFA" เพื่อไม่ให้ผู้มีสิทธิ์ถูกล็อกออก · อ่าน auth.mfa_factors ด้วย dynamic SQL (ถ้าไม่มีตาราง = ไม่พร้อม)
+create or replace function app.mfa_missing_privileged(p_org uuid, p_backup uuid) returns text[]
+language plpgsql stable security definer set search_path = '' as $$
+declare v text[];
+begin
+  if to_regclass('auth.mfa_factors') is null then return array['(ไม่พบระบบ MFA)']; end if;
+  execute $q$
+    select coalesce(array_agg(p.employee_code order by p.employee_code), '{}')
+    from public.profiles p
+    where p.organization_id = $1 and p.status = 'ACTIVE'
+      and (p.id = $2 or exists (select 1 from public.user_roles r where r.user_id = p.id and r.role in ('DIRECTOR','SYSTEM_ADMIN')))
+      and not exists (select 1 from auth.mfa_factors f where f.user_id = p.id and f.status::text = 'verified')$q$
+    into v using p_org, p_backup;
+  return v;
+end $$;
+
 create or replace function public.admin_update_settings(p jsonb) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
@@ -1064,6 +1098,7 @@ declare
   v_key text;
   v_changed text[] := '{}';
   v_diff jsonb := '{}';
+  v_missing text[];
 begin
   if v_org is null or not (v_admin or v_dir) then
     return jsonb_build_object('ok', false, 'code', 'NOT_AUTHORIZED', 'message', 'เฉพาะผู้ดูแลระบบหรือผู้อำนวยการ');
@@ -1156,6 +1191,14 @@ begin
   end loop;
   if cardinality(v_changed) = 0 then
     return jsonb_build_object('ok', true, 'changed', '[]'::jsonb, 'message', 'ไม่มีค่าที่เปลี่ยนแปลง');
+  end if;
+  -- เปิดบังคับ MFA ได้เมื่อผู้มีสิทธิ์พิเศษทุกคนตั้ง MFA แล้ว (กันการล็อกตนเอง/ผู้อนุมัติออกจากระบบ)
+  if v_new.require_mfa_for_privileged and not coalesce(v_old.require_mfa_for_privileged, false) then
+    v_missing := app.mfa_missing_privileged(v_org, v_new.backup_approver_id);
+    if cardinality(v_missing) > 0 then
+      return jsonb_build_object('ok', false, 'code', 'MFA_NOT_READY', 'missing', to_jsonb(v_missing),
+        'message', 'ยังเปิดบังคับ MFA ไม่ได้ — บัญชีรหัสต่อไปนี้ยังไม่ได้ตั้ง MFA: ' || array_to_string(v_missing, ', '));
+    end if;
   end if;
 
   update public.system_settings s set
@@ -1504,7 +1547,11 @@ alter default privileges in schema public revoke execute on functions from publi
 
 -- ---------------------------------------------------------------------
 -- 15) คำนวณสรุปรายวันใหม่ตามหลักเกณฑ์ v1.0.1 (ข้อมูลสรุปเป็นข้อมูลคำนวณ ไม่ใช่ต้นฉบับ)
---     ทำในไฟล์ supabase/ops/v1.0.1_03_recompute.sql หลัง migration (ต้อง commit ค่า enum ก่อน)
+--     ทำในชุดที่ 3 (supabase/ops/set3_postcheck.sql) หลัง migration (ต้อง commit ค่า enum ก่อน)
 -- ---------------------------------------------------------------------
 
 commit;
+
+select 'ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ' as ผล,
+       (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in ('public','app')) as จำนวนฟังก์ชัน,
+       (select count(*) from pg_policies where schemaname = 'public') as จำนวน_policy;

@@ -3,7 +3,7 @@
 // ข้อมูลทั้งหมดเป็นข้อมูลสมมติจาก supabase/seed (หน่วยงานสาธิต 2 แห่ง)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
-import { P, U, ack, asUser, attend, createDb, installTestClock, pool } from './db';
+import { P, U, ack, asUser, attend, createDb, installTestClock, pool, enrollMfa } from './db';
 
 const DBNAME = 'pksa_sec';
 const ORG = '10000000-0000-4000-a000-000000000001';
@@ -33,6 +33,7 @@ beforeAll(async () => {
   db = pool(DBNAME);
   await installTestClock(db);
   for (const u of [U.admin, U.director, U.hr, U.staff1, U.staff2, U.staff3, U.other]) await ack(db, u);
+  await enrollMfa(db, [U.admin, U.director, U.hr, U.other]);   // ผู้มีสิทธิ์พิเศษตั้ง MFA แล้ว (จำลอง)
 }, 120_000);
 afterAll(async () => { await db?.end(); });
 
@@ -457,5 +458,26 @@ describe('สิทธิ์ฟังก์ชัน (Security regression T040)'
     const r = (await db.query(`select relname from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname='public' and c.relkind='r' and not c.relrowsecurity and c.relname not like 'spatial_ref_sys'`)).rows;
     expect(r).toEqual([]);
+  });
+});
+
+describe('ข้อ 1.4 — เตรียม MFA: เปิดบังคับได้เมื่อผู้มีสิทธิ์พิเศษทุกคนตั้ง MFA แล้ว', () => {
+  it('มีผู้มีสิทธิ์พิเศษยังไม่ตั้ง MFA → MFA_NOT_READY (ไม่เปิดบังคับ) พร้อมรหัสบุคลากรที่ต้องตั้ง', async () => {
+    await db.query(`delete from auth.mfa_factors where user_id = $1`, [U.admin]);
+    const r = (await q1(U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": true}'::jsonb) as r`)).r;
+    expect(r.code).toBe('MFA_NOT_READY');
+    expect(r.missing).toEqual(['D-ADMIN']);
+    expect((await db.query(`select require_mfa_for_privileged m from public.system_settings where organization_id = $1`, [ORG])).rows[0].m).toBe(false);
+    await enrollMfa(db, [U.admin]);
+    const ok = (await q1(U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": true}'::jsonb) as r`)).r;
+    expect(ok.ok).toBe(true);
+    await q1(U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": false}'::jsonb)`, [], { aal: 'aal2' });
+  });
+  it('ผู้ดูแลระบบ (ไม่ใช่ผู้อำนวยการ) ไม่ได้รับรายชื่อ — ถูกปฏิเสธด้วย NOT_AUTHORIZED ก่อน', async () => {
+    await db.query(`delete from auth.mfa_factors where user_id = $1`, [U.hr]);
+    const r = (await q1(U.admin, `select public.admin_update_settings('{"require_mfa_for_privileged": true}'::jsonb) as r`)).r;
+    expect(r.code).toBe('NOT_AUTHORIZED');
+    expect(r).not.toHaveProperty('missing');
+    await enrollMfa(db, [U.hr]);
   });
 });

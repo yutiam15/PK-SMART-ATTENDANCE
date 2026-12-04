@@ -5,31 +5,34 @@
 ## A. เกณฑ์ก่อนทดลองใช้งานกับเจ้าหน้าที่
 | เกณฑ์ | สถานะ | หลักฐาน / วิธีตรวจ |
 |---|---|---|
-| ไม่มีช่องโหว่ Critical/High ค้าง | ☑ ในเครื่อง · ☐ หลังติดตั้งบน Production | `SECURITY_AUDIT_REPORT.md` · postcheck P01–P12 |
+| ไม่มีช่องโหว่ Critical/High ค้าง | ☑ ในเครื่อง (npm audit 0) · ☐ หลังติดตั้งบน Production | `SECURITY_AUDIT_REPORT.md` · ชุดที่ 3 |
 | RLS และ Authorization | ☑ ในเครื่อง | `docs/test-evidence/v1.0.1/integration.txt` |
 | ป้องกันการเข้าถึงข้ามหน่วยงาน | ☑ ในเครื่อง | T022 |
 | Authentication | ☑ จำลอง · ☐ Auth จริง (UAT C2) | T001–T003 |
 | ลงเวลาเข้า–ออก | ☑ ในเครื่อง · ☐ ภาคสนาม (UAT C4–C5) | T004–T017 |
-| ขอบเขตจังหวัดสิงห์บุรี | ☑ ในเครื่อง · ☐ precheck แถว 15–16 บน Production | geoBoundaries 2023 |
+| ขอบเขตจังหวัดสิงห์บุรี | ☑ ในเครื่อง · ☐ ชุดที่ 1 แถว 15–16 / ชุดที่ 3 P14 บน Production | geoBoundaries 2023 |
 | **ยืนยันพิกัดสำนักงานจริงแล้ว** | ☐ ผู้อำนวยการ | `DIRECTOR_MANUAL.md` ข้อ 1 |
 | Dashboard ถูกต้อง | ☑ ข้อมูลสมมติ · ☐ ข้อมูลทดลอง | SEC-008 |
 | รายงานสอดคล้องกับฐานข้อมูล | ☑ ข้อมูลสมมติ | SEC-009 |
-| มือถือ แท็บเล็ต โน้ตบุ๊ก | ☐ (NOT TESTED) | ส่วน C |
+| มือถือ แท็บเล็ต โน้ตบุ๊ก | ☑ จำลองขนาดจอ 5 แบบ (Chromium) · ☐ อุปกรณ์จริง (NOT TESTED) | `UAT_DEVICES.md` · `docs/test-evidence/v1.0.1/screens/` |
 | คู่มือ | ☑ | `USER_MANUAL.md`, `ADMIN_MANUAL.md`, `DIRECTOR_MANUAL.md` |
 | คุ้มครองข้อมูลส่วนบุคคล | ☑ มาตรการทางเทคนิค · ☐ ผู้บริหารอนุมัติ `PRIVACY_NOTICE.md` | |
-| Backup และ Rollback Plan | ☑ ทดสอบในเครื่อง · ☐ รันสำรองบน Production ก่อนอัปเกรด | `DATABASE_BACKUP_GUIDE.md`, `ROLLBACK_GUIDE.md` |
+| Backup, Restore และ Rollback | ☑ ทดสอบในเครื่อง (กู้จริง เนื้อหาตรงทุกแถว) · ☐ รันชุดที่ 1 บน Production ก่อนอัปเกรด | `DATABASE_BACKUP_GUIDE.md`, `ROLLBACK_GUIDE.md`, `ops_sets_cycle.txt` |
 | เจ้าของโครงการอนุมัติทดลองใช้ | ☐ | ส่วน D |
 
-## B. ตรวจหลังอัปเกรด Production (เจ้าของโครงการ)
+## B. ตรวจหลังอัปเกรด Production (เจ้าของโครงการ · ทำตาม `OWNER_RUNBOOK.md`)
 | ขั้น | ผลที่ต้องได้ | ☐ |
 |---|---|---|
-| `v1.0.1_00_backup_snapshot.sql` | `same` = true ทุกแถว | ☐ |
-| `v1.0.1_01_precheck.sql` | แถว 07 = `UNCHANGED=19 · V1_0_0=22 · MISSING=8` | ☐ |
-| `v1.0.1_02_apply.sql` | Success | ☐ |
-| `v1.0.1_03_postcheck.sql` | P01–P12 PASS | ☐ |
-| Bootstrap SYSTEM_ADMIN (A หรือ B) | พบ SYSTEM_ADMIN ≥ 1 | ☐ |
+| ชุดที่ 1 `set1_backup_and_precheck.sql` 📤 | แถว 00 `ไม่ตรง 0` · 07 = `MISSING=9 · UNCHANGED=19 · V1_0_0=22` · 08 ตรงกับ Repository · 19 = `0 / 0 / 0` | ☐ |
+| ชุดที่ 2 `set2_apply_v1.0.1.sql` | `ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ` | ☐ |
+| ชุดที่ 3 `set3_postcheck.sql` 📤 | P01–P13 + P11b = PASS | ☐ |
+| ชุดที่ 4 `set4_bootstrap_system_admin_B.sql` | ADM… = SYSTEM_ADMIN แยกจาก DIR001 | ☐ |
+| Deploy Edge Function (Actions) | check + deploy เขียว · ไม่มี JWT → 401 | ☐ |
+| Build บน PR | ตาราง “ตรวจ GitHub Variables” ครบ · ไม่มีคีย์ลับ | ☐ |
+| ผู้อำนวยการยืนยันพิกัดสำนักงาน | ชุดที่ 3 P15 = ยืนยันแล้ว | ☐ |
+| MFA ผู้มีสิทธิ์พิเศษครบ 2 อุปกรณ์ (ยังไม่บังคับ) | ชุดที่ 3 P16 = `(ครบทุกคน)` | ☐ |
 | GitHub Actions หลัง merge | test / build / deploy ผ่านทั้งหมด | ☐ |
-| เปิด https://yutiam15.github.io/PK-SMART-ATTENDANCE/version.json | `"version":"1.0.1"` | ☐ |
+| https://yutiam15.github.io/PK-SMART-ATTENDANCE/version.json | `"version":"1.0.1"` | ☐ |
 
 ## C. UAT บนอุปกรณ์จริง (กรอก P = ผ่าน / F = ไม่ผ่าน / – = ไม่มีอุปกรณ์)
 ใช้บัญชีทดสอบ (ไม่ใช่ข้อมูลเจ้าหน้าที่จริง) · ลิงก์: https://yutiam15.github.io/PK-SMART-ATTENDANCE/
@@ -48,6 +51,6 @@
 ภาคสนาม: ☐ ในอาคาร 10 ครั้ง (บันทึก accuracy) · ☐ ในจังหวัดนอกสำนักงาน · ☐ นอกจังหวัด · ☐ ใกล้เส้นเขตจังหวัด · ☐ ผู้อำนวยการอนุมัติ/ไม่อนุมัติ · ☐ ผู้อนุมัติสำรองพิจารณารายการของผู้อำนวยการ · ☐ ระงับบัญชีทดสอบแล้วเครื่องที่ login อยู่ใช้งานต่อไม่ได้ · ☐ Excel เปิดใน Microsoft Excel ภาษาไทยไม่เพี้ยน · ☐ พิมพ์ PDF
 
 ## D. การอนุมัติของหน่วยงาน
-☐ พิกัดสำนักงานและรัศมี · ☐ เวลาปฏิบัติราชการ/ผ่อนผัน · ☐ Privacy Notice + ฐานกฎหมาย + ระยะเวลาเก็บรักษา · ☐ ผู้อนุมัติและผู้อนุมัติสำรอง · ☐ ทางเลือกผู้ดูแลระบบ (A/B) · ☐ ภูมิภาคข้อมูล Supabase · ☐ อนุมัติให้ทดลองใช้งาน
+☐ พิกัดสำนักงานและรัศมี · ☐ เวลาปฏิบัติราชการ/ผ่อนผัน · ☐ Privacy Notice + ฐานกฎหมาย + ระยะเวลาเก็บรักษา · ☐ ผู้อนุมัติและผู้อนุมัติสำรอง · ☑ ทางเลือกผู้ดูแลระบบ B (อนุมัติ 4 ธ.ค. 2569) · ☐ นำข้อมูลเจ้าหน้าที่จริงเข้า (ยังไม่อนุมัติ) · ☐ ภูมิภาคข้อมูล Supabase · ☐ อนุมัติให้ทดลองใช้งาน
 
 ผู้ตรวจรับ: ............................................ วันที่: ....................
