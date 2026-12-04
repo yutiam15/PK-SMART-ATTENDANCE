@@ -21,12 +21,12 @@ export const P = {
   provinceEdge: { lat: 15.1674976, lng: 100.3091431 },    // จุดยอดบนเส้นเขตจังหวัด
 };
 
-export function createDb() {
-  execFileSync('bash', ['scripts/local-db.sh', DB], { stdio: 'pipe', env: process.env });
+export function createDb(name: string = DB) {
+  execFileSync('bash', ['scripts/local-db.sh', name], { stdio: 'pipe', env: process.env });
 }
 
-export function pool() {
-  return new pg.Pool({ database: DB, max: 6 });
+export function pool(name: string = DB) {
+  return new pg.Pool({ database: name, max: 6 });
 }
 
 /** เรียก SQL ในบทบาท authenticated ของผู้ใช้ (เหมือน PostgREST) พร้อมนาฬิกาเซิร์ฟเวอร์จำลอง */

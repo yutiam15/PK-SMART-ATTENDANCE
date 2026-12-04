@@ -1,7 +1,7 @@
 # PK Smart Attendance — CI/CD
 # test: unit + integration (PostgreSQL+PostGIS จริง) + E2E · deploy: GitHub Pages (เฉพาะ branch main)
 # ตั้งค่า Repository → Settings → Secrets and variables → Actions → Variables:
-#   VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY (ค่า public), VITE_APP_ENV (demo|production)
+#   VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY (หรือ VITE_SUPABASE_ANON_KEY — ค่า public), VITE_APP_ENV (demo|production)
 name: CI and Deploy
 on:
   push: { branches: [main] }
@@ -36,7 +36,7 @@ jobs:
       - run: npm run test:e2e
       - name: Secret scan (กันคีย์รั่ว)
         run: |
-          ! grep -RInE "service_role|SUPABASE_SERVICE_ROLE_KEY=.+|sb_secret_|eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.[A-Za-z0-9_-]{20,}" \
+          ! grep -RInE "SUPABASE_SERVICE_ROLE_KEY=.+|sb_secret_[A-Za-z0-9_-]{10,}|eyJhbGciOi[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}" \
             --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=dist \
             --exclude=*.md --exclude=ci-deploy.yml --exclude=index.ts --exclude=create-demo-users.mjs --exclude=*.sql --exclude=.env.example --exclude-dir=test-results .
       - uses: actions/upload-artifact@v4
@@ -53,12 +53,30 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - name: ตรวจค่าตั้ง Supabase (ห้าม Secret key · แจ้งเตือนถ้ายังไม่ตั้งค่า)
+        env:
+          URL: ${{ vars.VITE_SUPABASE_URL }}
+          KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::warning::ยังไม่ได้ตั้ง VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY — หน้าเว็บจะแสดง 'ยังไม่ได้เชื่อมต่อ Backend'"; exit 0; fi
+          case "$URL" in https://*.supabase.co) ;; *) echo "::error::VITE_SUPABASE_URL ต้องเป็น https://<ref>.supabase.co"; exit 1;; esac
+          case "$KEY" in sb_secret_*) echo "::error::ห้ามใช้ Secret key ที่ Frontend"; exit 1;; esac
+          if echo "$KEY" | cut -d. -f2 | base64 -d 2>/dev/null | grep -q '"service_role"'; then echo "::error::ห้ามใช้ service_role key ที่ Frontend"; exit 1; fi
+          echo "ค่าตั้ง Supabase ผ่านการตรวจ"
       - run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
           VITE_APP_ENV: ${{ vars.VITE_APP_ENV || 'demo' }}
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
+      - name: ตรวจ Build Artifact ไม่มี Secret
+        run: |
+          ! grep -RInE "sb_secret_[A-Za-z0-9_-]{10,}|SUPABASE_SERVICE_ROLE_KEY" dist
+          for t in $(grep -RhoE "eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+" dist | sort -u); do
+            if echo "$t" | cut -d. -f2 | base64 -d 2>/dev/null | grep -q '"service_role"'; then echo "::error::พบ service_role key ใน dist"; exit 1; fi
+          done
+          echo "dist สะอาด"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }

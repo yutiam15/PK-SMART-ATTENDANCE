@@ -224,10 +224,11 @@ describe('Check-in / Check-out & geofencing', () => {
     expect(b.ok).toBe(true);
   });
   it('ต้องรับทราบ Privacy Notice ก่อนลงเวลา', async () => {
-    await asUser(db, U.admin, `select public.admin_update_settings('{"privacy_notice_version":"1.0.1-draft"}'::jsonb)`);
+    // v1.0.1: เวอร์ชันประกาศความเป็นส่วนตัวเป็นค่าเชิงนโยบาย → ผู้อำนวยการเป็นผู้เปลี่ยน
+    await asUser(db, U.director, `select public.admin_update_settings('{"privacy_notice_version":"1.0.1-draft"}'::jsonb)`);
     const r = await attend(db, U.staff1, T('2026-12-14', '08:00'));
     expect(r.code).toBe('PRIVACY_NOTICE_REQUIRED');
-    await asUser(db, U.admin, `select public.admin_update_settings('{"privacy_notice_version":"1.0.0-draft"}'::jsonb)`);
+    await asUser(db, U.director, `select public.admin_update_settings('{"privacy_notice_version":"1.0.0-draft"}'::jsonb)`);
   });
   it('Rate limiting: เกิน 6 ครั้ง/นาที → RATE_LIMITED', async () => {
     const now = T('2026-12-15', '08:00');
@@ -359,12 +360,15 @@ describe('Dashboard, reports & admin', () => {
     expect(c[0].r.code).toBe('NOT_AUTHORIZED');
   });
   it('MFA: เมื่อบังคับ MFA ผู้ดูแลที่ยังเป็น aal1 ใช้สิทธิ์ระดับสูงไม่ได้', async () => {
-    await asUser(db, U.admin, `select public.admin_update_settings('{"require_mfa_for_privileged": true}'::jsonb)`);
+    await asUser(db, U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": true}'::jsonb)`);
     const r = await asUser(db, U.director, `select public.get_dashboard('2026-12-07') as r`, [], { aal: 'aal1' });
     expect(r[0].r.code).toBe('NOT_AUTHORIZED');
     const ok = await asUser(db, U.director, `select public.get_dashboard('2026-12-07') as r`, [], { aal: 'aal2' });
     expect(ok[0].r.ok).toBe(true);
-    await asUser(db, U.admin, `select public.admin_update_settings('{"require_mfa_for_privileged": false}'::jsonb)`, [], { aal: 'aal2' });
+    // ปิด MFA: ต้องเป็นผู้อำนวยการที่ยืนยัน MFA (aal2) แล้ว — aal1 ทำไม่ได้
+    const denied = await asUser(db, U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": false}'::jsonb) as r`, [], { aal: 'aal1' });
+    expect(denied[0].r.ok).toBe(false);
+    await asUser(db, U.director, `select public.admin_update_settings('{"require_mfa_for_privileged": false}'::jsonb)`, [], { aal: 'aal2' });
   });
   it('HR บันทึกวันลาให้ผู้อื่นได้ แต่บันทึกให้ตนเองไม่ได้; สรุปเป็น ON_LEAVE', async () => {
     await expect(asUser(db, U.hr, `insert into public.leave_records(organization_id,user_id,leave_type,start_date,end_date) values ('10000000-0000-4000-a000-000000000001',$1,'SICK','2026-12-17','2026-12-17')`, [U.hr]))

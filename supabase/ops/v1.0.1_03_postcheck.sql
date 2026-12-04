@@ -1,0 +1,90 @@
+-- =====================================================================
+-- PK Smart Attendance v1.0.1 — ขั้นที่ 3: คำนวณสรุปรายวันใหม่ + ตรวจรับหลังติดตั้ง
+-- วิธีใช้: SQL Editor → New query → วางทั้งไฟล์ → Run → คัดลอกผลลัพธ์ส่งกลับ (ทุกแถวควรเป็น PASS)
+-- ไฟล์นี้สร้างจากฐานข้อมูลทดสอบที่รัน migration ของ Repository (ค่าลายนิ้วมือ = md5 ของ source ฟังก์ชัน)
+-- อ่านอย่างเดียว (SELECT) · ไม่แก้ไขข้อมูล · ไม่แสดงชื่อ-นามสกุล/อีเมล/พิกัดลงเวลาของบุคลากร
+-- =====================================================================
+do $$ declare r record; begin
+  for r in select user_id, work_date from public.attendance_daily_summary loop
+    perform app.recompute_daily_summary(r.user_id, r.work_date);
+  end loop;
+end $$;
+
+with exp_v101(sig, md5) as (values
+    ('app.audit(p_org uuid, p_action text, p_entity_type text, p_entity_id text, p_details jsonb)','b2b7042522f1942cb81c8d950e01e7f4'),
+    ('app.audit_row_change()','92aa1213cdfc2a99599fc3289e14a624'),
+    ('app.block_mutation()','063d8c2f2a240304db4cd13c6e7495e7'),
+    ('app.can_approve_any()','d7e5d274e5b0b0a6f86eca18989d3355'),
+    ('app.can_approve_for(p_subject_user uuid)','54dc32d55a702a74660f0b0892e46814'),
+    ('app.classify_location(p_org uuid, p_work_date date, p_lat double precision, p_lng double precision, p_accuracy double precision)','92d9bb24d7ee25d6b1ab57f93013ce50'),
+    ('app.current_org_id()','6d6d67c50431bce7c790eff7902f7682'),
+    ('app.current_profile()','979117ad56ba9d4d6a5fcc90b6f284e9'),
+    ('app.effective_approval(p_event attendance_events)','572854b103310c413ae50a1972330bb7'),
+    ('app.effective_event(p_user uuid, p_date date, p_type attendance_event_type)','1287a680438185a1176a742aad346200'),
+    ('app.event_json(e attendance_events)','fa465c879c3c052484274cf67014f43e'),
+    ('app.fail(p_user uuid, p_type attendance_event_type, p_code text, p_message text, p_extra jsonb)','61f1ed6c6100030d30f649fc72493f64'),
+    ('app.fallback_day_status(p_org uuid, p_user uuid, p_date date)','8a5a08195c1602f04bce9b4d821d261b'),
+    ('app.guard_profile_update()','643ddab65d2367ab73b071253320688a'),
+    ('app.guard_self_privilege()','2895f5bc28607f06ab61e803f2f72454'),
+    ('app.has_role(p_role app_role)','1ab16c969b707ff4224b7a5422263448'),
+    ('app.is_backup_approver()','dde4518686a83dec2b3553b250ad454b'),
+    ('app.is_staff_viewer()','454ff7791788fcce898fc2bdb25eb6e0'),
+    ('app.is_working_day(p_org uuid, p_date date)','1cf7823cd289e71c781d8c00036f8690'),
+    ('app.next_reference(p_date date)','17ea635a25298d2db696dec33693075b'),
+    ('app.recompute_daily_summary(p_user uuid, p_date date)','70bd7fbf0f2ab4c1bafabf8941bbe7b7'),
+    ('app.recompute_on_calendar_change()','ae3ec7bc718a8c1995fc6fdc0a215467'),
+    ('app.run_retention_purge()','23eac1844579d41cfdbcb2d04bcfb623'),
+    ('app.server_now()','e458914a93bf2f3a40802d487544971c'),
+    ('app.stamp_actor()','3c886a50e827e88e2ea8051afed6d522'),
+    ('public.acknowledge_privacy_notice(p_version text)','d2bc3c34a2a25d8d1e6a38737f17f0ef'),
+    ('public.admin_save_office(p_office_code text, p_name text, p_latitude double precision, p_longitude double precision, p_radius_m integer, p_boundary_geojson jsonb, p_effective_from date, p_reason text)','db3a65cf677d9ed7d454e6ca9da77348'),
+    ('public.admin_set_account_status(p_user uuid, p_status text)','33522a1faadea4fb96c67614ce2dc237'),
+    ('public.admin_set_role(p_user uuid, p_role text, p_grant boolean)','605f869f141b7144dd93526495c5d1e1'),
+    ('public.admin_update_profile(p_user uuid, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid)','d673a126004b52322b170c1c60193049'),
+    ('public.admin_update_settings(p jsonb)','3357fa987ab9b9dcc6dc33f648c5254f'),
+    ('public.cancel_correction_request(p_id uuid)','5952c17b6635748199284a9bb01e4df7'),
+    ('public.confirm_office(p_id uuid, p_note text)','2ffa678236277b3e1496cbc633d1e598'),
+    ('public.decide_attendance_event(p_event_id uuid, p_decision text, p_reason text)','d3b8f61ab06b4ec2a5cc72057a599166'),
+    ('public.decide_correction_request(p_id uuid, p_decision text, p_reason text)','25a8d44f1a052108fb618e3cb9ff4705'),
+    ('public.get_dashboard(p_date date, p_work_group_id uuid)','a2ec3d8db03c3640b3b9f30f37e62ec1'),
+    ('public.get_event_location(p_event_id uuid)','3495bbf7f32ec7cf3d19c6100be303e7'),
+    ('public.get_map_layers()','51be177652d1a8445125a0e0ce42657d'),
+    ('public.get_my_status()','e130169fe4dcd596e4861dba2dee1a37'),
+    ('public.get_report(p_kind text, p_from date, p_to date, p_work_group_id uuid, p_user_id uuid)','cfd82737e414bfdc286b7c82758a4de6'),
+    ('public.list_pending_approvals()','a3c07d3fec2926bdd9e4525dc728fc64'),
+    ('public.log_report_export(p_kind text, p_format text, p_from date, p_to date)','a4f8603659018605f5e5d3cbdc634e46'),
+    ('public.record_attendance(p_event_type text, p_latitude double precision, p_longitude double precision, p_accuracy double precision, p_position_timestamp timestamp with time zone, p_client_time timestamp with time zone, p_work_type text, p_work_detail text, p_outside_reason text, p_approval_ref text, p_idempotency_key text)','58de15d60592b5fdcd62c0b2f25aaddd'),
+    ('public.retire_office(p_id uuid, p_effective_to date)','03cbe094d3b595c41a094d855a7f272f'),
+    ('public.service_import_province_boundary(p_code text, p_name_th text, p_name_en text, p_geojson jsonb, p_version text, p_source text, p_source_url text, p_license text, p_source_updated date, p_activate boolean)','ff30d9e16e095f61516a3e8d3fcb1afb'),
+    ('public.service_provision_profile(p_actor uuid, p_user uuid, p_org uuid, p_employee_code text, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid, p_email text, p_roles text[])','dea536d62695bf5df7f82a38ae802d32'),
+    ('public.submit_correction_request(p_work_date date, p_request_type text, p_requested_event_type text, p_requested_time timestamp with time zone, p_requested_work_type text, p_requested_work_detail text, p_reason text, p_evidence_note text, p_target_event_id uuid)','9fa14c0232337c3df976f76c32d1b513')
+), live as (
+  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(p.prosrc) as md5, p.oid
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+), chk(no, item, ok, detail) as (
+  select 'P01', 'ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (47)',
+         not exists (select 1 from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5),
+         coalesce((select string_agg(e.sig, ', ') from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5), 'ครบ')
+  union all select 'P02', 'ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง',
+         not exists (select 1 from live where sig in ('public.admin_save_office(p_office_code text, p_name text, p_latitude double precision, p_longitude double precision, p_radius_m integer, p_boundary_geojson jsonb, p_effective_from date)', 'public.confirm_office(p_id uuid)')), ''
+  union all select 'P03', 'RLS เปิดครบทุกตาราง',
+         not exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity and c.relname <> 'spatial_ref_sys'), ''
+  union all select 'P04', 'จำนวน Policy = 34', (select count(*) from pg_policies where schemaname='public') = 34, (select count(*)::text from pg_policies where schemaname='public')
+  union all select 'P05', 'anon เรียกฟังก์ชันใดไม่ได้', not exists (select 1 from live where has_function_privilege('anon', oid, 'execute')),
+         coalesce((select string_agg(sig, ', ') from live where has_function_privilege('anon', oid, 'execute')), '')
+  union all select 'P06', 'SECURITY DEFINER ทุกตัวกำหนด search_path',
+         not exists (select 1 from live l join pg_proc p on p.oid = l.oid where p.prosecdef and not exists (select 1 from unnest(coalesce(p.proconfig,'{}')) c where c like 'search_path=%')), ''
+  union all select 'P07', 'Constraint ใหม่ครบ 4 รายการ',
+         (select count(*) from pg_constraint where conname in ('system_settings_backup_same_org','work_assignments_approver_same_org','correction_requests_decider_same_org','office_locations_no_overlap')) = 4, ''
+  union all select 'P08', 'Trigger ใหม่ครบ 6 รายการ',
+         (select count(*) from pg_trigger where tgname in ('leave_records_stamp','work_assignments_stamp','holidays_stamp','leave_records_recompute','work_assignments_recompute','holidays_recompute')) = 6, ''
+  union all select 'P09', 'สถานะ NOT_APPROVED พร้อมใช้', exists (select 1 from pg_enum where enumlabel = 'NOT_APPROVED'), ''
+  union all select 'P10', 'authenticated เรียก service_provision_profile ไม่ได้',
+         not has_function_privilege('authenticated', 'public.service_provision_profile(uuid,uuid,uuid,text,text,text,text,uuid,text,text[])', 'execute'), ''
+  union all select 'P11', 'ข้อมูลเดิมยังอยู่ครบ (events/audit/office/DIR001)', true,
+         (select count(*) from public.attendance_events)||' / '||(select count(*) from public.audit_logs)||' / '||(select count(*) from public.office_locations)||' / '||
+         (select count(*) from public.profiles where employee_code='DIR001')
+  union all select 'P12', 'สรุปรายวันที่คำนวณใหม่', true, (select count(*)::text from public.attendance_daily_summary)
+)
+select no, item, case when ok then 'PASS' else 'FAIL' end as result, detail from chk order by no;

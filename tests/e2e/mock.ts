@@ -14,6 +14,7 @@ export interface MockState {
   user?: (typeof USERS)[string] & { email: string };
   today: any[];
   recordHandler?: (body: any, route: Route) => Promise<void> | void;
+  officeSetup?: { confirmed: boolean; pending: number; boundary: boolean };
   recordCalls: any[];
   privacyAck: boolean;
 }
@@ -50,7 +51,12 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
     if (p === '/auth/v1/factors' || p.startsWith('/auth/v1/factors')) return json(200, { totp: [], all: [] });
     if (p === '/rest/v1/rpc/get_my_status') {
       const u = st.user!;
+      // v1.0.1: บัญชีไม่ ACTIVE ได้รับเฉพาะรหัสสถานะ (ไม่มีข้อมูลอื่น)
+      if (u.status && u.status !== 'ACTIVE') {
+        return json(200, { ok: false, code: 'ACCOUNT_INACTIVE', account_status: u.status, message: 'บัญชีของท่านถูกระงับหรือปิดการใช้งาน กรุณาติดต่อผู้ดูแลระบบ' });
+      }
       return json(200, {
+        office_setup: st.officeSetup ?? { confirmed: true, pending: 0, boundary: true }, is_backup_approver: false,
         ok: true, server_time: new Date().toISOString(), work_date: '2026-12-07',
         profile: { id: u.id, employee_code: 'D-001', first_name: u.first, last_name: 'ทดสอบ', position: 'ผู้ตรวจสอบ (สมมติ)', status: u.status ?? 'ACTIVE', work_group: 'กลุ่มตรวจสอบที่ 1 (สมมติ)' },
         organization: { id: 'o1', name_th: 'สำนักงานสาธิต PK-SA (ข้อมูลสมมติ)', is_demo: true, timezone: 'Asia/Bangkok' },
@@ -69,7 +75,22 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       st.today = [...st.today, ev];
       return json(200, { ok: true, code: 'RECORDED', message: 'บันทึกเวลาเรียบร้อย', event: ev });
     }
-    if (p === '/rest/v1/rpc/get_dashboard') return json(200, { ok: false, code: 'NOT_AUTHORIZED', message: 'ไม่มีสิทธิ์ดู Dashboard' });
+    if (p === '/rest/v1/rpc/get_dashboard') {
+      if (!st.user?.roles.includes('DIRECTOR')) return json(200, { ok: false, code: 'NOT_AUTHORIZED', message: 'ไม่มีสิทธิ์ดู Dashboard' });
+      const row = (id: string, first: string, extra: Record<string, unknown>) => ({ id, first_name: first, last_name: 'สาธิต', employee_code: id.toUpperCase(),
+        position: 'ผู้ตรวจสอบ (สมมติ)', group_name: 'กลุ่มตรวจสอบที่ 1 (สมมติ)', check_in_at: null, check_out_at: null, work_type: null,
+        location_status_in: null, location_status_out: null, approval_status: null, attendance_status: 'NOT_CHECKED_IN', pending_items: 0, ...extra });
+      const rows = [
+        row('d-001', 'สมชาย', { check_in_at: '2026-12-07T01:20:00Z', work_type: 'OFFICE', location_status_in: 'OFFICE', approval_status: 'NOT_REQUIRED', attendance_status: 'ON_TIME' }),
+        row('d-002', 'สมหญิง', { check_in_at: '2026-12-07T01:45:00Z', work_type: 'OFFICE', location_status_in: 'OFFICE', approval_status: 'NOT_REQUIRED', attendance_status: 'LATE' }),
+        row('d-003', 'มานะ', { check_in_at: '2026-12-07T01:10:00Z', work_type: 'AUDIT_FIELD', location_status_in: 'OUTSIDE_PROVINCE', approval_status: 'PENDING', attendance_status: 'PENDING_REVIEW', pending_items: 1 }),
+        row('d-004', 'มานี', { attendance_status: 'ON_LEAVE' }),
+        row('d-005', 'ปิติ', {}),
+      ];
+      return json(200, { ok: true, date: '2026-12-07', is_working_day: true, rows, counts: { total: 5, checked_in: 3, not_checked_in: 1, late: 1, early_leave: 0,
+        at_office: 2, inside_province: 0, outside_province: 1, on_leave: 1, offsite: 1, official_duty: 0, pending_approval: 1, pending_today: 1, pending_total: 4,
+        not_approved: 0, location_unverified: 0 } });
+    }
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});
   });

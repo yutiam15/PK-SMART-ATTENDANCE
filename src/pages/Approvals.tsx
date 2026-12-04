@@ -64,7 +64,8 @@ export function Approvals() {
                 <td>{c.user_name}</td><td>{CORRECTION_TYPE_LABEL[c.request_type]}</td>
                 <td>{c.original_data ? <>{c.original_data.reference_no}<div className="hint">{thaiDateTime(c.original_data.effective_time)} · {WORK_TYPE_LABEL[c.original_data.work_type]}</div></> : <span className="muted">ไม่มีรายการเดิม</span>}</td>
                 <td>{workDateThai(c.work_date)} · {EVENT_TYPE_LABEL[c.requested_event_type]}<div className="hint">{thaiDateTime(c.requested_time)} · {WORK_TYPE_LABEL[c.requested_work_type]}</div>{c.requested_work_detail && <div className="hint">{c.requested_work_detail}</div>}</td>
-                <td>{c.reason}{c.evidence_note && <div className="hint">หลักฐาน: {c.evidence_note}</div>}</td>
+                <td>{c.reason}{c.evidence_note && <div className="hint">หลักฐาน: {c.evidence_note}</div>}
+                  {(c.review_flags ?? []).length > 0 && <div style={{ marginTop: 4 }}>{c.review_flags.map((f: string) => <span key={f} className="badge tone-warning" style={{ marginRight: 4 }}>{FLAG_LABEL[f] ?? f}</span>)}</div>}</td>
                 <td>{thaiDateTime(c.submitted_at)}</td>
                 <td style={{ minWidth: 220 }}>{reasonBox(c.id)}<div className="row" style={{ marginTop: 6 }}>
                   <button className="btn small success" onClick={() => decide('correction', c.id, 'APPROVED')}>อนุมัติ</button>

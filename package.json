@@ -1,7 +1,7 @@
 {
   "name": "pk-smart-attendance",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "PK Smart Attendance – ระบบลงเวลาปฏิบัติราชการและยืนยันพื้นที่ (สำนักตรวจเงินแผ่นดินจังหวัดสิงห์บุรี)",
   "type": "module",
   "license": "UNLICENSED",

@@ -1,0 +1,10 @@
+# T029/T037 — ทดสอบอัปเดต PWA 1.0.0 → 1.0.1 (2026-12-04T21:49:50.941Z)
+1) ติดตั้ง v1.0.0 แล้ว: {"controlled":true,"active":"activated","waiting":false,"versionJson":"1.0.0","caches":["pksa-static-1.0.0+202612042139"],"cachedCrossOrigin":0,"cachedApi":0,"cachedTotal":9,"updateBar":false}
+-- เผยแพร่ v1.0.1 บนเซิร์ฟเวอร์ --
+2) เปิดแอปอีกครั้ง (ยังไม่กดอัปเดต): {"controlled":true,"active":"activated","waiting":true,"versionJson":"1.0.1","caches":["pksa-static-1.0.0+202612042139","pksa-static-1.0.1+202612042139"],"cachedCrossOrigin":0,"cachedApi":0,"cachedTotal":15,"updateBar":true}
+   ข้อความแจ้ง: มีโปรแกรมเวอร์ชันใหม่ อัปเดตตอนนี้
+3) หลังกด "อัปเดตตอนนี้": {"controlled":true,"active":"activated","waiting":false,"versionJson":"1.0.1","caches":["pksa-static-1.0.1+202612042139"],"cachedCrossOrigin":0,"cachedApi":0,"cachedTotal":9,"updateBar":false}
+   sw.js VERSION: 1.0.1+202612042139
+คำขอ API (mock) ที่เกิดขึ้นระหว่างทดสอบ: 0 · ถูก cache: 0
+ผล T029 (อัปเดต 1.0.0→1.0.1) + T037 (ไม่ cache API/ข้อมูลส่วนบุคคล): PASS
+สภาพแวดล้อม: Chromium headless (Playwright) · เซิร์ฟเวอร์ static ภายในเครื่อง · build จาก commit 8a8c5df (1.0.0) และ working tree 1.0.1 · Supabase จำลอง · ไม่ใช่อุปกรณ์จริง

@@ -1,0 +1,20 @@
+
+> pk-smart-attendance@1.0.1 build
+> tsc -p tsconfig.json && vite build
+
+vite v8.4.1 building client environment for production...
+transforming...
+✓ 102 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/version.json                           0.04 kB │ gzip:   0.06 kB
+dist/index.html                             1.73 kB │ gzip:   0.81 kB
+dist/sw.js                                  2.01 kB
+dist/assets/Sarabun-Bold-BgATxLmo.ttf      89.80 kB
+dist/assets/Sarabun-Regular-Dax1MQhh.ttf   90.22 kB
+dist/assets/index-xxwRJqch.css             22.59 kB │ gzip:   8.67 kB
+dist/assets/index-C9L51fCJ.js             432.09 kB │ gzip: 133.70 kB
+dist/assets/exceljs.min-BnFnxUEO.js       927.77 kB │ gzip: 256.07 kB
+
+✓ built in 397ms
+exit=0

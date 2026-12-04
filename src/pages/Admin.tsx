@@ -12,10 +12,13 @@ const DAYS = [[1, 'จ.'], [2, 'อ.'], [3, 'พ.'], [4, 'พฤ.'], [5, 'ศ.']
 export function Admin() {
   const { status, hasRole, refresh } = useAuth();
   const isAdmin = hasRole('SYSTEM_ADMIN');
+  const isDirector = hasRole('DIRECTOR');
+  const today = bangkokDateISO();
+  const [confirmNote, setConfirmNote] = useState('');
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [settings, setSettings] = useState<any>(null);
   const [layers, setLayers] = useState<{ province: any; offices: (MapOffice & { id: string; office_code: string; version: number; effective_from: string; effective_to: string | null })[] } | null>(null);
-  const [office, setOffice] = useState({ code: 'HQ', name: '', lat: '', lng: '', radius: '150', from: bangkokDateISO(), boundary: '' });
+  const [office, setOffice] = useState({ code: 'HQ', name: '', lat: '', lng: '', radius: '150', from: bangkokDateISO(), boundary: '', reason: '' });
   const [users, setUsers] = useState<any[]>([]);
   const [roles, setRoles] = useState<any[]>([]);
   const [groups, setGroups] = useState<any[]>([]);
@@ -28,13 +31,13 @@ export function Admin() {
     sb().from('system_settings').select('*').single().then(({ data }) => setSettings(data));
     rpc<any>('get_map_layers').then((r) => r.ok && setLayers({ province: r.province, offices: r.offices }));
     sb().from('work_groups').select('*').order('name').then(({ data }) => setGroups(data ?? []));
+    if (isAdmin || isDirector) sb().from('profiles').select('*').order('employee_code').then(({ data }) => setUsers(data ?? []));
     if (isAdmin) {
-      sb().from('profiles').select('*').order('employee_code').then(({ data }) => setUsers(data ?? []));
       sb().from('user_roles').select('user_id, role').then(({ data }) => setRoles(data ?? []));
     }
     sb().from('audit_logs').select('*').order('id', { ascending: false }).limit(100).then(({ data }) => setAudit(data ?? []));
   };
-  useEffect(load, [isAdmin]);
+  useEffect(load, [isAdmin, isDirector]);
 
   async function saveSettings() {
     const keys = ['accuracy_threshold_m', 'max_position_age_s', 'clock_skew_flag_s', 'work_start', 'work_end', 'grace_minutes', 'workdays', 'max_speed_kmh',
@@ -47,7 +50,7 @@ export function Admin() {
     let boundary = null;
     if (office.boundary.trim()) { try { boundary = JSON.parse(office.boundary); } catch { return setMsg({ ok: false, t: 'GeoJSON ของขอบเขตไม่ถูกต้อง' }); } }
     report(await rpc('admin_save_office', { p_office_code: office.code, p_name: office.name, p_latitude: Number(office.lat), p_longitude: Number(office.lng),
-      p_radius_m: Number(office.radius), p_boundary_geojson: boundary, p_effective_from: office.from }));
+      p_radius_m: Number(office.radius), p_boundary_geojson: boundary, p_effective_from: office.from, p_reason: office.reason || null }));
     load();
   }
   async function inviteUser() {
@@ -64,8 +67,9 @@ export function Admin() {
     if (r.ok && st === 'ACTIVE') await sb().functions.invoke('admin-invite-user', { body: { action: 'unban', user_id: userId } }).catch(() => {});
     load();
   }
-  const S = (k: string, type: 'number' | 'text' | 'time' = 'number') => (
-    <input type={type} value={settings?.[k] ?? ''} disabled={!isAdmin}
+  // ค่าทางเทคนิค = ผู้ดูแลระบบ · ค่าเชิงนโยบาย (ผู้อนุมัติสำรอง, MFA, ประกาศความเป็นส่วนตัว) = ผู้อำนวยการ (ตรวจซ้ำที่ฐานข้อมูล)
+  const S = (k: string, type: 'number' | 'text' | 'time' = 'number', gov = false) => (
+    <input type={type} value={settings?.[k] ?? ''} disabled={gov ? !isDirector : !isAdmin}
       onChange={(e) => setSettings({ ...settings, [k]: type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value })} />
   );
 
@@ -74,7 +78,8 @@ export function Admin() {
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'error'}`} role="status">{msg.t}</div>}
       {settings && (
         <section className="card">
-          <h1>ตั้งค่าระบบ {!isAdmin && <span className="hint">(ดูอย่างเดียว)</span>}</h1>
+          <h1>ตั้งค่าระบบ</h1>
+          <p className="hint">ค่าทางเทคนิคแก้ไขโดยผู้ดูแลระบบ · ค่าเชิงนโยบาย (มีเครื่องหมาย ★) แก้ไขโดยผู้อำนวยการ · ทุกการเปลี่ยนแปลงบันทึก Audit Log พร้อมค่าก่อน/หลัง</p>
           <div className="alert warn">{settings.calendar_note}</div>
           <div className="grid grid-2">
             <div><label>เกณฑ์ความแม่นยำพิกัด (เมตร)</label>{S('accuracy_threshold_m')}</div>
@@ -89,21 +94,33 @@ export function Admin() {
             <div><label>เกณฑ์นาฬิกาเครื่องคลาดเคลื่อน (วินาที)</label>{S('clock_skew_flag_s')}</div>
             <div><label>จำกัดการกดลงเวลา (ครั้ง/นาที)</label>{S('rate_limit_per_minute')}</div>
             <div><label>ยื่นคำขอแก้ไขย้อนหลังได้ (วัน)</label>{S('correction_window_days')}</div>
-            <div><label>ผู้อนุมัติสำรอง (กรณีรายการของผู้อำนวยการ)</label>
-              <select disabled={!isAdmin} value={settings.backup_approver_id ?? ''} onChange={(e) => setSettings({ ...settings, backup_approver_id: e.target.value || null })}>
-                <option value="">— ไม่กำหนด —</option>{users.filter((u) => u.status === 'ACTIVE').map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></div>
-            <div><label>ฉบับประกาศความเป็นส่วนตัว</label>{S('privacy_notice_version', 'text')}<div className="hint">เปลี่ยนฉบับ = ทุกคนต้องกดรับทราบใหม่</div></div>
+            <div><label>★ ผู้อนุมัติสำรอง (กรณีรายการของผู้อำนวยการ)</label>
+              <select disabled={!isDirector} value={settings.backup_approver_id ?? ''} onChange={(e) => setSettings({ ...settings, backup_approver_id: e.target.value || null })}>
+                <option value="">— ไม่กำหนด —</option>{users.filter((u) => u.status === 'ACTIVE' && u.id !== status?.profile.id).map((u) => <option key={u.id} value={u.id}>{u.first_name} {u.last_name}</option>)}</select></div>
+            <div><label>★ ฉบับประกาศความเป็นส่วนตัว</label>{S('privacy_notice_version', 'text', true)}<div className="hint">เปลี่ยนฉบับ = ทุกคนต้องกดรับทราบใหม่</div></div>
           </div>
-          <label style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} disabled={!isAdmin} checked={settings.require_mfa_for_privileged} onChange={(e) => setSettings({ ...settings, require_mfa_for_privileged: e.target.checked })} /> บังคับ MFA สำหรับผู้บริหาร/ผู้ดูแลระบบ</label>
+          <label style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} disabled={!isDirector} checked={settings.require_mfa_for_privileged} onChange={(e) => setSettings({ ...settings, require_mfa_for_privileged: e.target.checked })} /> ★ บังคับ MFA สำหรับผู้บริหาร/ผู้ดูแลระบบ</label>
           <label style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 20, minHeight: 20 }} disabled={!isAdmin} checked={settings.reverse_geocoding_enabled} onChange={(e) => setSettings({ ...settings, reverse_geocoding_enabled: e.target.checked })} /> แสดงชื่อพื้นที่จาก Reverse Geocoding (Nominatim/OSM — ส่งเฉพาะพิกัด ต้องปฏิบัติตามนโยบายการใช้งาน)</label>
-          {isAdmin && <button className="btn" style={{ marginTop: 10 }} onClick={saveSettings}>บันทึกการตั้งค่า</button>}
+          {(isAdmin || isDirector) && <button className="btn" style={{ marginTop: 10 }} onClick={saveSettings}>บันทึกการตั้งค่า</button>}
           <p className="hint">นโยบายเก็บรักษาข้อมูล: {settings.retention_policy_approved ? `อนุมัติแล้ว ${settings.retention_days} วัน` : 'ยังไม่อนุมัติ (ระบบจะไม่ลบข้อมูลอัตโนมัติ) — ตั้งค่าโดยผู้ดูแลฐานข้อมูลตาม ADMIN_GUIDE.md'}</p>
         </section>
       )}
 
       <section className="card">
         <h2>สำนักงานและเขตพื้นที่ (Geofence)</h2>
-        <div className="alert warn">ห้ามใช้พิกัดสมมติในระบบจริง — วัดพิกัดสำนักงานจริงแล้วให้ผู้มีอำนาจกด "ยืนยัน" ก่อนเปิดใช้งาน</div>
+        <div className="alert warn">ห้ามใช้พิกัดสมมติในระบบจริง — ผู้ดูแลระบบบันทึกพิกัดที่วัดจริง แล้ว<b>ผู้อำนวยการ</b>ตรวจบนแผนที่และกด "ยืนยันพิกัด" ก่อนมีผลใช้งาน</div>
+        {isDirector && layers?.offices.some((o) => !o.is_confirmed) && (
+          <div className="alert info" data-testid="confirm-office-steps">
+            <b>ขั้นตอนยืนยันพิกัดสำนักงาน (ผู้อำนวยการ)</b>
+            <ol style={{ margin: '6px 0 0 18px', padding: 0 }}>
+              <li>ตรวจตำแหน่งหมุดและวงรัศมีบนแผนที่ด้านล่างว่าตรงกับอาคารสำนักงานจริง</li>
+              <li>หากอยู่ที่สำนักงาน เปิด Google Maps บนมือถือเทียบพิกัดกับตาราง (ทศนิยม 6 ตำแหน่ง)</li>
+              <li>ระบุหมายเหตุการตรวจ (ถ้ามี) แล้วกด "ยืนยันพิกัด" ในแถวที่รอยืนยัน</li>
+            </ol>
+            <label htmlFor="cnote">หมายเหตุการตรวจพิกัด</label>
+            <input id="cnote" value={confirmNote} maxLength={500} onChange={(e) => setConfirmNote(e.target.value)} placeholder="เช่น ตรวจหน้างานแล้ว วันที่ …" />
+          </div>
+        )}
         {layers && <MapView offices={layers.offices} province={layers.province?.geojson} />}
         {layers?.province && <p className="hint">ขอบเขตจังหวัด: {layers.province.name_th} · {layers.province.version} · {layers.province.license}</p>}
         <div className="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>พิกัด</th><th>รัศมี</th><th>มีผล</th><th>สถานะ</th><th></th></tr></thead><tbody>
@@ -111,7 +128,10 @@ export function Admin() {
             <tr key={o.id}><td>{o.office_code} v{o.version}</td><td>{o.name}</td><td className="mono">{o.latitude.toFixed(6)}, {o.longitude.toFixed(6)}</td><td>{o.radius_m} ม.{o.boundary ? ' + Polygon' : ''}</td>
               <td>{workDateThai(o.effective_from)} – {o.effective_to ? workDateThai(o.effective_to) : 'ปัจจุบัน'}</td>
               <td>{o.is_confirmed ? <span className="badge tone-success">ยืนยันแล้ว</span> : <span className="badge tone-warning">รอยืนยัน</span>}</td>
-              <td>{!o.is_confirmed && <button className="btn small gold" onClick={async () => { report(await rpc('confirm_office', { p_id: o.id }), 'ยืนยันพิกัดแล้ว'); load(); }}>ยืนยัน</button>}</td></tr>
+              <td>{!o.is_confirmed && isDirector && <button className="btn small gold" onClick={async () => {
+                if (!window.confirm(`ยืนยันพิกัด ${o.office_code} v${o.version}: ${o.latitude.toFixed(6)}, ${o.longitude.toFixed(6)} รัศมี ${o.radius_m} ม. ?`)) return;
+                report(await rpc('confirm_office', { p_id: o.id, p_note: confirmNote || null }), 'ยืนยันพิกัดแล้ว'); load(); void refresh(); }}>ยืนยันพิกัด</button>}
+                {!o.is_confirmed && !isDirector && <span className="hint">รอผู้อำนวยการยืนยัน</span>}</td></tr>
           ))}
         </tbody></table></div>
         {isAdmin && (
@@ -125,6 +145,8 @@ export function Admin() {
               <div><label>รัศมี (เมตร)</label><input type="number" value={office.radius} onChange={(e) => setOffice({ ...office, radius: e.target.value })} /></div>
               <div><label>วันที่มีผล</label><input type="date" value={office.from} onChange={(e) => setOffice({ ...office, from: e.target.value })} /></div>
             </div>
+            {office.from < today && (<><label htmlFor="oreason">เหตุผล/หลักฐานการกำหนดวันที่มีผลย้อนหลัง (จำเป็น)</label>
+              <input id="oreason" value={office.reason} maxLength={500} onChange={(e) => setOffice({ ...office, reason: e.target.value })} placeholder="เช่น ตามหนังสือ ที่ … ลงวันที่ …" /></>)}
             <label>ขอบเขตสำนักงานแบบ Polygon (GeoJSON, ไม่บังคับ)</label>
             <textarea className="mono" value={office.boundary} onChange={(e) => setOffice({ ...office, boundary: e.target.value })} placeholder='{"type":"Polygon","coordinates":[[[100.1,14.9],...]]}' />
             <button className="btn" style={{ marginTop: 8 }} onClick={saveOffice} disabled={!office.name || !office.lat || !office.lng}>บันทึก (รอยืนยัน)</button>

@@ -43,6 +43,9 @@ export interface MyStatus {
     privacy_notice_version: string; reverse_geocoding_enabled: boolean; require_mfa_for_privileged: boolean; calendar_note: string };
   privacy_acknowledged: boolean; is_working_day: boolean | null; holiday: string | null;
   today: AttendanceEvent[]; summary: Record<string, any> | null; can_approve: boolean;
+  is_backup_approver?: boolean;
+  office_setup?: { confirmed: boolean; pending: number; boundary: boolean };
+  code?: string; message?: string; account_status?: string;
 }
 
 export const getMyStatus = () => rpc<MyStatus>('get_my_status');
