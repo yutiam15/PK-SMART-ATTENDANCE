@@ -57,7 +57,7 @@ npx supabase functions deploy admin-invite-user
 npx supabase secrets set ALLOWED_ORIGIN=https://<github-user>.github.io
 ```
 
-## ขั้นที่ 8 — GitHub Pages + Actions
+## ขั้นที่ 8 — GitHub Pages + Actions (Repository เปลี่ยนเป็น public และเปิด Pages แล้ว 4 ธ.ค. 2569)
 1. Repository → Settings → Pages → Source: **GitHub Actions**
 2. Settings → Secrets and variables → Actions → **Variables**: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (Project Settings → API → anon public), `VITE_APP_ENV` = `demo` หรือ `production`
 3. Push ไปที่ `main` → Workflow "CI and Deploy" จะทดสอบ แล้วเผยแพร่ที่ `https://<github-user>.github.io/PK-SMART-ATTENDANCE/`
