@@ -27,11 +27,11 @@
 | ชุดที่ 2 `set2_apply_v1.0.1.sql` | `ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ` | ☐ |
 | ชุดที่ 3 `set3_postcheck.sql` 📤 | P01–P13 + P11b = PASS | ☐ |
 | ชุดที่ 4 `set4_bootstrap_system_admin_B.sql` | ADM… = SYSTEM_ADMIN แยกจาก DIR001 | ☐ |
-| Deploy Edge Function (Actions) | check + deploy เขียว · ไม่มี JWT → 401 | ☐ |
 | Build บน PR | ตาราง “ตรวจ GitHub Variables” ครบ · ไม่มีคีย์ลับ | ☐ |
 | ผู้อำนวยการยืนยันพิกัดสำนักงาน | ชุดที่ 3 P15 = ยืนยันแล้ว | ☐ |
 | MFA ผู้มีสิทธิ์พิเศษครบ 2 อุปกรณ์ (ยังไม่บังคับ) | ชุดที่ 3 P16 = `(ครบทุกคน)` | ☐ |
 | GitHub Actions หลัง merge | test / build / deploy ผ่านทั้งหมด | ☐ |
+| Deploy Edge Function (Actions, Branch main — ทันทีหลัง merge) | check + deploy เขียว · ไม่มี JWT → 401 | ☐ |
 | https://yutiam15.github.io/PK-SMART-ATTENDANCE/version.json | `"version":"1.0.1"` | ☐ |
 
 ## C. UAT บนอุปกรณ์จริง (กรอก P = ผ่าน / F = ไม่ผ่าน / – = ไม่มีอุปกรณ์)

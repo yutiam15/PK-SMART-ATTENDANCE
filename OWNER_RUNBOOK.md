@@ -69,7 +69,12 @@
 - ⑤ วิธีแก้ตามข้อความ: `ยังไม่ได้แก้อีเมล/ชื่อ` → แก้ 4 บรรทัด · `ไม่พบอีเมล` → ตรวจตัวสะกด/ทำ 6.1 · `ต้องใช้บัญชีแยกจากผู้อำนวยการ` → ใช้อีเมลอื่น · `รหัสบุคลากร … ถูกใช้แล้ว` → เปลี่ยนรหัส · ทุกกรณี **ไม่มีอะไรเปลี่ยน** และรันซ้ำได้
 - 6.3 ผู้ดูแลระบบเข้าเว็บ → เมนู **บัญชีของฉัน** → เปลี่ยนรหัสผ่านทันที
 
-## ขั้นที่ 7 — Deploy Edge Function (เชิญ/ระงับผู้ใช้)
+## ขั้นที่ 7 — เตรียม Deploy Edge Function (เชิญ/ระงับผู้ใช้)
+- ① [Edge Functions ของ Project](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/functions) → ดูว่ามี `admin-invite-user` อยู่แล้วหรือไม่ (แจ้งผู้ตรวจพร้อมผลขั้นที่ 4)
+- ② ทำ 7.1–7.2 ไว้ก่อน (สร้าง token + ใส่ GitHub Secret) — การกด Deploy จริงอยู่ที่ **ขั้นที่ 11.2** เพราะปุ่ม “Run workflow” ของ GitHub จะปรากฏหลังไฟล์ workflow อยู่ใน `main` แล้วเท่านั้น
+- ระหว่างรอ (ฐานข้อมูล 1.0.1 + Edge Function เดิม/ยังไม่มี): การเชิญ/ระงับผู้ใช้ผ่านหน้าเว็บอาจใช้ไม่ได้ชั่วคราว แต่ฐานข้อมูลยังตรวจสิทธิ์ทุกคำขอ (`service_provision_profile` รุ่น 1.0.1) · ยังไม่มีข้อมูลเจ้าหน้าที่จริง จึงไม่กระทบการใช้งาน
+- ทางเลือกสำหรับคอมพิวเตอร์ (Deploy ก่อน merge ได้): `npx supabase login` → `npx supabase secrets set ALLOWED_ORIGIN=https://yutiam15.github.io --project-ref ldtzsacbkaoolyyvfyhw` → `npx supabase functions deploy admin-invite-user --project-ref ldtzsacbkaoolyyvfyhw` (รันในโฟลเดอร์ Repository ที่ checkout `release/v1.0.1`)
+
 **7.1 สร้าง Access token ของ Supabase** (ทำครั้งเดียว)
 - ① [Account → Access Tokens](https://supabase.com/dashboard/account/tokens) → **Generate new token** → ตั้งชื่อ `github-pksa` → คัดลอกค่า (แสดงครั้งเดียว)
 - ⑤ ห้ามส่งค่านี้ทางแชต/อีเมล · ถ้ารั่ว ให้กด Revoke แล้วสร้างใหม่
@@ -79,15 +84,17 @@
 - ② Name = `SUPABASE_ACCESS_TOKEN` · Secret = ค่าจาก 7.1 → **Add secret**
 - ③ ผล: เห็นชื่อ `SUPABASE_ACCESS_TOKEN` ในรายการ Repository secrets (ค่าถูกซ่อน)
 
-**7.3 รัน Deploy**
+**7.3 รัน Deploy → ทำที่ขั้นที่ 11.2 (หลัง merge)**
 - ① [Actions → Deploy Edge Function](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/workflows/deploy-edge-function.yml)
-- ② แตะ **Run workflow** → Branch = `release/v1.0.1` → ช่องยืนยันพิมพ์ `DEPLOY` → **Run workflow**
+- ② แตะ **Run workflow** → Branch = `main` → ช่องยืนยันพิมพ์ `DEPLOY` → **Run workflow**
 - ③ ผล: งาน `check` และ `deploy` เป็นเครื่องหมายถูกสีเขียว · ในหน้าสรุปมี `ไม่มี JWT → HTTP 401` และ `origin อื่น → HTTP 401/403`
 - ④ หยุดถ้า: เครื่องหมาย ✗ สีแดง
 - ⑤ วิธีแก้: `ยังไม่ได้ตั้ง Repository secret SUPABASE_ACCESS_TOKEN` → ทำ 7.2 · `Unauthorized`/`401` ตอน deploy → token หมดอายุ ทำ 7.1–7.2 ใหม่ · อื่น ๆ → ส่งลิงก์หน้างานนั้นให้ผู้ตรวจ
-- ลำดับนี้สำคัญ: ฐานข้อมูล (ขั้น 3–6) → Edge Function (ขั้น 7) → หน้าเว็บ (ขั้น 11)
+- ลำดับ: ฐานข้อมูล (ขั้น 3–6) → หน้าเว็บ (ขั้น 11) → Edge Function (ขั้น 11.2 ทันทีหลัง merge)
 
-## ขั้นที่ 8 — ตรวจ GitHub Variables
+## ขั้นที่ 8 — ตั้ง GitHub Variables ⚠️ (พบปัญหาจริง)
+> **ผลตรวจจาก Build จริงบน PR (run 47443425976) และ Build ของเว็บปัจจุบันบน `main` (run 47400785585): `VITE_SUPABASE_URL` = ว่าง · `VITE_APP_ENV` = ไม่ได้ตั้ง (ระบบใช้ demo) · มีเฉพาะ `VITE_SUPABASE_ANON_KEY`** → เว็บปัจจุบันน่าจะขึ้น “ยังไม่ได้ตั้งค่า Supabase” และยังไม่เชื่อมฐานข้อมูลจริง
+> สาเหตุที่พบบ่อย: ใส่ไว้ในแท็บ **Secrets** แทน **Variables** หรือพิมพ์ชื่อไม่ตรง · หลัง merge ระบบใหม่จะ**หยุด Build** ถ้ายังไม่ได้ตั้ง URL (เว็บเดิมไม่ถูกเปลี่ยน)
 - ① [Settings → Variables](https://github.com/yutiam15/PK-SMART-ATTENDANCE/settings/variables/actions)
 - ② ต้องมี 3 ค่า (แก้ด้วยปุ่มดินสอ):
   | ชื่อ | ค่า |
@@ -113,11 +120,12 @@
 - ④ **ยังไม่เปิด “บังคับ MFA”** จนกว่า P16 = `(ครบทุกคน)` และทุกคนมีอุปกรณ์สำรอง (ถ้ากดเปิดก่อน ระบบจะปฏิเสธด้วย `MFA_NOT_READY` พร้อมรายชื่อที่ยังไม่พร้อม)
 - ⑤ ทำอุปกรณ์หาย: ใช้อุปกรณ์สำรอง · ถ้าหายทั้งสองเครื่อง ดู `ADMIN_MANUAL.md` ส่วน “กู้คืนการเข้าถึง MFA”
 
-## ขั้นที่ 11 — อนุมัติเผยแพร่ → Merge (ทำเมื่อผู้ตรวจยืนยันผลขั้น 4 และ 7 แล้วเท่านั้น)
+## ขั้นที่ 11 — อนุมัติเผยแพร่ → Merge → Deploy Edge Function (ทำเมื่อผู้ตรวจยืนยันผลขั้น 4 และอนุมัติการเผยแพร่แล้วเท่านั้น)
 - ① [Pull Request #1](https://github.com/yutiam15/PK-SMART-ATTENDANCE/pull/1)
 - ② ถ้าเป็น Draft → แตะ **Ready for review** → ตรวจว่า Checks เขียวทั้งหมด → **Merge pull request** → **Confirm merge**
 - ③ ผล: [Actions](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions) งาน `CI & Deploy` บน `main` มี test / build / deploy เป็นสีเขียว
 - ④ หยุดถ้า: งานใดเป็นสีแดง → หน้าเว็บเดิมยังทำงาน (ไม่ถูกเปลี่ยน) ส่งลิงก์ให้ผู้ตรวจ
+- **11.2** ทันทีหลัง merge: ทำขั้น 7.3 (Actions → Deploy Edge Function → Run workflow → Branch `main` → พิมพ์ `DEPLOY`)
 
 ## ขั้นที่ 12 — ตรวจหน้าเว็บจริง
 - ① https://yutiam15.github.io/PK-SMART-ATTENDANCE/version.json → ต้องเห็น `"version":"1.0.1"`

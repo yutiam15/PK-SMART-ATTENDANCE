@@ -1,6 +1,6 @@
 # Deploy Edge Function admin-invite-user ไปยัง Supabase (กดรันเองเท่านั้น — ไม่รันอัตโนมัติ)
 # ต้องตั้ง Repository secret: SUPABASE_ACCESS_TOKEN (Personal access token จาก supabase.com/dashboard/account/tokens)
-# ลำดับที่แนะนำ: ฐานข้อมูล v1.0.1 (ชุด SQL 1–4) → workflow นี้ → merge PR หน้าเว็บ
+# ลำดับ: ฐานข้อมูล v1.0.1 (ชุด SQL 1–4) → merge PR → workflow นี้ (ปุ่ม Run workflow ปรากฏเมื่อไฟล์อยู่ใน main แล้ว)
 name: Deploy Edge Function
 on:
   workflow_dispatch:

@@ -91,7 +91,8 @@
 | ชุด SQL 1–4 บน `ldtzsacbkaoolyyvfyhw` | BLOCKED | เซสชันพัฒนาไม่มีสิทธิ์/เครือข่ายเข้าถึง Supabase — เจ้าของโครงการทำตาม `OWNER_RUNBOOK.md` แล้วส่งผลขั้น 1 และ 4 |
 | Deploy Edge Function | BLOCKED | ต้องมี secret `SUPABASE_ACCESS_TOKEN` และการกดรันของเจ้าของโครงการ |
 | เปิด https://yutiam15.github.io/PK-SMART-ATTENDANCE/ | BLOCKED | `github.io` ถูกปิดกั้นจากเครือข่ายเซสชันพัฒนา |
-| GitHub Actions Variables | ตรวจทางอ้อม | API ตอบ 403 → งาน `build` บน PR แสดงตาราง “ตรวจ GitHub Variables” แทน |
+| GitHub Actions Variables | **FAIL (พบปัญหา)** | ตรวจจาก log ของ Build จริง: `VITE_SUPABASE_URL` ว่าง · `VITE_APP_ENV` ไม่ได้ตั้ง (demo) · มีเฉพาะ `VITE_SUPABASE_ANON_KEY` — ทั้งบน PR และเว็บปัจจุบันบน `main` → เจ้าของโครงการต้องตั้งตาม `OWNER_RUNBOOK.md` ขั้น 8 · `ci_pr1_run_47443425976.txt` |
+| CI บน PR #1 (commit 8c956e2) | PASS | test (16 ขั้นตอน รวมตรวจชุด SQL + วงจร 1–5) และ build สำเร็จ · deploy ข้าม (ตั้งใจ) · `ci_pr1_run_47443425976.txt` |
 | ทดสอบ Restore จาก Backup ของ Supabase (ระดับ Project) | NOT TESTED | ต้องใช้แผน Pro/PITR · ทดสอบแล้วเฉพาะการกู้ภายในฐานข้อมูล (`backup_v100`) |
 
 ## 4. UAT บนอุปกรณ์จริง

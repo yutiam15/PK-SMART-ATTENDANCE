@@ -12,11 +12,11 @@
 | 2 | [`set2_apply_v1.0.1.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set2_apply_v1.0.1.sql) | ติดตั้ง (transaction เดียว · หยุดเองถ้าไม่มีสำเนาหรือติดตั้งแล้ว) | `ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ` | Error = ไม่มีอะไรเปลี่ยน · ส่งข้อความให้ผู้ตรวจ |
 | 3 📤 | [`set3_postcheck.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set3_postcheck.sql) | คำนวณสรุปใหม่ + ตรวจรับ | P01–P13 + P11b = `PASS` · P14–P17 = `INFO` | ROLLBACK_GUIDE.md |
 | 4 | [`set4_bootstrap_system_admin_B.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set4_bootstrap_system_admin_B.sql) | ผู้ดูแลระบบแยกจาก DIR001 (ทางเลือก B) | ADM… = SYSTEM_ADMIN · DIR001 = DIRECTOR | ข้อความ `STOP:` บอกวิธีแก้ |
-| 5 | Edge Function `admin-invite-user` | GitHub Actions → [Deploy Edge Function](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/workflows/deploy-edge-function.yml) (พิมพ์ `DEPLOY`) | check + deploy เขียว · ไม่มี JWT → 401 | OWNER_RUNBOOK ขั้น 7 |
-| 6 | Merge PR #1 (หลังผู้ตรวจอนุมัติ) | หน้าเว็บ 1.0.1 | `version.json` = 1.0.1 | ROLLBACK_GUIDE ส่วนที่ 2 |
+| 5 | Merge PR #1 (หลังผู้ตรวจอนุมัติ) | หน้าเว็บ 1.0.1 | `version.json` = 1.0.1 | ROLLBACK_GUIDE ส่วนที่ 2 |
+| 6 | Edge Function `admin-invite-user` (ทันทีหลัง merge) | GitHub Actions → [Deploy Edge Function](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/workflows/deploy-edge-function.yml) → Branch `main` → พิมพ์ `DEPLOY` | check + deploy เขียว · ไม่มี JWT → 401 · origin อื่น → 401/403 | OWNER_RUNBOOK ขั้น 7 |
 | ฉุกเฉิน | [`set5_rollback_to_v1.0.0.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/set5_rollback_to_v1.0.0.sql) · [`restore_1_preview.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/restore_1_preview.sql) · [`restore_2_missing_rows.sql`](https://github.com/yutiam15/PK-SMART-ATTENDANCE/blob/release/v1.0.1/supabase/ops/restore_2_missing_rows.sql) | ย้อนกลับ / กู้แถวที่หาย | ดู ROLLBACK_GUIDE / DATABASE_BACKUP_GUIDE | — |
 
-**ลำดับสำคัญ:** ฐานข้อมูล (1–4) → Edge Function (5) → หน้าเว็บ (6) · ช่วงเปลี่ยนผ่าน หน้าเว็บ 1.0.0 ใช้กับฐานข้อมูล 1.0.1 ได้ (ทดสอบ `tests/integration/compat_v100_frontend.test.ts` 10/10) ยกเว้นผู้ดูแลระบบแก้ค่าเชิงนโยบายไม่ได้แล้ว (ตั้งใจ — SEC-012)
+**ลำดับ:** ฐานข้อมูล (1–4) → หน้าเว็บ (5) → Edge Function (6) — GitHub แสดงปุ่ม Run workflow เฉพาะ workflow ที่อยู่ใน `main` จึง Deploy ผ่านโทรศัพท์ได้หลัง merge (ถ้าใช้คอมพิวเตอร์ Deploy ด้วย CLI ก่อน merge ได้) · ช่วงรอ ฐานข้อมูลยังตรวจสิทธิ์การสร้างบัญชีทุกคำขอ · ช่วงเปลี่ยนผ่าน หน้าเว็บ 1.0.0 ใช้กับฐานข้อมูล 1.0.1 ได้ (ทดสอบ `tests/integration/compat_v100_frontend.test.ts` 10/10) ยกเว้นผู้ดูแลระบบแก้ค่าเชิงนโยบายไม่ได้แล้ว (ตั้งใจ — SEC-012)
 หลักฐาน: วงจร 1→2→3→4→5→2→3 + กู้ข้อมูล บนสำเนา v1.0.0 — `docs/test-evidence/v1.0.1/ops_sets_cycle.txt` (CI รันซ้ำทุกครั้ง)
 
 ### Edge Function — รายละเอียดการ Deploy
