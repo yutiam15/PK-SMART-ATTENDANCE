@@ -1,6 +1,6 @@
 # TEST_REPORT — PK Smart Attendance v1.0.1
 
-> วันที่ทดสอบ: 4 ธันวาคม 2569 · สภาพแวดล้อม: เครื่องพัฒนา (Linux) · PostgreSQL 16.15 + PostGIS 3.4.2 · Node 22 · Chromium (Playwright)
+> วันที่ทดสอบ: 4–5 ธันวาคม 2569 · สภาพแวดล้อม: เครื่องพัฒนา (Linux) · PostgreSQL 16.15 + PostGIS 3.4.2 · PostgreSQL 17.12 + PostGIS 3.3.7 (Docker image ของ Supabase) · Node 22 · Chromium (Playwright)
 > **ไม่ได้ทดสอบบน Supabase Production และอุปกรณ์จริง** — E2E ใช้ Supabase จำลอง (`e2e-mock.supabase.co`) · Integration ใช้ฐานข้อมูลจริงในเครื่องที่จำลอง `auth.uid()`/`auth.jwt()` · ข้อมูลสมมติทั้งหมด
 > หลักฐานดิบอยู่ใน `docs/test-evidence/v1.0.1/` · รายงานรุ่น 1.0.0 ย้ายไปที่ `docs/TEST_REPORT_v1.0.0.md`
 
@@ -12,10 +12,11 @@
 | Type check (TypeScript strict) | `npm run typecheck` | ผ่าน (exit 0) | `typecheck.txt` |
 | Unit (รวม Edge Function 10 กรณี) | `npm test` | **32/32 PASS** | `unit.txt` |
 | Edge Function: Deno type check + runtime smoke | `deno check` · `deno run` | exit 0 · OPTIONS 200 · origin อื่น 403 · ไม่มี JWT 401 | `edge_function_deno_check.txt` |
-| Integration (PostgreSQL 16 + PostGIS จริง) | `npm run test:db` | **111/111 PASS** (รวมความเข้ากันได้ Frontend 1.0.0 ↔ DB 1.0.1 10 กรณี · MFA readiness · ชุด SQL + กู้ข้อมูล 4 กรณี) | `integration.txt` |
+| Integration (PostgreSQL 16 + PostGIS จริง) | `npm run test:db` | **115/115 PASS** (รวมความเข้ากันได้ Frontend 1.0.0 ↔ DB 1.0.1 10 กรณี · MFA readiness · ชุด SQL + กู้ข้อมูล 4 กรณี · **P01/P01b/ชุดวินิจฉัย 4 กรณี** — รอบ 5 ธ.ค.) | `integration.txt` |
 | E2E (Pixel 7 + Desktop Chrome + หน้าจอ 5 ขนาด) | `npm run test:e2e` | **48 PASS · 8 skipped** (กำหนดให้รันเฉพาะโปรเจกต์ desktop) · 0 FAIL | `e2e.txt`, `screens/` |
 | Service Worker / Cache หลัง Login จริง | E2E `pwa-cache-responsive.spec.ts` | Cache มีเฉพาะไฟล์ Static same-origin · ไม่มี API/Auth/Edge/แผนที่ · ไม่มีพิกัด/ชื่อ/เลขอ้างอิงใน Cache หรือ Storage · Logout ล้าง session | `e2e.txt` |
-| ชุด SQL 1→2→3→4→5→2→3 + กู้ข้อมูล | `scripts/ops-cycle-test.sh` บนฐาน v1.0.0 (ตัวอย่าง + สร้างใหม่จาก commit 8a8c5df) | **33/33 PASS** ทั้งสองฐาน | `ops_sets_cycle.txt` |
+| ชุด SQL 1→2→3→4→5→2→3 + กู้ข้อมูล | `scripts/ops-cycle-test.sh` บนฐาน v1.0.0 (ตัวอย่าง + สร้างใหม่จาก commit 8a8c5df) | **33/33 PASS** (รอบ 5 ธ.ค.: ชุดที่ 3 PASS 15 แถวรวม P01b · P01 ตรงทุกไบต์ 48/48) | `ops_sets_cycle.txt` |
+| **ความเข้ากันได้ PostgreSQL 17.12 + PostGIS 3.3.7** (image `supabase/postgres:17.12.0.006` = รุ่นเดียวกับ Production) | `scripts/pg17-supabase-repro.sh lf` / `crlf` | LF: 0 FAIL · P01 ตรงทุกไบต์ 48/48 · วินิจฉัยตรง 48 แถว · CRLF: 0 FAIL · P01 PASS ระบุ 29 ตัวต่างเฉพาะขึ้นบรรทัด · P01b PASS | `p01_pg17_repro_lf.txt`, `p01_pg17_repro_crlf.txt` |
 | Production build จาก `release/v1.0.1` | `npm run build` + ตรวจรูปแบบ Variables | สำเร็จ · version 1.0.1 · ตัวตรวจปฏิเสธ `sb_secret_` | `build.txt` |
 | Secret scan (ซอร์ส + dist) | `scripts/scan-secrets.mjs` | ไม่พบคีย์ลับ · ทดสอบว่าจับ service_role JWT (base64url) และ `sb_secret_` ได้จริง | `security_secret_scan.txt` |
 | อัปเกรด PWA 1.0.0 → 1.0.1 | Chromium headless (รอบก่อน) | PASS | `T029_T037_pwa_upgrade_1.0.0_to_1.0.1.txt` |
@@ -88,6 +89,7 @@
 ## 3. การตรวจบน Production — BLOCKED (รอเจ้าของโครงการ)
 | รายการ | สถานะ | เหตุ / วิธีปลดล็อก |
 |---|---|---|
+| ชุด SQL บน Production (ผลที่เจ้าของโครงการแจ้ง 5 ธ.ค.) | ชุด 1 PASS · ชุด 2 ติดตั้งแล้ว (48 ฟังก์ชัน/34 policy) · **ชุด 3: P01 FAIL 29 ฟังก์ชัน** · P02–P13, P11b PASS · ชุด 4 ยังไม่ทำ | ดูหัวข้อ 5 — รอผลชุดวินิจฉัย (คู่มือขั้น 4A) |
 | ชุด SQL 1–4 บน `ldtzsacbkaoolyyvfyhw` | BLOCKED | เซสชันพัฒนาไม่มีสิทธิ์/เครือข่ายเข้าถึง Supabase — เจ้าของโครงการทำตาม `OWNER_RUNBOOK.md` แล้วส่งผลขั้น 1 และ 4 |
 | Deploy Edge Function | BLOCKED | ต้องมี secret `SUPABASE_ACCESS_TOKEN` และการกดรันของเจ้าของโครงการ |
 | เปิด https://yutiam15.github.io/PK-SMART-ATTENDANCE/ | BLOCKED | `github.io` ถูกปิดกั้นจากเครือข่ายเซสชันพัฒนา |
@@ -97,3 +99,20 @@
 
 ## 4. UAT บนอุปกรณ์จริง
 ฉบับย่อ 5 อุปกรณ์: [UAT_DEVICES.md](UAT_DEVICES.md) · ฉบับเต็ม: [ACCEPTANCE_CHECKLIST.md](ACCEPTANCE_CHECKLIST.md) ส่วน C · **ยังไม่ได้ทดสอบบนอุปกรณ์จริงทุกเครื่อง (NOT TESTED)**
+
+## 5. Postcheck P01 FAIL บน Production — วิเคราะห์และแก้ไข (รอบ 5 ธ.ค. 2569)
+รายละเอียดเต็ม + ตาราง 29 ฟังก์ชัน: [docs/P01_RCA_v1.0.1.md](docs/P01_RCA_v1.0.1.md)
+
+**ผลที่ตรวจแล้ว (มีหลักฐาน)**
+| # | รายการ | PG16.15 + PostGIS 3.4.2 | PG17.12 + PostGIS 3.3.7 (image Production) |
+|---|---|---|---|
+| 1 | ไฟล์ชุดตาม Repository (LF): ชุด 1→2→3 | 0 FAIL · P01 48/48 ตรงทุกไบต์ | 0 FAIL · P01 48/48 ตรงทุกไบต์ · hash ตรงกับ PG16 ทุกตัว |
+| 2 | ไฟล์ชุดแบบ CRLF + เกณฑ์ P01 **เดิม** | — | **ทำซ้ำอาการ Production ได้: P01 FAIL 29 ตัวชื่อเดียวกัน** · แถวอื่น PASS |
+| 3 | ไฟล์ชุดแบบ CRLF + เกณฑ์ P01 **ใหม่** + P01b | P01 PASS (แจ้ง CRLF 2 ตัวในกรณีทดสอบ) | P01 PASS `ตรงทุกไบต์ 19/48 · ต่างเฉพาะขึ้นบรรทัด (CRLF) 29 ตัว` · P01b PASS · 0 FAIL |
+| 4 | ชุดวินิจฉัย `diag_p01_functions.sql` | ตรงทุกไบต์ 48 · ความปลอดภัยตรง 48 | LF: ตรงทุกไบต์ 48 · CRLF: ต่างเฉพาะขึ้นบรรทัด 29 + ตรงทุกไบต์ 19 · ความปลอดภัยตรง 48 |
+| 5 | ความเข้มงวด: แก้ตรรกะ / ช่องว่างท้ายบรรทัด / search_path / anon EXECUTE / SECURITY INVOKER | P01 หรือ P01b **FAIL** ถูกต้องทุกกรณี · วินิจฉัยชี้บรรทัด/คุณสมบัติที่ต่าง | (ใช้ SQL เดียวกัน) |
+
+**ข้อสันนิษฐาน (ยังไม่ยืนยันบน Production):** ข้อความชุดที่ 2 ถูกแปลงขึ้นบรรทัดเป็น CRLF ระหว่างคัดลอก/วาง — ตรรกะและสิทธิ์ของฟังก์ชันจึงตรงกับ Repository
+
+**รอทดสอบ:** (1) ชุดวินิจฉัยบน Production (ขั้น 4A.1) · (2) ชุดที่ 3 ฉบับใหม่บน Production (ขั้น 4A.2) ต้องได้ P01, P01b, P02–P13, P11b = PASS ทุกแถว · (3) งาน CI `pg17-compat` บน GitHub Actions
+

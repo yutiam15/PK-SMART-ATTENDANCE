@@ -3,7 +3,7 @@ with exp_v100(sig, md5) as (values
 ), exp_v101(sig, md5) as (values
 -- @EXP_V101@
 ), live as (
-  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(p.prosrc) as md5, p.oid
+  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(regexp_replace(p.prosrc, E'\r\n?', E'\n', 'g')) as md5, p.oid  -- ปรับขึ้นบรรทัดเป็น LF (ดู P01 ในชุดที่ 3)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 ), fn as (

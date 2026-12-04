@@ -1362,7 +1362,7 @@ with exp_v100(sig, md5) as (values
     ('public.service_provision_profile(p_actor uuid, p_user uuid, p_org uuid, p_employee_code text, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid, p_email text, p_roles text[])','dea536d62695bf5df7f82a38ae802d32'),
     ('public.submit_correction_request(p_work_date date, p_request_type text, p_requested_event_type text, p_requested_time timestamp with time zone, p_requested_work_type text, p_requested_work_detail text, p_reason text, p_evidence_note text, p_target_event_id uuid)','9fa14c0232337c3df976f76c32d1b513')
 ), live as (
-  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(p.prosrc) as md5, p.oid
+  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(regexp_replace(p.prosrc, E'\r\n?', E'\n', 'g')) as md5, p.oid  -- ปรับขึ้นบรรทัดเป็น LF (ดู P01 ในชุดที่ 3)
   from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 ), fn as (

@@ -50,10 +50,36 @@ jobs:
         if: always()
         with: { name: test-results, path: test-results/, retention-days: 14 }
 
+  # ความเข้ากันได้กับ Production: Supabase Postgres 17.12 + PostGIS 3.3.7 (image เดียวกับ Production)
+  # ติดตั้ง v1.0.0 → ชุดที่ 1 → 2 → 3 ทั้งแบบข้อความตาม Repository (LF) และแบบถูกแปลงเป็น CRLF ระหว่างคัดลอก (สาเหตุ P01 บน Production)
+  pg17-compat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: PG17 · ข้อความตาม Repository (LF) → ไม่มี FAIL · P01 ตรงทุกไบต์ 48/48 · ชุดวินิจฉัยตรงทุกแถว
+        run: |
+          bash scripts/pg17-supabase-repro.sh lf | tee pg17-lf.txt
+          grep -q "สรุป: แถว FAIL ในชุดที่ 3 = 0" pg17-lf.txt
+          grep -q "^P01 | .* | PASS | ครบ · ตรงทุกไบต์ 48/48$" pg17-lf.txt
+          grep -q "^P01b | .* | PASS | ครบ$" pg17-lf.txt
+          test "$(grep -c '^3 | .* | ตรงทุกไบต์ | .* | ตรง | ' pg17-lf.txt)" = 48
+      - name: PG17 · ข้อความ CRLF → P01 PASS ระบุ 29 ตัว · ความปลอดภัยตรงทุกแถว · ไม่มี FAIL
+        run: |
+          bash scripts/pg17-supabase-repro.sh crlf | tee pg17-crlf.txt
+          grep -q "สรุป: แถว FAIL ในชุดที่ 3 = 0" pg17-crlf.txt
+          grep -q "^P01 | .* | PASS | ครบ · ตรงทุกไบต์ 19/48 · ต่างเฉพาะขึ้นบรรทัด (CRLF) 29 ตัว" pg17-crlf.txt
+          grep -q "^P01b | .* | PASS | ครบ$" pg17-crlf.txt
+          test "$(grep -c '^2 | .* | ต่างเฉพาะขึ้นบรรทัด (CRLF) | .* | ตรง | ' pg17-crlf.txt)" = 29
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pg17-compat, path: 'pg17-*.txt', retention-days: 14 }
+
   # Production build: รันทั้ง PR (ตรวจก่อน merge — ไม่ Deploy) และ main (Build แล้ว Deploy)
   build:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    needs: test
+    needs: [test, pg17-compat]
     runs-on: ubuntu-latest
     permissions: { contents: read, pages: write }
     steps:

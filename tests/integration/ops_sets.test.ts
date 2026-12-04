@@ -37,10 +37,10 @@ describe('ชุดคำสั่ง SQL สำหรับ Production', () => 
     expect(() => runFile('set2_apply_v1.0.1.sql')).toThrow(/STOP: ฐานข้อมูลติดตั้ง v1.0.1 แล้ว/);
   });
 
-  it('ชุดที่ 3: ฐานตรงกับ Repository → ไม่มี FAIL และ P01–P13 PASS', () => {
+  it('ชุดที่ 3: ฐานตรงกับ Repository → ไม่มี FAIL และ P01, P01b–P13 PASS', () => {
     const r = rows(runFile('set3_postcheck.sql'));
     expect(r.filter((x) => x[2] === 'FAIL')).toEqual([]);
-    for (const no of ['P01', 'P02', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10', 'P11', 'P11b', 'P12', 'P13'])
+    for (const no of ['P01', 'P01b', 'P02', 'P03', 'P04', 'P05', 'P06', 'P07', 'P08', 'P09', 'P10', 'P11', 'P11b', 'P12', 'P13'])
       expect(r.find((x) => x[0] === no)?.[2], no).toBe('PASS');
   });
 

@@ -1,0 +1,87 @@
+== สภาพแวดล้อม: PostgreSQL 17.12 on x86_64-pc-linux-gnu, · PostGIS 3.3.7 · โหมดข้อความ = crlf
+psql:/tmp/tmp.ZBocEXIibu/supabase/migrations/20261203000100_core_schema.sql:6: NOTICE:  extension "postgis" already exists, skipping
+psql:/tmp/tmp.ZBocEXIibu/supabase/migrations/20261203000100_core_schema.sql:7: NOTICE:  extension "pgcrypto" already exists, skipping
+== ติดตั้ง v1.0.0 แล้ว
+== ชุดที่ 1
+00 | สำรองข้อมูล | สำเนา backup_v100: ตาราง / แถว / แถวที่ไม่ตรงข้อมูลจริง (คาด 0) / เวลา | 17 ตาราง · 55 แถว · ไม่ตรง 0 · ถ่ายเมื่อ 2026-12-05 06:53 น.
+01 | ฐานข้อมูล | PostgreSQL / PostGIS | 17.12 / 3.3.7
+07 | ฟังก์ชัน | สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: MISSING=9 · UNCHANGED=19 · V1_0_0=22) | MISSING=9 · UNCHANGED=19 · V1_0_0=22
+08 | ฟังก์ชัน | ฟังก์ชันที่ต่างจาก Repository (DIFFERENT) / ขาด (MISSING) / มีเพิ่ม (EXTRA) | (ไม่มี — ตรงกับ Repository)
+== ชุดที่ 2
+psql:/tmp/tmp.ZBocEXIibu/s2.sql:144: NOTICE:  trigger "leave_records_stamp" for relation "public.leave_records" does not exist, skipping
+psql:/tmp/tmp.ZBocEXIibu/s2.sql:146: NOTICE:  trigger "work_assignments_stamp" for relation "public.work_assignments" does not exist, skipping
+psql:/tmp/tmp.ZBocEXIibu/s2.sql:148: NOTICE:  trigger "holidays_stamp" for relation "public.holidays" does not exist, skipping
+psql:/tmp/tmp.ZBocEXIibu/s2.sql:387: NOTICE:  trigger "leave_records_recompute" for relation "public.leave_records" does not exist, skipping
+psql:/tmp/tmp.ZBocEXIibu/s2.sql:390: NOTICE:  trigger "work_assignments_recompute" for relation "public.work_assignments" does not exist, skipping
+psql:/tmp/tmp.ZBocEXIibu/s2.sql:393: NOTICE:  trigger "holidays_recompute" for relation "public.holidays" does not exist, skipping
+ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ | 48 | 34
+== ชุดที่ 3
+P01 | ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48) | PASS | ครบ · ตรงทุกไบต์ 19/48 · ต่างเฉพาะขึ้นบรรทัด (CRLF) 29 ตัว — ตรรกะเหมือนเดิม
+P01b | คุณสมบัติความปลอดภัยของฟังก์ชันตรงกับ v1.0.1 (SECURITY DEFINER, search_path, เจ้าของ, volatility, ภาษา, EXECUTE ของ PUBLIC/anon/authenticated) | PASS | ครบ
+P02 | ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง | PASS | 
+P03 | RLS เปิดครบทุกตาราง | PASS | 
+P04 | จำนวน Policy = 34 | PASS | 34
+P05 | anon เรียกฟังก์ชันใดไม่ได้ | PASS | 
+P06 | SECURITY DEFINER ทุกตัวกำหนด search_path | PASS | 
+P07 | Constraint ใหม่ครบ 4 รายการ | PASS | 
+P08 | Trigger ใหม่ครบ 6 รายการ | PASS | 
+P09 | สถานะ NOT_APPROVED พร้อมใช้ | PASS | 
+P10 | authenticated เรียก service_provision_profile ไม่ได้ | PASS | 
+P11 | ไม่มีแถวข้อมูลหายเมื่อเทียบกับสำเนา backup_v100 (ตรวจ Primary Key ทุกตาราง) | PASS | ครบทุกตาราง (17 ตาราง)
+P11b | ประวัติลงเวลา/อนุมัติ/Audit ไม่ถูกแก้ไข (เนื้อหาตรงกับสำเนาทุกแถว) | PASS | ตรงกัน
+P12 | สรุปรายวันที่คำนวณใหม่ | PASS | 0
+P13 | ตัวป้องกันเปิดบังคับ MFA ก่อนพร้อม (MFA_NOT_READY) | PASS | 
+P14 | ขอบเขตจังหวัดสิงห์บุรี TH-17 เปิดใช้งาน | INFO | มีแล้ว · geoBoundaries-gbOpen-THA-ADM1-2023-12-12 · 844.7 ตร.กม.
+P15 | พิกัดสำนักงานที่ผู้อำนวยการยืนยันแล้ว | INFO | DEMO-HQ v1 · ยืนยันแล้ว
+P16 | ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (ยังไม่บังคับ) | INFO | D-ADMIN, D-DIR, X-001
+P17 | บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเลือก B) | INFO | 1 บัญชี SYSTEM_ADMIN · ถือคู่กับ DIRECTOR 0 บัญชี
+== ชุดวินิจฉัย P01 (อ่านอย่างเดียว)
+2 | app.can_approve_any() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | d7e5d274e5b0b0a6f86eca18989d3355 | 6c13c88afbc419b8fbf38ddd84ae668a | 119 / 121 | 2 |  |  | ตรง | 
+2 | app.can_approve_for(p_subject_user uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 54dc32d55a702a74660f0b0892e46814 | b27e6177d380a108e4675b5152de2f14 | 315 / 322 | 7 |  |  | ตรง | service_role
+2 | app.classify_location(p_org uuid, p_work_date date, p_lat double precision, p_lng double precision, p_accuracy double precision) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 92d9bb24d7ee25d6b1ab57f93013ce50 | 864db4957f6f44cdd490756ef1df72b3 | 3807 / 3887 | 80 |  |  | ตรง | 
+2 | app.effective_event(p_user uuid, p_date date, p_type attendance_event_type) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 1287a680438185a1176a742aad346200 | 3952fe084bab052da277243dde862fd0 | 247 / 253 | 6 |  |  | ตรง | 
+2 | app.fallback_day_status(p_org uuid, p_user uuid, p_date date) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 8a5a08195c1602f04bce9b4d821d261b | 9a89fab373422eb10a2d1e256250dfc2 | 510 / 517 | 7 |  |  | ตรง | 
+2 | app.is_backup_approver() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | dde4518686a83dec2b3553b250ad454b | 08bb5dce07e7a13306c2db34085acfee | 389 / 395 | 6 |  |  | ตรง | 
+2 | app.is_staff_viewer() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 454ff7791788fcce898fc2bdb25eb6e0 | 23f2160174d5254c410dbd32456e7077 | 82 / 84 | 2 |  |  | ตรง | service_role
+2 | app.mfa_missing_privileged(p_org uuid, p_backup uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 02d01e0fd32fae464510988d038c8333 | e09591a6b10caf4d2b462f96183ffc82 | 590 / 602 | 12 |  |  | ตรง | 
+2 | app.recompute_daily_summary(p_user uuid, p_date date) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 70bd7fbf0f2ab4c1bafabf8941bbe7b7 | 096e53fe027735a785810161e35c9275 | 3872 / 3950 | 78 |  |  | ตรง | 
+2 | app.recompute_on_calendar_change() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | ae3ec7bc718a8c1995fc6fdc0a215467 | e1358ca1426bdc58e5140467a4fce981 | 903 / 920 | 17 |  |  | ตรง | 
+2 | app.stamp_actor() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 3c886a50e827e88e2ea8051afed6d522 | b512ccddb4d1b818156b72884d342767 | 560 / 572 | 12 |  |  | ตรง | 
+2 | public.admin_save_office(p_office_code text, p_name text, p_latitude double precision, p_longitude double precision, p_radius_m integer, p_boundary_geojson jsonb, p_effective_from date, p_reason text) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | db3a65cf677d9ed7d454e6ca9da77348 | 00b8ab9e3362c4d296c58e4251d45754 | 4154 / 4211 | 57 |  |  | ตรง | service_role
+2 | public.admin_set_account_status(p_user uuid, p_status text) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 33522a1faadea4fb96c67614ce2dc237 | c07ce4c0bf4a5251d7b52fa0e57f052a | 1385 / 1398 | 13 |  |  | ตรง | service_role
+2 | public.admin_set_role(p_user uuid, p_role text, p_grant boolean) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 605f869f141b7144dd93526495c5d1e1 | dcfe4505f38091651746528f35842b9b | 1729 / 1755 | 26 |  |  | ตรง | service_role
+2 | public.admin_update_profile(p_user uuid, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | d673a126004b52322b170c1c60193049 | 4c2e70b2f2eabca5ae3026a209dd6bec | 1348 / 1366 | 18 |  |  | ตรง | service_role
+2 | public.admin_update_settings(p jsonb) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 14a32b3978e8c68f53dc0cddd9b37767 | 782f8f6b122abb0b594e0f95d6d14daf | 10046 / 10182 | 136 |  |  | ตรง | service_role
+2 | public.cancel_correction_request(p_id uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 5952c17b6635748199284a9bb01e4df7 | 84d4ff4ecd1ff65faeac523845136c01 | 690 / 699 | 9 |  |  | ตรง | service_role
+2 | public.confirm_office(p_id uuid, p_note text) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 2ffa678236277b3e1496cbc633d1e598 | 4524da42189d18ba0669b39c56574aa9 | 2471 / 2506 | 35 |  |  | ตรง | service_role
+2 | public.decide_attendance_event(p_event_id uuid, p_decision text, p_reason text) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | d3b8f61ab06b4ec2a5cc72057a599166 | a8cb9b11eec3b1cfaadd7fa7c7b14067 | 2200 / 2233 | 33 |  |  | ตรง | service_role
+2 | public.decide_correction_request(p_id uuid, p_decision text, p_reason text) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 25a8d44f1a052108fb618e3cb9ff4705 | 29944792bf5d9a1a24823df6875998b6 | 4582 / 4654 | 72 |  |  | ตรง | service_role
+2 | public.get_dashboard(p_date date, p_work_group_id uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | a2ec3d8db03c3640b3b9f30f37e62ec1 | d5705de5d67a9e6a201e9cdccc4e0f91 | 4166 / 4221 | 55 |  |  | ตรง | service_role
+2 | public.get_my_status() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | e130169fe4dcd596e4861dba2dee1a37 | 4e5f1c9e33edf2b78d3490651dbc6b15 | 3491 / 3534 | 43 |  |  | ตรง | service_role
+2 | public.get_report(p_kind text, p_from date, p_to date, p_work_group_id uuid, p_user_id uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | cfd82737e414bfdc286b7c82758a4de6 | fb598b2cad3815e8f211a3db42d37475 | 8320 / 8434 | 114 |  |  | ตรง | service_role
+2 | public.list_pending_approvals() | ต่างเฉพาะขึ้นบรรทัด (CRLF) | a3c07d3fec2926bdd9e4525dc728fc64 | be20385d09742ee7f36c6f12fbbfa3a9 | 989 / 1002 | 13 |  |  | ตรง | service_role
+2 | public.log_report_export(p_kind text, p_format text, p_from date, p_to date) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | a4f8603659018605f5e5d3cbdc634e46 | 58c5bc676efcc694338926f9030c90eb | 619 / 628 | 9 |  |  | ตรง | service_role
+2 | public.record_attendance(p_event_type text, p_latitude double precision, p_longitude double precision, p_accuracy double precision, p_position_timestamp timestamp with time zone, p_client_time timestamp with time zone, p_work_type text, p_work_detail text, p_outside_reason text, p_approval_ref text, p_idempotency_key text) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 58de15d60592b5fdcd62c0b2f25aaddd | f63c635b3b58b9c8a13c49dc9925c661 | 12433 / 12655 | 222 |  |  | ตรง | service_role
+2 | public.retire_office(p_id uuid, p_effective_to date) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 03cbe094d3b595c41a094d855a7f272f | 75ca17fd2993f9b45031d390c3f2dc33 | 739 / 748 | 9 |  |  | ตรง | service_role
+2 | public.service_provision_profile(p_actor uuid, p_user uuid, p_org uuid, p_employee_code text, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid, p_email text, p_roles text[]) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | dea536d62695bf5df7f82a38ae802d32 | ea1a5bcb9b25f061ec3a17691dbc822a | 2302 / 2331 | 29 |  |  | ตรง | service_role
+2 | public.submit_correction_request(p_work_date date, p_request_type text, p_requested_event_type text, p_requested_time timestamp with time zone, p_requested_work_type text, p_requested_work_detail text, p_reason text, p_evidence_note text, p_target_event_id uuid) | ต่างเฉพาะขึ้นบรรทัด (CRLF) | 9fa14c0232337c3df976f76c32d1b513 | ca4b2642c1320a22e44d706052600ecb | 6210 / 6315 | 105 |  |  | ตรง | service_role
+3 | app.audit(p_org uuid, p_action text, p_entity_type text, p_entity_id text, p_details jsonb) | ตรงทุกไบต์ | b2b7042522f1942cb81c8d950e01e7f4 | b2b7042522f1942cb81c8d950e01e7f4 | 202 / 202 | 0 |  |  | ตรง | service_role
+3 | app.audit_row_change() | ตรงทุกไบต์ | 92aa1213cdfc2a99599fc3289e14a624 | 92aa1213cdfc2a99599fc3289e14a624 | 759 / 759 | 0 |  |  | ตรง | service_role
+3 | app.block_mutation() | ตรงทุกไบต์ | 063d8c2f2a240304db4cd13c6e7495e7 | 063d8c2f2a240304db4cd13c6e7495e7 | 327 / 327 | 0 |  |  | ตรง | service_role
+3 | app.current_org_id() | ตรงทุกไบต์ | 6d6d67c50431bce7c790eff7902f7682 | 6d6d67c50431bce7c790eff7902f7682 | 101 / 101 | 0 |  |  | ตรง | service_role
+3 | app.current_profile() | ตรงทุกไบต์ | 979117ad56ba9d4d6a5fcc90b6f284e9 | 979117ad56ba9d4d6a5fcc90b6f284e9 | 61 / 61 | 0 |  |  | ตรง | service_role
+3 | app.effective_approval(p_event attendance_events) | ตรงทุกไบต์ | 572854b103310c413ae50a1972330bb7 | 572854b103310c413ae50a1972330bb7 | 252 / 252 | 0 |  |  | ตรง | 
+3 | app.event_json(e attendance_events) | ตรงทุกไบต์ | fa465c879c3c052484274cf67014f43e | fa465c879c3c052484274cf67014f43e | 658 / 658 | 0 |  |  | ตรง | 
+3 | app.fail(p_user uuid, p_type attendance_event_type, p_code text, p_message text, p_extra jsonb) | ตรงทุกไบต์ | 61f1ed6c6100030d30f649fc72493f64 | 61f1ed6c6100030d30f649fc72493f64 | 299 / 299 | 0 |  |  | ตรง | 
+3 | app.guard_profile_update() | ตรงทุกไบต์ | 643ddab65d2367ab73b071253320688a | 643ddab65d2367ab73b071253320688a | 305 / 305 | 0 |  |  | ตรง | service_role
+3 | app.guard_self_privilege() | ตรงทุกไบต์ | 2895f5bc28607f06ab61e803f2f72454 | 2895f5bc28607f06ab61e803f2f72454 | 244 / 244 | 0 |  |  | ตรง | service_role
+3 | app.has_role(p_role app_role) | ตรงทุกไบต์ | 1ab16c969b707ff4224b7a5422263448 | 1ab16c969b707ff4224b7a5422263448 | 500 / 500 | 0 |  |  | ตรง | service_role
+3 | app.is_working_day(p_org uuid, p_date date) | ตรงทุกไบต์ | 1cf7823cd289e71c781d8c00036f8690 | 1cf7823cd289e71c781d8c00036f8690 | 245 / 245 | 0 |  |  | ตรง | 
+3 | app.next_reference(p_date date) | ตรงทุกไบต์ | 17ea635a25298d2db696dec33693075b | 17ea635a25298d2db696dec33693075b | 122 / 122 | 0 |  |  | ตรง | 
+3 | app.run_retention_purge() | ตรงทุกไบต์ | 23eac1844579d41cfdbcb2d04bcfb623 | 23eac1844579d41cfdbcb2d04bcfb623 | 1241 / 1241 | 0 |  |  | ตรง | service_role
+3 | app.server_now() | ตรงทุกไบต์ | e458914a93bf2f3a40802d487544971c | e458914a93bf2f3a40802d487544971c | 26 / 26 | 0 |  |  | ตรง | service_role
+3 | public.acknowledge_privacy_notice(p_version text) | ตรงทุกไบต์ | d2bc3c34a2a25d8d1e6a38737f17f0ef | d2bc3c34a2a25d8d1e6a38737f17f0ef | 814 / 814 | 0 |  |  | ตรง | service_role
+3 | public.get_event_location(p_event_id uuid) | ตรงทุกไบต์ | 3495bbf7f32ec7cf3d19c6100be303e7 | 3495bbf7f32ec7cf3d19c6100be303e7 | 684 / 684 | 0 |  |  | ตรง | service_role
+3 | public.get_map_layers() | ตรงทุกไบต์ | 51be177652d1a8445125a0e0ce42657d | 51be177652d1a8445125a0e0ce42657d | 1182 / 1182 | 0 |  |  | ตรง | service_role
+3 | public.service_import_province_boundary(p_code text, p_name_th text, p_name_en text, p_geojson jsonb, p_version text, p_source text, p_source_url text, p_license text, p_source_updated date, p_activate boolean) | ตรงทุกไบต์ | ff30d9e16e095f61516a3e8d3fcb1afb | ff30d9e16e095f61516a3e8d3fcb1afb | 1948 / 1948 | 0 |  |  | ตรง | service_role
+== สรุป: แถว FAIL ในชุดที่ 3 = 0

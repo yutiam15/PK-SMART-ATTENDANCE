@@ -35,7 +35,8 @@
   PASS  ติดตั้งสำเร็จ
   PASS  รันซ้ำ: หยุด (ติดตั้งแล้ว)
 == ชุดที่ 3
-    P01 | ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48) | PASS | ครบ
+    P01 | ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48) | PASS | ครบ · ตรงทุกไบต์ 48/48
+    P01b | คุณสมบัติความปลอดภัยของฟังก์ชันตรงกับ v1.0.1 (SECURITY DEFINER, search_path, เจ้าของ, volatility, ภ
     P02 | ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง | PASS | 
     P03 | RLS เปิดครบทุกตาราง | PASS | 
     P04 | จำนวน Policy = 34 | PASS | 34
@@ -54,7 +55,8 @@
     P16 | ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (ยังไม่บังคับ) | INFO | D-ADMIN, DIR001, X-001
     P17 | บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเลือก B) | INFO | 1 บัญชี SYSTEM_ADMIN · ถือคู่กับ DIRECTOR 0 บัญชี
   PASS  ไม่มี FAIL
-  PASS  PASS ครบ P01–P13 (14 แถวรวม P11b)
+  PASS  PASS ครบ P01–P13 (15 แถวรวม P01b, P11b)
+  PASS  P01 ตรงทุกไบต์ 48/48
 == ชุดที่ 4
   PASS  ยังไม่แก้ค่า → STOP
   PASS  ใช้อีเมล DIR001 → STOP
@@ -82,7 +84,7 @@
   PASS  ชุดที่ 3 หลังติดตั้งซ้ำ: ไม่มี FAIL
   PASS  RLS เปิดทุกตาราง
 == กู้ข้อมูลจากสำเนา (จำลองข้อมูลหาย ด้วย superuser + session_replication_role=replica)
-    (สำเนาถ่ายเมื่อ) |  |  |  |  | 2026-12-05 05:57
+    (สำเนาถ่ายเมื่อ) |  |  |  |  | 2026-12-05 06:50
     approval_records | 0 | 0 | 0 | 0 | ครบ
     attendance_attempts | 2 | 2 | 0 | 0 | ครบ
     attendance_daily_summary | 2 | 2 | 0 | 2 | มีการแก้ไขภายหลัง (ตรวจด้วยตนเอง ไม่กู้ทับ)
@@ -102,7 +104,7 @@
     work_groups | 3 | 3 | 0 | 0 | ครบ
   PASS  preview พบแถวหาย (Audit 10 แถว)
     psql:supabase/ops/restore_2_missing_rows.sql:100: NOTICE:  กู้คืน: audit_logs=10, privacy_notice_acknowledgements=2, attendance_events=2, office_locations=1
-    (สำเนาถ่ายเมื่อ) |  |  |  |  | 2026-12-05 05:57
+    (สำเนาถ่ายเมื่อ) |  |  |  |  | 2026-12-05 06:50
     approval_records | 0 | 0 | 0 | 0 | ครบ
     attendance_attempts | 2 | 2 | 0 | 0 | ครบ
     attendance_daily_summary | 2 | 2 | 0 | 2 | มีการแก้ไขภายหลัง (ตรวจด้วยตนเอง ไม่กู้ทับ)
@@ -125,10 +127,6 @@
   PASS  บันทึก Audit DATA_RESTORE
   PASS  identity audit_logs ไม่ชนหลังกู้
   PASS  รันกู้ซ้ำ: ไม่เพิ่มซ้ำ
-  PASS  ชุดที่ 3 หลังกู้: P11/P11b PASS
-
-สรุป: ผ่านทั้งหมด
---- ฐาน v1.0.0 ที่สร้างใหม่จาก commit 8a8c5df (แบบเดียวกับ CI) ---
   PASS  ชุดที่ 3 หลังกู้: P11/P11b PASS
 
 สรุป: ผ่านทั้งหมด

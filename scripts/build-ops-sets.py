@@ -20,6 +20,34 @@ from pg_proc p join pg_namespace n on n.oid = p.pronamespace
 where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 order by 1"""
 
+# คุณสมบัติความปลอดภัย (นิพจน์เดียวกับ live.sec ใน _src/postcheck_query.sql)
+SEC_SQL = """select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',
+  concat_ws('; ', 'secdef=' || p.prosecdef, 'config=' || coalesce(array_to_string(p.proconfig, ','), ''), 'vol=' || p.provolatile::text,
+    'lang=' || l.lanname, 'owner=' || pg_get_userbyid(p.proowner),
+    'execute=' || coalesce((select string_agg(g, ',' order by g) from (
+       select case a.grantee when 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end g
+       from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.privilege_type = 'EXECUTE') x
+     where g in ('PUBLIC', 'anon', 'authenticated')), ''))
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
+where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+order by 1"""
+
+# ค่าที่คาดสำหรับชุดวินิจฉัย P01 (นิพจน์เดียวกับ _src/diag_p01_query.sql) — แถวละ 1 tuple SQL
+DIAG_SQL = r"""select format('    (%L,%L,%L,%L,%L,%L,%s,%s,%L,%s,%L,%L,%L,%L,%L)',
+  n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')',
+  md5(p.prosrc), md5(regexp_replace(p.prosrc, E'[ \t]+(\n|$)', E'\\1', 'g')),
+  md5(normalize(p.prosrc, NFC)), md5(normalize(p.prosrc, NFKC)), md5(regexp_replace(normalize(p.prosrc, NFKC), '\s+', '', 'g')),
+  length(p.prosrc), array_length(string_to_array(p.prosrc, E'\n'), 1),
+  (select string_agg(left(md5(line), 8), ' ' order by k) from unnest(string_to_array(p.prosrc, E'\n')) with ordinality t(line, k)),
+  p.prosecdef::text, coalesce(array_to_string(p.proconfig, ','), ''), p.provolatile::text, l.lanname, pg_get_userbyid(p.proowner),
+  coalesce((select string_agg(g, ',' order by g) from (
+     select case a.grantee when 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end g
+     from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.privilege_type = 'EXECUTE') x
+   where g in ('PUBLIC', 'anon', 'authenticated')), ''))
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
+where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+order by n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')'"""
+
 
 def sh(*a, **k):
     return subprocess.run(a, check=True, text=True, capture_output=True, **k).stdout
@@ -39,6 +67,14 @@ def build_dbs():
         sh('bash', '-c', f'git -C "{ROOT}" archive {V100_COMMIT} | tar -x -C "{d}"')
         sh('bash', 'scripts/local-db.sh', 'pksa_gen100', cwd=d)
     return fingerprints('pksa_gen100'), fingerprints('pksa_gen101'), int(psql('pksa_gen101', "select count(*) from pg_policies where schemaname='public'"))
+
+
+def security(db):
+    return dict(line.split('\t') for line in psql(db, SEC_SQL).strip().splitlines())
+
+
+def diag_values(db):
+    return ',\n'.join(psql(db, DIAG_SQL).strip().splitlines())
 
 
 def values(fp):
@@ -69,9 +105,13 @@ def header(title, lines):
 
 def main():
     v100, v101, npol = build_dbs()
+    sec101 = security('pksa_gen101')
+    diag = diag_values('pksa_gen101')
+    assert len(sec101) == len(v101) == len(diag.splitlines())
     s100 = summary(v100, v100, v101)
     s101 = summary(v101, v100, v101)
     fill = lambda t: (t.replace('-- @EXP_V100@', values(v100)).replace('-- @EXP_V101@', values(v101))
+                       .replace('-- @EXP_SEC@', values(sec101)).replace('-- @EXP_DIAG@', diag)
                        .replace('@V100_SUMMARY@', s100).replace('@N101@', str(len(v101))).replace('@NPOL@', str(npol)))
     rd = lambda n: (SRC / n).read_text()
     pre = fill(rd('precheck_query.sql'))
@@ -128,6 +168,11 @@ def main():
         f'ผลที่ต้องได้: ตารางตรวจ แถว 07 = {s100} · แถว 00 "ไม่ตรง" อาจมากกว่า 0 ได้ถ้ามีการใช้งานหลังสำรอง',
     ]) + gen + rollback + '\n-- ตรวจหลังย้อนกลับ (อ่านอย่างเดียว)\n' + pre
 
+    out['diag_p01_functions.sql'] = header('ชุดวินิจฉัย P01: เทียบ source และคุณสมบัติความปลอดภัยของฟังก์ชันทั้ง ' + str(len(v101)) + ' ตัว', [
+        'อ่านอย่างเดียว (SELECT ล้วน) — ไม่แก้ฟังก์ชัน ไม่แก้ข้อมูล ไม่แสดงข้อมูลบุคลากร · รันได้ทุกเวลา รันซ้ำได้',
+        'ผลที่ต้องได้: คอลัมน์ ความปลอดภัย = "ตรง" ทุกแถว และ ผลจำแนก ไม่มี "เนื้อหาต่าง" / "ไม่พบ" / "ไม่อยู่ใน Repository"',
+        'ค่าที่คาดคำนวณจาก migration ปัจจุบันของ Repository (ห้ามแก้ด้วยมือ)',
+    ]) + gen + fill(rd('diag_p01_query.sql'))
     out['restore_1_preview.sql'] = gen + rd('restore_1_preview.sql')
     out['restore_2_missing_rows.sql'] = header('กู้ข้อมูลขั้นที่ 2: เพิ่มแถวที่หายกลับจากสำเนา backup_v100', [
         'ใช้เมื่อ: restore_1_preview แสดงคอลัมน์ "หาย" มากกว่า 0 และผู้ตรวจยืนยันให้กู้',

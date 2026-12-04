@@ -38,7 +38,8 @@ o=$(run set2_apply_v1.0.1.sql); expect "รันซ้ำ: หยุด (ติ
 echo "== ชุดที่ 3"
 o=$(run set3_postcheck.sql); echo "$o" | sed 's/^/    /' | cut -c1-200
 expect "ไม่มี FAIL" '! grep -q "| FAIL |" <<<"$o"'
-expect "PASS ครบ P01–P13 (14 แถวรวม P11b)" '[[ $(grep -c "| PASS |" <<<"$o") -ge 14 ]]'
+expect "PASS ครบ P01–P13 (15 แถวรวม P01b, P11b)" '[[ $(grep -c "| PASS |" <<<"$o") -ge 15 ]]'
+expect "P01 ตรงทุกไบต์ 48/48" 'grep -q "^P01 .*ตรงทุกไบต์ 48/48" <<<"$o"'
 
 echo "== ชุดที่ 4"
 P -c "insert into auth.users(id, email) values ('00000000-0000-4000-a000-0000000000ad', 'it.admin@example.test') on conflict do nothing" >/dev/null 2>&1 || \

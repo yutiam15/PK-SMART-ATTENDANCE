@@ -1,8 +1,19 @@
 with exp_v101(sig, md5) as (values
 -- @EXP_V101@
+), exp_sec(sig, sec) as (values
+-- @EXP_SEC@
 ), live as (
-  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(p.prosrc) as md5, p.oid
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  -- md5 = source หลังปรับรูปแบบขึ้นบรรทัดเป็น LF (CRLF/CR จากการคัดลอกข้อความ ไม่เปลี่ยนตรรกะ: ตัวแยกคำของ PostgreSQL ถือ CR เป็นช่องว่าง)
+  -- md5_raw = source ทุกไบต์ (ใช้นับจำนวนที่ตรงทุกไบต์) · sec = คุณสมบัติความปลอดภัย (ตรวจใน P01b)
+  select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig,
+         md5(regexp_replace(p.prosrc, E'\r\n?', E'\n', 'g')) as md5, md5(p.prosrc) as md5_raw, p.oid,
+         concat_ws('; ', 'secdef=' || p.prosecdef, 'config=' || coalesce(array_to_string(p.proconfig, ','), ''), 'vol=' || p.provolatile::text,
+           'lang=' || l.lanname, 'owner=' || pg_get_userbyid(p.proowner),
+           'execute=' || coalesce((select string_agg(g, ',' order by g) from (
+              select case a.grantee when 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end g
+              from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a where a.privilege_type = 'EXECUTE') x
+            where g in ('PUBLIC', 'anon', 'authenticated')), '')) as sec
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
   where n.nspname in ('public','app') and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
 ), pk as (
   select c.relname, array_agg(quote_ident(a.attname) order by k.ord) cols
@@ -24,7 +35,14 @@ with exp_v101(sig, md5) as (values
 ), chk(no, item, ok, detail) as (
   select 'P01', 'ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (@N101@)',
          not exists (select 1 from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5),
-         coalesce((select string_agg(e.sig, ', ') from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5), 'ครบ')
+         coalesce('ไม่ตรง: ' || (select string_agg(e.sig, ', ') from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5),
+                  (select 'ครบ · ตรงทุกไบต์ ' || count(*) filter (where l.md5_raw = e.md5) || '/' || count(*)
+                          || coalesce(' · ต่างเฉพาะขึ้นบรรทัด (CRLF) ' || nullif(count(*) filter (where l.md5_raw <> e.md5), 0) || ' ตัว — ตรรกะเหมือนเดิม', '')
+                   from exp_v101 e join live l on l.sig = e.sig))
+  union all select 'P01b', 'คุณสมบัติความปลอดภัยของฟังก์ชันตรงกับ v1.0.1 (SECURITY DEFINER, search_path, เจ้าของ, volatility, ภาษา, EXECUTE ของ PUBLIC/anon/authenticated)',
+         not exists (select 1 from exp_sec e left join live l on l.sig = e.sig where l.sec is distinct from e.sec),
+         coalesce((select string_agg(e.sig || ' [' || coalesce(l.sec, 'ไม่พบ') || ' ≠ ' || e.sec || ']', ' ‖ ')
+                   from exp_sec e left join live l on l.sig = e.sig where l.sec is distinct from e.sec), 'ครบ')
   union all select 'P02', 'ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง',
          not exists (select 1 from live where sig in ('public.admin_save_office(p_office_code text, p_name text, p_latitude double precision, p_longitude double precision, p_radius_m integer, p_boundary_geojson jsonb, p_effective_from date)', 'public.confirm_office(p_id uuid)')), ''
   union all select 'P03', 'RLS เปิดครบทุกตาราง',
