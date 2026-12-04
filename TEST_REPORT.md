@@ -94,6 +94,7 @@
 | Deploy Edge Function | BLOCKED | ต้องมี secret `SUPABASE_ACCESS_TOKEN` และการกดรันของเจ้าของโครงการ |
 | เปิด https://yutiam15.github.io/PK-SMART-ATTENDANCE/ | BLOCKED | `github.io` ถูกปิดกั้นจากเครือข่ายเซสชันพัฒนา |
 | GitHub Actions Variables | **FAIL (พบปัญหา)** | ตรวจจาก log ของ Build จริง: `VITE_SUPABASE_URL` ว่าง · `VITE_APP_ENV` ไม่ได้ตั้ง (demo) · มีเฉพาะ `VITE_SUPABASE_ANON_KEY` — ทั้งบน PR และเว็บปัจจุบันบน `main` → เจ้าของโครงการต้องตั้งตาม `OWNER_RUNBOOK.md` ขั้น 8 · `ci_pr1_run_47443425976.txt` |
+| CI บน PR #1 (commit db73531 · รอบแก้ P01) | PASS | run [47450589542](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47450589542): `test` (unit, integration 115, ชุด SQL ตรง migration, วงจร 1–5, E2E, secret scan) ✅ · `pg17-compat` (PG17.12 + PostGIS 3.3.7 · LF และ CRLF) ✅ · `build` ✅ · `deploy` ข้าม (ตั้งใจ) |
 | CI บน PR #1 (commit 8c956e2) | PASS | test (16 ขั้นตอน รวมตรวจชุด SQL + วงจร 1–5) และ build สำเร็จ · deploy ข้าม (ตั้งใจ) · `ci_pr1_run_47443425976.txt` |
 | ทดสอบ Restore จาก Backup ของ Supabase (ระดับ Project) | NOT TESTED | ต้องใช้แผน Pro/PITR · ทดสอบแล้วเฉพาะการกู้ภายในฐานข้อมูล (`backup_v100`) |
 
@@ -114,5 +115,7 @@
 
 **ข้อสันนิษฐาน (ยังไม่ยืนยันบน Production):** ข้อความชุดที่ 2 ถูกแปลงขึ้นบรรทัดเป็น CRLF ระหว่างคัดลอก/วาง — ตรรกะและสิทธิ์ของฟังก์ชันจึงตรงกับ Repository
 
-**รอทดสอบ:** (1) ชุดวินิจฉัยบน Production (ขั้น 4A.1) · (2) ชุดที่ 3 ฉบับใหม่บน Production (ขั้น 4A.2) ต้องได้ P01, P01b, P02–P13, P11b = PASS ทุกแถว · (3) งาน CI `pg17-compat` บน GitHub Actions
+**รอทดสอบ:** (1) ชุดวินิจฉัยบน Production (ขั้น 4A.1) · (2) ชุดที่ 3 ฉบับใหม่บน Production (ขั้น 4A.2) ต้องได้ P01, P01b, P02–P13, P11b = PASS ทุกแถว
 
+**CI:** งาน `pg17-compat` ผ่านบน GitHub Actions แล้ว (run 47450589542)
+· 
