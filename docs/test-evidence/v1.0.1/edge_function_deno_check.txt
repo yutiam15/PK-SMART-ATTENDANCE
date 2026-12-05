@@ -1,0 +1,10 @@
+# Edge Function admin-invite-user — ตรวจด้วย Deno runtime จริง (2026-12-04T22:36:10Z)
+deno 2.9.6 (stable, release, x86_64-unknown-linux-gnu)
+## 1) deno check index.ts (type check รวม npm:@supabase/supabase-js@2)
+Check index.ts
+exit=0
+## 2) รันใน Deno (Deno.serve พอร์ต 8000) แล้วยิงคำขอจริง
+OPTIONS origin=https://yutiam15.github.io → HTTP 200
+POST origin=https://evil.example → HTTP 403
+POST origin=https://yutiam15.github.io → HTTP 401
+คาดหวัง: OPTIONS 200 · origin อื่น 403 · ไม่มี JWT 401

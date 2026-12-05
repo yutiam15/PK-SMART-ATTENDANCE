@@ -21,12 +21,12 @@ export const P = {
   provinceEdge: { lat: 15.1674976, lng: 100.3091431 },    // จุดยอดบนเส้นเขตจังหวัด
 };
 
-export function createDb() {
-  execFileSync('bash', ['scripts/local-db.sh', DB], { stdio: 'pipe', env: process.env });
+export function createDb(name: string = DB) {
+  execFileSync('bash', ['scripts/local-db.sh', name], { stdio: 'pipe', env: process.env });
 }
 
-export function pool() {
-  return new pg.Pool({ database: DB, max: 6 });
+export function pool(name: string = DB) {
+  return new pg.Pool({ database: name, max: 6 });
 }
 
 /** เรียก SQL ในบทบาท authenticated ของผู้ใช้ (เหมือน PostgREST) พร้อมนาฬิกาเซิร์ฟเวอร์จำลอง */
@@ -80,4 +80,11 @@ export async function attend(pool: pg.Pool, user: string, now: string, a: Attend
 
 export async function ack(pool: pg.Pool, user: string) {
   await asUser(pool, user, `select public.acknowledge_privacy_notice('1.0.0-draft')`);
+}
+
+/** TEST ONLY: บันทึกว่าผู้ใช้ตั้ง MFA (TOTP) ที่ยืนยันแล้ว — จำลองตาราง auth.mfa_factors ของ Supabase */
+export async function enrollMfa(pool: pg.Pool, users: string[]) {
+  for (const u of users)
+    await pool.query(`insert into auth.mfa_factors(user_id, factor_type, status)
+      select $1, 'totp', 'verified' where not exists (select 1 from auth.mfa_factors where user_id = $1 and status = 'verified')`, [u]);
 }

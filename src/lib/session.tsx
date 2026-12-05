@@ -25,7 +25,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const s = await getMyStatus();
       setStatus(s.ok ? s : null);
-      setStatusError(s.ok ? null : 'ไม่พบข้อมูลบุคลากรของบัญชีนี้ กรุณาติดต่อผู้ดูแลระบบ');
+      setStatusError(s.ok ? null
+        : s.code === 'ACCOUNT_INACTIVE' ? 'บัญชีของท่านถูกระงับหรือปิดการใช้งาน กรุณาติดต่อผู้ดูแลระบบ'
+        : 'ไม่พบข้อมูลบุคลากรของบัญชีนี้ กรุณาติดต่อผู้ดูแลระบบ');
     } catch (e) {
       setStatusError(e instanceof Error ? e.message : String(e));
     }

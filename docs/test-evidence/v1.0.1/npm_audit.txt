@@ -1,0 +1,4 @@
+# npm audit (root) 2026-12-04T22:55:38Z
+found 0 vulnerabilities
+# npm audit (tools/lint)
+found 0 vulnerabilities

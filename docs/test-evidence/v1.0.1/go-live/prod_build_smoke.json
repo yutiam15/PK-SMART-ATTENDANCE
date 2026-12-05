@@ -1,0 +1,46 @@
+[
+ {
+  "name": "android-pixel7",
+  "login_page": true,
+  "not_configured": false,
+  "demo": false,
+  "horizontal_overflow": false,
+  "supabase_called": true,
+  "sw_registered": true,
+  "login_error": "อีเมลหรือรหัสผ่านไม่ถูกต้อง",
+  "page_errors": []
+ },
+ {
+  "name": "iphone-14",
+  "login_page": true,
+  "not_configured": false,
+  "demo": false,
+  "horizontal_overflow": false,
+  "supabase_called": false,
+  "sw_registered": true,
+  "login_error": "",
+  "page_errors": []
+ },
+ {
+  "name": "ipad-mini",
+  "login_page": true,
+  "not_configured": false,
+  "demo": false,
+  "horizontal_overflow": false,
+  "supabase_called": false,
+  "sw_registered": true,
+  "login_error": "",
+  "page_errors": []
+ },
+ {
+  "name": "notebook-1366",
+  "login_page": true,
+  "not_configured": false,
+  "demo": false,
+  "horizontal_overflow": false,
+  "supabase_called": false,
+  "sw_registered": true,
+  "login_error": "",
+  "page_errors": []
+ }
+]

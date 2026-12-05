@@ -1,0 +1,127 @@
+# GitHub Actions run 47472804782 · job linux-supabase-pg17 (145525144200) · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472804782
+##[group]Runner Image Provisioner
+##[group]Runner Image
+##[group]Run actions/checkout@v4
+##[group]Run echo "PKSA_ROOT=$RUNNER_TEMP/pksa-root" >> "$GITHUB_ENV"
+##[group]Run python3 scripts/build-backup-tool.py && git diff --exit-code -- tools/backup
+##[group]Run sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+##[group]Run bash scripts/backup-sim-pg17.sh prod pkprod 54431
+พร้อม: pkprod (จำลอง Production หลังชุดที่ 1–4 · ชุดที่ 3 FAIL = 0) พอร์ต 54431
+##[group]Run pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode backup
+  PKSA_DB_PASSWORD: Pk5a-Leak-Check-9271
+▶ ตรวจการเชื่อมต่อฐานข้อมูล
+  ✔ เชื่อมต่อแล้ว · PostgreSQL 17.12 · 127.0.0.1
+  ✔ ล็อกจุดเวลาเดียวกันทุกไฟล์ (snapshot) แล้ว — ไม่กระทบการใช้งาน
+▶ บันทึกบัญชีรายการ (จำนวนแถว/ลายนิ้วมือ ของทุกตาราง ฟังก์ชัน Policy Trigger สิทธิ์)
+  ✔ ตาราง 38 · ฟังก์ชัน 48 · Policy 34 · ผู้ใช้ Auth 8
+▶ สำรองโครงสร้าง + ข้อมูล (public, app, backup_v100) → 02_database.dump
+▶ สำรองโครงสร้างแบบอ่านได้ → 01_schema.sql
+▶ สำรองข้อมูลบัญชีผู้ใช้ (Authentication) → 03_auth_data.dump
+▶ ตรวจความถูกต้องของไฟล์สำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+  ✔ สำรองข้อมูลสำเร็จ: /home/runner/work/_temp/pksa-root/backups/20261205-032233 (0.6 MB)
+##[group]Run pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode verify
+▶ ตรวจไฟล์สำรอง /home/runner/work/_temp/pksa-root/backups/20261205-032233
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+  ✔ ไฟล์สำรองชุดนี้สมบูรณ์ ใช้กู้คืนได้
+##[group]Run pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test
+[36;1mgrep -q "ผลรวม: PASS" "$PKSA_ROOT"/reports/restore-test-*.txt[0m
+  PKSA_TARGET_PASSWORD: Pk5a-Leak-Check-9271
+▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032233
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+▶ 1/5 ติดตั้ง extension ที่จำเป็นในฐานปลายทาง
+▶ 2/5 กู้ข้อมูลบัญชีผู้ใช้ (Authentication)
+▶ 3/5 กู้โครงสร้าง + ข้อมูล (public, app, backup_v100)
+▶ 4/5 ปรับสิทธิ์ให้ตรงกับสำเนาทุกวัตถุ (ปิดสิทธิ์อัตโนมัติของ Supabase ที่เกินมา)
+▶ 5/5 เทียบฐานที่กู้คืนกับบัญชีรายการของสำเนา
+  ✔ PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 38 รายการ
+  ✔ PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 48 รายการ
+  ✔ PASS RLS Policies: 34 รายการ
+  ✔ PASS สถานะเปิด RLS: 38 รายการ
+  ✔ PASS Triggers: 19 รายการ
+  ✔ PASS Constraints: 134 รายการ
+  ✔ PASS Indexes: 46 รายการ
+  ✔ PASS Views: 0 รายการ
+  ✔ PASS Types/Enums: 11 รายการ
+  ✔ PASS Sequences (ค่าล่าสุด): 3 รายการ
+  ✔ PASS ข้อมูล Authentication (จำนวน + ID): 4 รายการ
+  ✔ PASS สิทธิ์ GRANT/REVOKE: 92 รายการ
+  ✔ ทดสอบกู้คืนผ่านทุกหมวด
+ปลายทาง: 127.0.0.1 (PostgreSQL 17.12)
+PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 38 รายการ
+PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 48 รายการ
+PASS RLS Policies: 34 รายการ
+PASS สถานะเปิด RLS: 38 รายการ
+PASS Triggers: 19 รายการ
+PASS Constraints: 134 รายการ
+PASS Indexes: 46 รายการ
+PASS Views: 0 รายการ
+PASS Types/Enums: 11 รายการ
+PASS Sequences (ค่าล่าสุด): 3 รายการ
+PASS ข้อมูล Authentication (จำนวน + ID): 4 รายการ
+PASS สิทธิ์ GRANT/REVOKE: 92 รายการ
+ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
+##[group]Run PGPASSWORD="$SIM_PW" /usr/lib/postgresql/17/bin/psql -X -At -F ' | ' -h 127.0.0.1 -p 54432 -U postgres -d postgres -f supabase/ops/set3_postcheck.sql | tee post.txt
+[36;1mPGPASSWORD="$SIM_PW" /usr/lib/postgresql/17/bin/psql -X -At -F ' | ' -h 127.0.0.1 -p 54432 -U postgres -d postgres -f supabase/ops/set3_postcheck.sql | tee post.txt[0m
+[36;1m! grep -q "| FAIL |" post.txt[0m
+[36;1mtest "$(grep -c '| PASS |' post.txt)" -ge 15[0m
+P01 | ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48) | PASS | ครบ · ตรงทุกไบต์ 48/48
+P01b | คุณสมบัติความปลอดภัยของฟังก์ชันตรงกับ v1.0.1 (SECURITY DEFINER, search_path, เจ้าของ, volatility, ภาษา, EXECUTE ของ PUBLIC/anon/authenticated) | PASS | ครบ
+P02 | ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง | PASS | 
+P03 | RLS เปิดครบทุกตาราง | PASS | 
+P04 | จำนวน Policy = 34 | PASS | 34
+P05 | anon เรียกฟังก์ชันใดไม่ได้ | PASS | 
+P06 | SECURITY DEFINER ทุกตัวกำหนด search_path | PASS | 
+P07 | Constraint ใหม่ครบ 4 รายการ | PASS | 
+P08 | Trigger ใหม่ครบ 6 รายการ | PASS | 
+P09 | สถานะ NOT_APPROVED พร้อมใช้ | PASS | 
+P10 | authenticated เรียก service_provision_profile ไม่ได้ | PASS | 
+P11 | ไม่มีแถวข้อมูลหายเมื่อเทียบกับสำเนา backup_v100 (ตรวจ Primary Key ทุกตาราง) | PASS | ครบทุกตาราง (17 ตาราง)
+P11b | ประวัติลงเวลา/อนุมัติ/Audit ไม่ถูกแก้ไข (เนื้อหาตรงกับสำเนาทุกแถว) | PASS | ตรงกัน
+P12 | สรุปรายวันที่คำนวณใหม่ | PASS | 0
+P13 | ตัวป้องกันเปิดบังคับ MFA ก่อนพร้อม (MFA_NOT_READY) | PASS | 
+P14 | ขอบเขตจังหวัดสิงห์บุรี TH-17 เปิดใช้งาน | INFO | มีแล้ว · geoBoundaries-gbOpen-THA-ADM1-2023-12-12 · 844.7 ตร.กม.
+P15 | พิกัดสำนักงานที่ผู้อำนวยการยืนยันแล้ว | INFO | DEMO-HQ v1 · ยืนยันแล้ว
+P16 | ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (ยังไม่บังคับ) | INFO | ADM001, D-ADMIN, X-001
+P17 | บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเลือก B) | INFO | 2 บัญชี SYSTEM_ADMIN · ถือคู่กับ DIRECTOR 0 บัญชี
+##[group]Run set +e
+[36;1mPKSA_TARGET_URL='postgresql://postgres@127.0.0.1:54432/postgres?sslmode=disable' PKSA_TARGET_PASSWORD="$SIM_PW" PKSA_ASSUME_YES=1 \[0m
+[36;1mPKSA_TARGET_URL='postgresql://postgres.ldtzsacbkaoolyyvfyhw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres' PKSA_TARGET_PASSWORD=x PKSA_ASSUME_YES=1 \[0m
+[36;1m! grep -rl "$SIM_PW" "$PKSA_ROOT" && echo "ไม่พบรหัสผ่านในไฟล์สำรอง/บันทึก"[0m
+▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032233
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+  ✘ STOP: ฐานปลายทางไม่ว่าง (มีตาราง/สคีมาของระบบอยู่แล้ว) — ใช้ฐานข้อมูลใหม่ที่ว่างเท่านั้น
+▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032233
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+  ✘ STOP: ปลายทางคือ Production (ldtzsacbkaoolyyvfyhw) — เครื่องมือนี้ไม่อนุญาตให้กู้คืนทับ Production
+▶ ตรวจไฟล์สำรอง /home/runner/work/_temp/pksa-root/tampered
+  ✘ ไฟล์ 02_database.dump ถูกแก้ไขหรือเสีย (SHA256 ไม่ตรง)
+  ✘ STOP: ไฟล์สำรองไม่ผ่านการตรวจ
+ไม่พบรหัสผ่านในไฟล์สำรอง/บันทึก
+##[group]Run ls -la "$PKSA_ROOT"/backups/*/ && cat "$PKSA_ROOT"/backups/*/info.json && head -50 "$PKSA_ROOT"/logs/*backup.log
+  "server_version": "17.12",
+  "pg_dump": "pg_dump (PostgreSQL) 17.12 (Ubuntu 17.12-1.pgdg26.04+1)",
+  "snapshot_consistent": true,
+  "auth_not_included": [
+2026-12-05 03:22:33 [OK] เชื่อมต่อแล้ว · PostgreSQL 17.12 · 127.0.0.1
+##[group]Run actions/upload-artifact@v4
+##[group]Run actions/upload-artifact@v4

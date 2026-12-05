@@ -9,3 +9,9 @@ test-results/
 *.local
 supabase/.temp/
 .DS_Store
+
+# ไฟล์สำรองฐานข้อมูล/รหัสผ่าน — ห้ามขึ้น GitHub
+*.dump
+secret.dpapi
+PKSA-Backup/
+pksa-root/

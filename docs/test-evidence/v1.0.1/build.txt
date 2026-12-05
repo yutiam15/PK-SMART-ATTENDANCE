@@ -1,0 +1,23 @@
+# Production build จาก release/v1.0.1 (ค่าตัวอย่างรูปแบบ Production — ไม่ใช่คีย์จริง) 2026-12-04T22:57:14Z
+## ตรวจรูปแบบค่า Variables (REQUIRE=1 เหมือน main)
+| ตัวแปร | สถานะ |
+|---|---|
+| VITE_SUPABASE_URL | https://abcdefghijklmnopqrst.supabase.co |
+| VITE_SUPABASE_PUBLISHABLE_KEY | Publishable key sb_publishable_… (ยาว 38) |
+| VITE_SUPABASE_ANON_KEY | ไม่ได้ตั้ง  |
+| VITE_APP_ENV | production |
+config_exit=0
+## ตรวจว่าตัวตรวจปฏิเสธคีย์ลับ (sb_secret_)
+secret_key_exit=1 (คาด ≠ 0)
+## build
+dist/assets/Sarabun-Regular-Dax1MQhh.ttf   90.22 kB
+dist/assets/index-xxwRJqch.css             22.59 kB │ gzip:   8.67 kB
+dist/assets/index-CpULC-uE.js             756.97 kB │ gzip: 213.35 kB
+dist/assets/exceljs.min-C7rXt-8g.js       927.77 kB │ gzip: 256.07 kB
+
+✓ built in 393ms
+build_exit=0
+ไม่พบคีย์ลับใน: dist
+scan_exit=0
+version.json: {"version":"1.0.1","build":"202612042257"}
+dist ใช้ URL จาก Variables: ใช่

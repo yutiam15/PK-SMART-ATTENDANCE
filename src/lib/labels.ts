@@ -17,7 +17,8 @@ export const ATTENDANCE_STATUS: Record<string, { label: string; tone: Tone }> = 
   NOT_CHECKED_IN: { label: 'ยังไม่ลงเวลา', tone: 'neutral' },
   ON_LEAVE: { label: 'ลาราชการ', tone: 'info' },
   OFFICIAL_DUTY: { label: 'ไปราชการ', tone: 'info' },
-  PENDING_REVIEW: { label: 'รอตรวจสอบ', tone: 'gold' },
+  PENDING_REVIEW: { label: 'รอพิจารณา', tone: 'gold' },
+  NOT_APPROVED: { label: 'ไม่ได้รับอนุมัติ', tone: 'danger' },
   NON_WORKING_DAY: { label: 'วันหยุด/ไม่ใช่วันทำงาน', tone: 'neutral' },
 };
 
@@ -60,6 +61,9 @@ export const FLAG_LABEL: Record<string, string> = {
   SPEED_ANOMALY: 'ระยะทาง/เวลาผิดปกติ (รอตรวจสอบ)', NEAR_OFFICE_EDGE: 'ใกล้ขอบเขตสำนักงาน', NEAR_PROVINCE_EDGE: 'ใกล้เส้นเขตจังหวัด',
   NON_WORKING_DAY: 'วันหยุด', COVERED_BY_ASSIGNMENT: 'มีคำสั่ง/ภารกิจอนุมัติแล้ว', OFFICE_NOT_CONFIGURED: 'ยังไม่ได้ตั้งค่าสำนักงาน',
   BOUNDARY_NOT_CONFIGURED: 'ยังไม่ได้นำเข้าขอบเขตจังหวัด', CORRECTED: 'แก้ไขตามคำขอที่อนุมัติ',
+  ACCURACY_IMPLAUSIBLE: 'ค่าความแม่นยำผิดธรรมชาติ (รอตรวจสอบ)', INVALID_POSITION: 'ข้อมูลพิกัดไม่ถูกต้อง',
+  EARLIER_THAN_RECORDED: 'ขอเวลาเข้าก่อนเวลาที่บันทึกจริง', LATER_THAN_RECORDED: 'ขอเวลาออกหลังเวลาที่บันทึกจริง',
+  ORIGINAL_WAS_LATE: 'รายการเดิมลงเวลาหลังกำหนด',
 };
 export const label = (m: Record<string, { label: string } | string>, k?: string | null) => {
   if (!k) return '–';

@@ -1,0 +1,37 @@
+# GitHub Actions — CI and Deploy · run 47443425976 · PR #1 · commit 8c956e2 (ดึงผลด้วย GitHub API 2026-12-04T23:05:35Z)
+https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47443425976
+job test: success
+job build: success
+job deploy: skipped
+## ขั้นตอนของ job test
+  1. Set up job: success
+  2. Initialize containers: success
+  3. Run actions/checkout@v4: success
+  4. Run actions/setup-node@v4: success
+  5. Run npm ci: success
+  6. ตรวจช่องโหว่ Dependencies (หยุดเมื่อระดับ high ขึ้นไป): success
+  7. ESLint (เครื่องมือแยกใน tools/lint): success
+  8. Run npm run typecheck: success
+  9. Run npm test: success
+  10. Run npm run test:db: success
+  11. ชุดคำสั่ง SQL ของเจ้าของโครงการ (supabase/ops) ตรงกับ migration ปัจจุบัน: success
+  12. ทดสอบวงจร ชุดที่ 1→2→3→4→5 + กู้ข้อมูล บนฐาน v1.0.0: success
+  13. Run npx playwright install --with-deps chromium: success
+  14. Run npm run test:e2e: success
+  15. Secret scan ซอร์สโค้ด (กันคีย์รั่ว): success
+  16. Run actions/upload-artifact@v4: success
+  30. Post Run actions/setup-node@v4: success
+  31. Post Run actions/checkout@v4: success
+  32. Stop containers: success
+  33. Complete job: success
+## ตาราง ตรวจ GitHub Variables (job build — ค่าจริงของ Repository)
+| VITE_SUPABASE_URL | ไม่ได้ตั้ง |
+| VITE_SUPABASE_PUBLISHABLE_KEY | ไม่ได้ตั้ง  |
+| VITE_SUPABASE_ANON_KEY | anon JWT (legacy) (JWT) |
+| VITE_APP_ENV | demo |
+##[warning]ยังไม่ได้ตั้ง VITE_SUPABASE_URL และ/หรือ VITE_SUPABASE_PUBLISHABLE_KEY
+## เว็บปัจจุบันบน main (run 47400785585, commit 8a8c5df) — env ตอน build
+  VITE_SUPABASE_URL: 
+  VITE_SUPABASE_ANON_KEY: ***
+  VITE_APP_ENV: demo
+  VITE_BASE_PATH: /PK-SMART-ATTENDANCE/

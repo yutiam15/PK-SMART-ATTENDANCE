@@ -1,0 +1,118 @@
+# integration (PostgreSQL 16 + PostGIS) 2026-12-04T23:52:12Z
+ ✓ tests/integration/ops_sets.test.ts > ชุดคำสั่ง SQL สำหรับ Production > ชุดที่ 1: สร้างสำเนา backup_v100 และตรวจสำเนาครบ (แถว 00 ไม่ตรง 0) · รันซ้ำไม่เขียนทับ 149ms
+ ✓ tests/integration/ops_sets.test.ts > ชุดคำสั่ง SQL สำหรับ Production > ชุดที่ 2 บนฐานที่ติดตั้งแล้ว → หยุดด้วยข้อความ STOP (ไม่เปลี่ยนแปลง) 27ms
+ ✓ tests/integration/ops_sets.test.ts > ชุดคำสั่ง SQL สำหรับ Production > ชุดที่ 3: ฐานตรงกับ Repository → ไม่มี FAIL และ P01, P01b–P13 PASS 57ms
+ ✓ tests/integration/ops_sets.test.ts > ชุดคำสั่ง SQL สำหรับ Production > กู้ข้อมูลจากสำเนา: ลงเวลา/คำขอแก้ไข/อนุมัติ/Audit/วันลา กลับมาครบและเนื้อหาตรงทุกแถว 399ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-001 (CRITICAL) get_report: Fail-closed กับค่า NULL > T024: พนักงานส่ง p_user_id = NULL → NOT_AUTHORIZED (เดิมรั่วข้อมูลทั้งหน่วยงาน) 4ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-001 (CRITICAL) get_report: Fail-closed กับค่า NULL > T023: พนักงานขอรายงานของบุคคลอื่น / รายงานทั้งหน่วยงาน → NOT_AUTHORIZED 9ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-001 (CRITICAL) get_report: Fail-closed กับค่า NULL > p_kind = NULL / ไม่รู้จัก → ปฏิเสธ 2ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-001 (CRITICAL) get_report: Fail-closed กับค่า NULL > พนักงานดูรายงานรายบุคคลของตนเองได้ และได้เฉพาะของตนเอง 6ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-001 (CRITICAL) get_report: Fail-closed กับค่า NULL > ผู้บริหารขอรายงานบุคคลต่างหน่วยงาน → NOT_FOUND 2ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-005 (CRITICAL) บัญชีถูกระงับใช้ Session เดิมเข้าถึงข้อมูลไม่ได้ > T003/T038: ระงับแล้ว → get_my_status ไม่คืนข้อมูล · ตาราง/RPC ทั้งหมดปฏิเสธ 64ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-005 (CRITICAL) บัญชีถูกระงับใช้ Session เดิมเข้าถึงข้อมูลไม่ได้ > บัญชีที่ไม่ ACTIVE เพิ่มสิทธิ์ไม่ได้ · ค่า NULL ใน admin_set_role ไม่ลบสิทธิ์ 6ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-002 ผู้อนุมัติสำรอง (T039) > ผู้อนุมัติสำรองพิจารณารายการของผู้อำนวยการได้ · can_approve ตรงกับ Backend 7ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-002 ผู้อนุมัติสำรอง (T039) > เมื่อบังคับ MFA: ผู้อนุมัติสำรอง aal1 ไม่มีสิทธิ์ (ทั้งสถานะหน้าจอและ Backend) · aal2 อนุมัติได้ 15ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-002 ผู้อนุมัติสำรอง (T039) > ผู้อนุมัติสำรองที่ถูกระงับ → ไม่มีสิทธิ์ 16ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-002 ผู้อนุมัติสำรอง (T039) > ผู้อนุมัติสำรองต้องอยู่หน่วยงานเดียวกัน (RPC + Composite FK) และแต่งตั้งตนเองไม่ได้ 6ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-003 / SEC-010 ความน่าเชื่อถือของ GPS และ Input Validation > T010: พิกัดหมดอายุ → POSITION_STALE 9ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-003 / SEC-010 ความน่าเชื่อถือของ GPS และ Input Validation > NULL / NaN / Infinity / ประเภทผิด / ไม่มีเวลาอุปกรณ์ → INVALID_INPUT หรือ LOCATION_UNAVAILABLE 14ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-003 / SEC-010 ความน่าเชื่อถือของ GPS และ Input Validation > นาฬิกาเครื่องคลาดเคลื่อน / ความแม่นยำผิดธรรมชาติ → บันทึกได้แต่ส่งพิจารณา (ไม่ใช่การกล่าวหา) 33ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-003 / SEC-010 ความน่าเชื่อถือของ GPS และ Input Validation > T011/T036: ส่งพร้อมกัน 5 คำขอ (คนละรหัสอ้างอิง) → บันทึกได้ 1 รายการ 21ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-003 / SEC-010 ความน่าเชื่อถือของ GPS และ Input Validation > รหัสอ้างอิงเดิมแต่ประเภทต่างกัน → IDEMPOTENCY_CONFLICT 34ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-003 / SEC-010 ความน่าเชื่อถือของ GPS และ Input Validation > T012: ลงเวลาออกโดยยังไม่ได้ลงเวลาเข้า → CHECK_IN_REQUIRED 2ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-007 Geofencing / T034 / T035 > หลายสำนักงาน: เลือกสำนักงานที่ "ครอบคลุม" ตำแหน่งก่อนสำนักงานที่ใกล้ที่สุด 3ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-007 Geofencing / T034 / T035 > T034: ไม่มีขอบเขตจังหวัด → LOCATION_UNCERTAIN (ไม่แสดงว่าอยู่ในจังหวัด) 2ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-007 Geofencing / T034 / T035 > T035: ไม่มีพิกัดสำนักงานที่ยืนยัน → LOCATION_UNCERTAIN (ไม่บังคับว่าอยู่นอกสำนักงาน) 3ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-007 Geofencing / T034 / T035 > ค่าพิกัด NULL ใน classify_location → LOCATION_UNAVAILABLE 1ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-004 / SEC-011 คำขอแก้ไขเวลา และลำดับเวลา > T018/T019: ขอแก้เวลาเข้าเร็วกว่าที่บันทึก → ผูกรายการเดิม ติดธงให้ผู้อนุมัติ · อนุมัติแล้วมีประวัติก่อน/หลัง 24ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-004 / SEC-011 คำขอแก้ไขเวลา และลำดับเวลา > ป้องกันเวลาออกก่อนเวลาเข้า · อ้างอิงรายการของผู้อื่น · วันในอนาคต · เวลาอนาคต · ประเภทลา · ค่า NULL 6ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-004 / SEC-011 คำขอแก้ไขเวลา และลำดับเวลา > ตรวจลำดับเวลาอีกครั้ง ณ เวลาอนุมัติ (รายการอื่นอนุมัติไปก่อน) 17ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-004 / SEC-011 คำขอแก้ไขเวลา และลำดับเวลา > SEC-011: รายการที่ไม่ได้รับอนุมัติไม่นับเป็นการลงเวลา → NOT_APPROVED · เมื่อบันทึกวันลาภายหลัง คำนวณใหม่อัตโนมัติ 12ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-008 / SEC-009 Dashboard และรายงานใช้หลักเกณฑ์เดียวกัน > รายการรออนุมัติของวันที่เลือก แยกจากรายการสะสม 10ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-008 / SEC-009 Dashboard และรายงานใช้หลักเกณฑ์เดียวกัน > เดินทางไปราชการ (มีคำสั่งอนุมัติ) โดยไม่ลงเวลา: Dashboard และรายงานแสดง OFFICIAL_DUTY เหมือนกัน 9ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-008 / SEC-009 Dashboard และรายงานใช้หลักเกณฑ์เดียวกัน > ไม่มีสถานะ "ขาดราชการ" ที่ระบบสรุปเอง 5ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-008 / SEC-009 Dashboard และรายงานใช้หลักเกณฑ์เดียวกัน > Dashboard ตรวจวันที่ (NULL) และกลุ่มงานต่างหน่วยงาน 3ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-012 ค่าตั้งระบบ > ค่านอกช่วงปลอดภัย → INVALID_INPUT 16ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-012 ค่าตั้งระบบ > แยกอำนาจ: ค่าเชิงนโยบายต้องเป็นผู้อำนวยการ · ค่าทางเทคนิคต้องเป็นผู้ดูแลระบบ · ส่งค่าเดิมทั้งชุดได้ 12ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-012 ค่าตั้งระบบ > การเปลี่ยนค่าเชิงนโยบายบันทึก Audit พร้อมค่าก่อน/หลัง 7ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-013 พิกัดสำนักงาน > วันที่มีผลย้อนหลังต้องมีเหตุผล · รายการซ้ำถูกปฏิเสธ 8ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-013 พิกัดสำนักงาน > ยืนยันพิกัดเป็นอำนาจผู้อำนวยการ · ต้องยืนยันฉบับล่าสุด · ยืนยันซ้ำไม่ได้ 7ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-013 พิกัดสำนักงาน > ฐานข้อมูลป้องกันช่วงวันที่มีผลซ้อนทับ (Exclusion constraint) 1ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-006 ระบบสร้างบัญชีบุคลากร > ผู้ใช้ทั่วไป/ผู้ดูแลเรียก service_provision_profile ตรงไม่ได้ 1ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-006 ระบบสร้างบัญชีบุคลากร > ผู้เรียกที่ไม่ใช่ SYSTEM_ADMIN ของหน่วยงานนั้น / กลุ่มงานต่างหน่วยงาน / สิทธิ์ไม่รู้จัก → ปฏิเสธ 7ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-006 ระบบสร้างบัญชีบุคลากร > T021: ป้องกันการเพิ่มสิทธิ์ให้ตนเองทุกช่องทาง 9ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-014 Audit Trail (T026/T027) > เหตุการณ์สำคัญมี Audit Log ครบ 3ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-014 Audit Trail (T026/T027) > ไม่มีผู้ใช้ใดแก้ไข/ลบ Audit Log ได้ (รวมผู้ดูแลระบบและผู้ดูแลฐานข้อมูล) 3ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-014 Audit Trail (T026/T027) > ผู้บันทึกวันลาถูกประทับจากฝั่งเซิร์ฟเวอร์ (ปลอม recorded_by ไม่ได้) 8ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-015 (CRITICAL) การเข้าถึงข้ามหน่วยงาน (T022) — ทดสอบด้วยบัญชีจำลอง 2 หน่วยงาน > ผู้อำนวยการหน่วยงานอื่นอ่านข้อมูล/รายงาน/พิกัดของหน่วยงานสาธิตไม่ได้ 23ms
+ ✓ tests/integration/security_v1_0_1.test.ts > SEC-015 (CRITICAL) การเข้าถึงข้ามหน่วยงาน (T022) — ทดสอบด้วยบัญชีจำลอง 2 หน่วยงาน > อนุมัติ / แก้ไข / กำหนดสิทธิ์ / กลุ่มงาน ข้ามหน่วยงานไม่ได้ 10ms
+ ✓ tests/integration/security_v1_0_1.test.ts > สิทธิ์ฟังก์ชัน (Security regression T040) > anon เรียก RPC ใด ๆ ไม่ได้ · ฟังก์ชัน SECURITY DEFINER ทุกตัวกำหนด search_path 11ms
+ ✓ tests/integration/security_v1_0_1.test.ts > สิทธิ์ฟังก์ชัน (Security regression T040) > ทุกตารางเปิด RLS 1ms
+ ✓ tests/integration/security_v1_0_1.test.ts > ข้อ 1.4 — เตรียม MFA: เปิดบังคับได้เมื่อผู้มีสิทธิ์พิเศษทุกคนตั้ง MFA แล้ว > มีผู้มีสิทธิ์พิเศษยังไม่ตั้ง MFA → MFA_NOT_READY (ไม่เปิดบังคับ) พร้อมรหัสบุคลากรที่ต้องตั้ง 13ms
+ ✓ tests/integration/security_v1_0_1.test.ts > ข้อ 1.4 — เตรียม MFA: เปิดบังคับได้เมื่อผู้มีสิทธิ์พิเศษทุกคนตั้ง MFA แล้ว > ผู้ดูแลระบบ (ไม่ใช่ผู้อำนวยการ) ไม่ได้รับรายชื่อ — ถูกปฏิเสธด้วย NOT_AUTHORIZED ก่อน 4ms
+ ✓ tests/integration/p01_diag.test.ts > P01 / P01b / ชุดวินิจฉัย > ฐานตรงกับ Repository: ตรงทุกไบต์ 48/48 · ความปลอดภัยตรงทุกแถว · P01 และ P01b PASS 103ms
+ ✓ tests/integration/p01_diag.test.ts > P01 / P01b / ชุดวินิจฉัย > source เป็น CRLF (สาเหตุ Production): P01 PASS แจ้งจำนวน · วินิจฉัย = ต่างเฉพาะขึ้นบรรทัด (CRLF) · ความปลอดภัยตรง 113ms
+ ✓ tests/integration/p01_diag.test.ts > P01 / P01b / ชุดวินิจฉัย > แก้ตรรกะ หรือเพิ่มช่องว่างท้ายบรรทัด → P01 FAIL ระบุชื่อฟังก์ชัน · วินิจฉัยชี้บรรทัดที่ต่าง 110ms
+ ✓ tests/integration/p01_diag.test.ts > P01 / P01b / ชุดวินิจฉัย > เปลี่ยน search_path / ให้ anon EXECUTE / ยกเลิก SECURITY DEFINER → P01b FAIL และวินิจฉัยระบุคุณสมบัติที่ต่าง 105ms
+ ✓ tests/integration/attendance.test.ts > Authentication & account > ไม่ได้ login (anon) เรียก RPC ลงเวลาไม่ได้ 4ms
+ ✓ tests/integration/attendance.test.ts > Authentication & account > anon อ่านตารางบุคลากรไม่ได้ 2ms
+ ✓ tests/integration/attendance.test.ts > Authentication & account > บัญชีถูกระงับ ลงเวลาไม่ได้และมองไม่เห็นข้อมูลหน่วยงาน 11ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > Frontend เขียน attendance_events โดยตรงไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > ผู้ใช้เปลี่ยน role ของตนเองไม่ได้ (ทั้งตารางตรงและ RPC) 4ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > พนักงานแก้ไข profile/สถานะตนเองโดยตรงไม่ได้ 2ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > พนักงานเห็นเฉพาะข้อมูลของตนเอง 41ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > ผู้ใช้ต่างหน่วยงาน (แม้เป็น Director) มองไม่เห็นข้อมูลข้ามหน่วยงาน 6ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > System Admin (ด้านเทคนิค) ไม่เห็นพิกัด/รายการลงเวลาของบุคลากรอื่น และอนุมัติไม่ได้ 3ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > anon/authenticated เรียกฟังก์ชัน service_* ไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Authorization & RLS > audit_logs แก้ไข/ลบไม่ได้ แม้ผู้ดูแลฐานข้อมูล 7ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาภายในสำนักงาน → OFFICE, ไม่ต้องอนุมัติ, ใช้เวลาเซิร์ฟเวอร์ 33ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > กดลงเวลาซ้ำ (idempotency key เดิม) → คืนรายการเดิม ไม่สร้างซ้ำ 8ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ส่งคำขอพร้อมกัน 5 คำขอ (คนละ key) → สำเร็จเพียง 1 24ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาออกก่อนลงเวลาเข้า → CHECK_IN_REQUIRED 3ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาออกหลังเวลาเลิกงาน → สรุป ON_TIME; ลงเวลาออกซ้ำไม่ได้ 29ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ภายในจังหวัดแต่นอกสำนักงาน: ต้องระบุประเภทภารกิจ แล้วบันทึกเป็น INSIDE_PROVINCE รออนุมัติ 12ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > มีคำสั่งไปราชการที่อนุมัติแล้ว → ไม่ต้องรออนุมัติ 8ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > นอกจังหวัด: ไม่ปฏิเสธ แต่ต้องมีเหตุผล และรอพิจารณา 7ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > บริเวณเส้นเขตจังหวัด (วงคลาดเคลื่อนทับเส้น) → LOCATION_UNCERTAIN 4ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > บริเวณขอบรัศมีสำนักงาน → LOCATION_UNCERTAIN (ไม่สรุปเด็ดขาด) 4ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > พิกัดคลาดเคลื่อนสูงเกินเกณฑ์ 100 ม. → ACCURACY_TOO_LOW (ไม่บันทึก) 2ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > พิกัดเก่า (อ่านไว้นานกว่า 120 วินาที) → POSITION_STALE 2ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ไม่มีพิกัด (ปฏิเสธ GPS / Timeout / โน้ตบุ๊กไม่มี GPS) → LOCATION_UNAVAILABLE 2ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ปรับเวลาบนอุปกรณ์ (เร็วไป 3 ชม.) → ใช้เวลาเซิร์ฟเวอร์ และติดธง DEVICE_CLOCK_SKEW 4ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ลงเวลาหลังเวลาที่กำหนด → LATE 5ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ออกก่อนเวลา → EARLY_LEAVE 5ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > เดินทางเร็วผิดธรรมชาติ → ธง SPEED_ANOMALY และรอตรวจสอบ (ไม่ใช่หลักฐานทุจริต) 10ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > วันหยุดราชการ → ลงเวลาได้ ติดธง NON_WORKING_DAY 9ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ข้ามวัน: 23:59 และ 00:01 เวลาไทย อยู่คนละ work_date 8ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ต้องรับทราบ Privacy Notice ก่อนลงเวลา 12ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > Rate limiting: เกิน 6 ครั้ง/นาที → RATE_LIMITED 19ms
+ ✓ tests/integration/attendance.test.ts > Check-in / Check-out & geofencing > ตรวจ input ฝั่ง server: ค่าพิกัด/ประเภทผิด, LEAVE ลงเวลาไม่ได้ 6ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > ยื่นคำขอลืมลงเวลา (ไม่แก้ข้อมูลต้นฉบับ) 5ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > ยื่นคำขอสำหรับเวลาในอนาคตไม่ได้ 1ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > พนักงานทั่วไป/HR/Admin อนุมัติไม่ได้ 5ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > ไม่อนุมัติต้องมีเหตุผล 2ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > Director อนุมัติ → สร้างรายการ CORRECTION ใหม่, ต้นฉบับไม่ถูกแก้, มี approval record + audit 10ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > Director อนุมัติรายการของตนเองไม่ได้ → ผู้อนุมัติสำรองพิจารณาแทน 8ms
+ ✓ tests/integration/attendance.test.ts > Corrections & approvals > อนุมัติ/ไม่อนุมัติรายการลงเวลาที่รอพิจารณา (นอกจังหวัด) 14ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > Dashboard สำหรับ Director แสดงตัวเลขสรุปและรายบุคคล 5ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > พนักงานดู Dashboard ไม่ได้ แต่ดูรายงานรายบุคคลของตนเองได้ 7ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > รายงานครบ 8 ประเภท 58ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > ยังไม่ลงเวลา ≠ ขาดราชการ (ระบบไม่มีสถานะขาดราชการอัตโนมัติ) 4ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > ตั้งค่าสำนักงานใหม่ต้องยืนยันก่อนมีผล และเก็บประวัติเวอร์ชัน 12ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > ตั้งค่าระบบนอกช่วงที่อนุญาต/คีย์แปลก → ถูกปฏิเสธ; พนักงานแก้ไม่ได้ 4ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > MFA: เมื่อบังคับ MFA ผู้ดูแลที่ยังเป็น aal1 ใช้สิทธิ์ระดับสูงไม่ได้ 13ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > HR บันทึกวันลาให้ผู้อื่นได้ แต่บันทึกให้ตนเองไม่ได้; สรุปเป็น ON_LEAVE 7ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > การเปลี่ยนสิทธิ์และการส่งออกรายงานถูกบันทึก audit 8ms
+ ✓ tests/integration/attendance.test.ts > Dashboard, reports & admin > Retention: ไม่ทำงานจนกว่านโยบายได้รับอนุมัติ; เมื่ออนุมัติแล้วลบพิกัดแต่คงเวลา 5ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > get_my_status คืนโครงสร้างที่ 1.0.0 ใช้ (profile, roles, settings, can_approve, organization) 7ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > record_attendance ด้วย payload 11 พารามิเตอร์ของ 1.0.0 26ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > admin_save_office 7 พารามิเตอร์ (ไม่มี p_reason) และ confirm_office(p_id) ยังเรียกได้ 7ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > admin_update_settings: 1.0.0 ส่งค่าครบ 15 คีย์ — ผู้ดูแลระบบแก้ค่าเทคนิคได้ ค่านโยบายที่ไม่เปลี่ยนไม่ถูกปฏิเสธ 9ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > คำขอแก้ไข / ยกเลิก / พิจารณา ด้วยพารามิเตอร์ของ 1.0.0 16ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > get_dashboard ยังมีตัวเลข 10 รายการที่หน้า Dashboard 1.0.0 อ่าน 4ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > รายงาน: พนักงานส่ง p_user_id = รหัสตนเอง (แบบ 1.0.0) ได้ · log_report_export XLSX/PRINT 8ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > get_map_layers / get_event_location / list_pending_approvals 12ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > หน้า HR 1.0.0: เพิ่ม/ลบ วันหยุด วันลา คำสั่งไปราชการ ผ่านตารางโดยตรง 11ms
+ ✓ tests/integration/compat_v100_frontend.test.ts > Frontend 1.0.0 → Database 1.0.1 > บัญชีที่ถูกระงับ: 1.0.0 ได้ ok=false แล้วแสดงข้อความ "ไม่พบข้อมูลบุคลากร…" (ไม่เปิดข้อมูล) 9ms
+ Test Files  5 passed (5)
+      Tests  115 passed (115)

@@ -1,0 +1,132 @@
+ต้นแบบ: pksa_v100clean → pksa_opsrun · แถวก่อนเริ่ม: approval_records=0,attendance_attempts=2,attendance_daily_summary=2,attendance_events=2,audit_logs=31,correction_requests=0,holidays=1,leave_records=0,office_locations=1,organizations=2,privacy_notice_acknowledgements=2,profiles=7,province_boundaries=1,system_settings=2,user_roles=11,work_assignments=0,work_groups=3
+== ชุดที่ 2 ก่อนชุดที่ 1 (ต้องหยุด)
+  PASS  หยุดเมื่อยังไม่มีสำเนา
+== ชุดที่ 1
+    00 | สำรองข้อมูล | สำเนา backup_v100: ตาราง / แถว / แถวที่ไม่ตรงข้อมูลจริง (คาด 0) / เวลา | 17 ตาราง · 67 แ
+    01 | ฐานข้อมูล | PostgreSQL / PostGIS | 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1) / 3.4.2
+    02 | ฐานข้อมูล | btree_gist พร้อมติดตั้ง (ใช้ใน v1.0.1) | มีให้ติดตั้ง 1.7
+    03 | โครงสร้าง | จำนวนตาราง public (คาด 17) | 17
+    04 | โครงสร้าง | ตารางที่ยังไม่เปิด RLS (คาด ว่าง) | (ว่าง)
+    05 | โครงสร้าง | จำนวน RLS Policy (v1.0.0 = 34) | 34
+    06 | โครงสร้าง | ประวัติ migration (supabase_migrations) | ไม่มีตารางประวัติ (นำเข้าผ่าน SQL Editor)
+    07 | ฟังก์ชัน | สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: MISSING=9 · UNCHANGED=19 · V1_0_0=22) | MISSING=9 · UNCHANGED=19 · V1_0_0=22
+    08 | ฟังก์ชัน | ฟังก์ชันที่ต่างจาก Repository (DIFFERENT) / ขาด (MISSING) / มีเพิ่ม (EXTRA) | (ไม่มี — ตรงกับ Repository)
+    09 | ฟังก์ชัน | ฟังก์ชันที่ anon เรียกได้ (คาด ว่าง) | (ว่าง)
+    10 | หน่วยงาน | หน่วยงาน (รหัส · demo · จำนวนบุคลากร ACTIVE/ทั้งหมด) | DEMO-SGB · demo=true · 6/6
+    DEMO-OTHER · demo=true · 1/1
+    11 | บัญชี | DIR001 (สถานะ · สิทธิ์) | ACTIVE · EMPLOYEE,DIRECTOR · org=DEMO-SGB
+    12 | บัญชี | จำนวนผู้มีสิทธิ์ SYSTEM_ADMIN / DIRECTOR / HR_OFFICER | 1 / 2 / 1
+    13 | บัญชี | บัญชี Auth ทั้งหมด / ที่ตั้ง MFA แล้ว | 7 / 0
+    14 | สำนักงาน | พิกัดสำนักงาน (รหัส v# · lat,lng · รัศมี · ยืนยัน · มีผล) | DEMO-HQ v1 · 14.9213,100.3529 · 150 ม. · confirmed=true · 20
+    15 | ขอบเขตจังหวัด | TH-17 ที่เปิดใช้งาน | geoBoundaries-gbOpen-THA-ADM1-2023-12-12 · ODbL 1.0 (© OpenStreetMap contributors); geoBoundaries CC BY 4.0 · valid=true · พ�
+    16 | ขอบเขตจังหวัด | พิกัดสำนักงานอยู่ในขอบเขต TH-17 หรือไม่ | DEMO-HQ v1: อยู่ในจังหวัด (ห่างเส�
+    17 | ค่าตั้ง | system_settings | org=DEMO-OTHER · เข้า 08:30:00 · เลิก 16:30:00 · ผ่อนผัน 0 นาที · ความแม่นยำ 100 ม. · MFA=false · ผู้อน
+    org=DEMO-SGB · เข้า 08:30:00 · เลิก 16:30:00 · ผ่อนผัน 0 นาที · ความแม่นยำ 100 ม. · MFA=false · ผู้อนุมัติสำรอง=กำหนดแ
+    18 | ข้อมูล | จำนวนรายการ (events / corrections / approvals / audit / summary) | 2 / 0 / 0 / 31 / 2
+    19 | ความพร้อม v1.0.1 | ข้อมูลที่ขัดกับ constraint ใหม่ (คาด 0 / 0 / 0) | 0 / 0 / 0
+    20 | MFA (เตรียมไว้ ยังไม่บังคับ) | ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (รหัสบุคลากร) | D-ADMIN, DIR001, X
+  PASS  แถว 00 สำเนาครบ ไม่ตรง 0
+  PASS  แถว 07 = MISSING=9 · UNCHANGED=19 · V1_0_0=22
+  PASS  แถว 08 ตรงกับ Repository
+  PASS  รันซ้ำ: ข้าม ไม่เขียนทับสำเนา
+  PASS  สำเนาไม่เปิดให้ anon/authenticated
+== ชุดที่ 2
+    ติดตั้งสำเร็จ — ทำชุดที่ 3 ต่อ | 48 | 34
+  PASS  ติดตั้งสำเร็จ
+  PASS  รันซ้ำ: หยุด (ติดตั้งแล้ว)
+== ชุดที่ 3
+    P01 | ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48) | PASS | ครบ · ตรงทุกไบต์ 48/48
+    P01b | คุณสมบัติความปลอดภัยของฟังก์ชันตรงกับ v1.0.1 (SECURITY DEFINER, search_path, เจ้าของ, volatility, ภ
+    P02 | ไม่มีฟังก์ชัน admin_save_office/confirm_office รุ่นเก่าค้าง | PASS | 
+    P03 | RLS เปิดครบทุกตาราง | PASS | 
+    P04 | จำนวน Policy = 34 | PASS | 34
+    P05 | anon เรียกฟังก์ชันใดไม่ได้ | PASS | 
+    P06 | SECURITY DEFINER ทุกตัวกำหนด search_path | PASS | 
+    P07 | Constraint ใหม่ครบ 4 รายการ | PASS | 
+    P08 | Trigger ใหม่ครบ 6 รายการ | PASS | 
+    P09 | สถานะ NOT_APPROVED พร้อมใช้ | PASS | 
+    P10 | authenticated เรียก service_provision_profile ไม่ได้ | PASS | 
+    P11 | ไม่มีแถวข้อมูลหายเมื่อเทียบกับสำเนา backup_v100 (ตรวจ Primary Key ทุกตาราง) | PASS | ครบ�
+    P11b | ประวัติลงเวลา/อนุมัติ/Audit ไม่ถูกแก้ไข (เนื้อหาตรงกับสำเนาทุกแถว) | PASS | ต
+    P12 | สรุปรายวันที่คำนวณใหม่ | PASS | 2
+    P13 | ตัวป้องกันเปิดบังคับ MFA ก่อนพร้อม (MFA_NOT_READY) | PASS | 
+    P14 | ขอบเขตจังหวัดสิงห์บุรี TH-17 เปิดใช้งาน | INFO | มีแล้ว · geoBoundaries-gbOpen-THA-ADM1-2023-12-12 · 844.7 ต�
+    P15 | พิกัดสำนักงานที่ผู้อำนวยการยืนยันแล้ว | INFO | DEMO-HQ v1 · ยืนยันแล้ว
+    P16 | ผู้มีสิทธิ์พิเศษที่ยังไม่ตั้ง MFA (ยังไม่บังคับ) | INFO | D-ADMIN, DIR001, X-001
+    P17 | บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเลือก B) | INFO | 1 บัญชี SYSTEM_ADMIN · ถือคู่กับ DIRECTOR 0 บัญชี
+  PASS  ไม่มี FAIL
+  PASS  PASS ครบ P01–P13 (15 แถวรวม P01b, P11b)
+  PASS  P01 ตรงทุกไบต์ 48/48
+== ชุดที่ 4
+  PASS  ยังไม่แก้ค่า → STOP
+  PASS  ใช้อีเมล DIR001 → STOP
+  PASS  อีเมลไม่มีใน Auth → STOP
+    ADM001 | ACTIVE | EMPLOYEE, SYSTEM_ADMIN | ผู้ดูแลระบบ (ทางเลือก B) ✔
+    D-ADMIN | ACTIVE | EMPLOYEE, SYSTEM_ADMIN | ผู้ดูแลระบบ (ทางเลือก B) ✔
+    DIR001 | ACTIVE | EMPLOYEE, DIRECTOR | ผู้อำนวยการ
+  PASS  ADM001 = SYSTEM_ADMIN แยกจาก DIR001
+  PASS  DIR001 ไม่ได้รับ SYSTEM_ADMIN
+  PASS  รันซ้ำได้ (ไม่สร้างซ้ำ)
+  PASS  บันทึก Audit ADMIN_BOOTSTRAP
+  PASS  ชุดที่ 3 หลังชุดที่ 4: ไม่มี FAIL · P17 ไม่มีบัญชีถือ SYSTEM_ADMIN คู่ DIRECTOR
+== ทดสอบตัวป้องกัน MFA (ข้อ 1.4) บนฐานที่ติดตั้งแล้ว
+    {"sub":"00000000-0000-4000-a000-000000000002","role":"authenticated","aal":"aal2"}
+{"ok": false, "code": "MFA_NOT_READY", "message": "ยังเปิดบังคับ MFA ไม่ได้ — บัญชีรหัสต่อไปนี้ยังไม่ได้ตั้ง MFA: ADM001, D-ADMIN, D-HR, DIR001", "mis
+  PASS  DIR001 เปิดบังคับ MFA ขณะยังไม่มีใครตั้ง → MFA_NOT_READY (ไม่เปลี่ยนค่า)
+== ชุดที่ 5 (ย้อนกลับ) แล้วติดตั้งซ้ำ
+    00 | สำรองข้อมูล | สำเนา backup_v100: ตาราง / แถว / แถวที่ไม่ตรงข้อมูลจริง (คาด 0) / เวลา | 17 ตาราง · 67 แ
+    07 | ฟังก์ชัน | สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: MISSING=9 · UNCHANGED=19 · V1_0_0=22) | MISSING=9 · UNCHANGED=19 · V1_0_0=22
+    08 | ฟังก์ชัน | ฟังก์ชันที่ต่างจาก Repository (DIFFERENT) / ขาด (MISSING) / มีเพิ่ม (EXTRA) | (ไม่มี — ตรงกับ Repository)
+  PASS  หลังย้อนกลับ แถว 07 = MISSING=9 · UNCHANGED=19 · V1_0_0=22
+  PASS  หลังย้อนกลับ ไม่มีฟังก์ชัน DIFFERENT
+  PASS  หลังย้อนกลับ ADM001 และสิทธิ์ยังอยู่ (ไม่ลบข้อมูล)
+  PASS  ติดตั้งซ้ำหลังย้อนกลับได้
+  PASS  ชุดที่ 3 หลังติดตั้งซ้ำ: ไม่มี FAIL
+  PASS  RLS เปิดทุกตาราง
+== กู้ข้อมูลจากสำเนา (จำลองข้อมูลหาย ด้วย superuser + session_replication_role=replica)
+    (สำเนาถ่ายเมื่อ) |  |  |  |  | 2026-12-05 06:50
+    approval_records | 0 | 0 | 0 | 0 | ครบ
+    attendance_attempts | 2 | 2 | 0 | 0 | ครบ
+    attendance_daily_summary | 2 | 2 | 0 | 2 | มีการแก้ไขภายหลัง (ตรวจด้วยตนเอง ไม่กู้ทับ)
+    attendance_events | 2 | 0 | 2 | 2 | กู้ได้ (ขั้นที่ 2)
+    audit_logs | 31 | 26 | 10 | 10 | กู้ได้ (ขั้นที่ 2)
+    correction_requests | 0 | 0 | 0 | 0 | ครบ
+    holidays | 1 | 1 | 0 | 0 | ครบ
+    leave_records | 0 | 0 | 0 | 0 | ครบ
+    office_locations | 1 | 0 | 1 | 1 | กู้ได้ (ขั้นที่ 2)
+    organizations | 2 | 2 | 0 | 0 | ครบ
+    privacy_notice_acknowledgements | 2 | 0 | 2 | 2 | กู้ได้ (ขั้นที่ 2)
+    profiles | 7 | 8 | 0 | 0 | ครบ
+    province_boundaries | 1 | 1 | 0 | 0 | ครบ
+    system_settings | 2 | 2 | 0 | 0 | ครบ
+    user_roles | 11 | 13 | 0 | 0 | ครบ
+    work_assignments | 0 | 0 | 0 | 0 | ครบ
+    work_groups | 3 | 3 | 0 | 0 | ครบ
+  PASS  preview พบแถวหาย (Audit 10 แถว)
+    psql:supabase/ops/restore_2_missing_rows.sql:100: NOTICE:  กู้คืน: audit_logs=10, privacy_notice_acknowledgements=2, attendance_events=2, office_locations=1
+    (สำเนาถ่ายเมื่อ) |  |  |  |  | 2026-12-05 06:50
+    approval_records | 0 | 0 | 0 | 0 | ครบ
+    attendance_attempts | 2 | 2 | 0 | 0 | ครบ
+    attendance_daily_summary | 2 | 2 | 0 | 2 | มีการแก้ไขภายหลัง (ตรวจด้วยตนเอง ไม่กู้ทับ)
+    attendance_events | 2 | 2 | 0 | 0 | ครบ
+    audit_logs | 31 | 38 | 0 | 0 | ครบ
+    correction_requests | 0 | 0 | 0 | 0 | ครบ
+    holidays | 1 | 1 | 0 | 0 | ครบ
+    leave_records | 0 | 0 | 0 | 0 | ครบ
+    office_locations | 1 | 1 | 0 | 0 | ครบ
+    organizations | 2 | 2 | 0 | 0 | ครบ
+    privacy_notice_acknowledgements | 2 | 2 | 0 | 0 | ครบ
+    profiles | 7 | 8 | 0 | 0 | ครบ
+    province_boundaries | 1 | 1 | 0 | 0 | ครบ
+    system_settings | 2 | 2 | 0 | 0 | ครบ
+    user_roles | 11 | 13 | 0 | 0 | ครบ
+    work_assignments | 0 | 0 | 0 | 0 | ครบ
+    work_groups | 3 | 3 | 0 | 0 | ครบ
+  PASS  หลังกู้: หาย = 0 ทุกตาราง
+  PASS  ข้อมูลต้นฉบับ (ลงเวลา/Audit/พิกัด) ตรงกับสำเนาทุกแถว
+  PASS  บันทึก Audit DATA_RESTORE
+  PASS  identity audit_logs ไม่ชนหลังกู้
+  PASS  รันกู้ซ้ำ: ไม่เพิ่มซ้ำ
+  PASS  ชุดที่ 3 หลังกู้: P11/P11b PASS
+
+สรุป: ผ่านทั้งหมด

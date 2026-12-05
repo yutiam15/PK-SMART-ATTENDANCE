@@ -1,7 +1,7 @@
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './lib/session';
-import { isConfigured } from './lib/supabase';
+import { isConfigured, secretKeyRejected } from './lib/supabase';
 import { Layout } from './components/Layout';
 import { Login } from './pages/Login';
 import { SetPassword } from './pages/SetPassword';
@@ -22,7 +22,8 @@ function NotConfigured() {
       <section className="card">
         <h1>ยังไม่ได้เชื่อมต่อ Backend</h1>
         <p>โปรแกรมนี้ต้องเชื่อมต่อ Supabase (ฐานข้อมูลและระบบยืนยันตัวตน) จึงจะใช้งานได้ — ไม่มีโหมดจำลองข้อมูลในหน้าเว็บ</p>
-        <p>ผู้พัฒนา: กำหนด <code>VITE_SUPABASE_URL</code> และ <code>VITE_SUPABASE_ANON_KEY</code> ตาม DEPLOYMENT_GUIDE.md แล้ว Build ใหม่</p>
+        {secretKeyRejected && <div className="alert error">ตรวจพบ Secret/service_role key ในการตั้งค่าหน้าเว็บ ระบบจึงไม่เชื่อมต่อ — ให้เปลี่ยนเป็น Publishable key และเพิกถอน (rotate) คีย์ที่รั่วทันที</div>}
+        <p>ผู้พัฒนา: กำหนด GitHub Actions Variables <code>VITE_SUPABASE_URL</code> และ <code>VITE_SUPABASE_PUBLISHABLE_KEY</code> (หรือ <code>VITE_SUPABASE_ANON_KEY</code>) ตาม DEPLOYMENT_GUIDE.md แล้ว Build ใหม่</p>
       </section>
     </Layout>
   );

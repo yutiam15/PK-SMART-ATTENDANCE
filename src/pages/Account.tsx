@@ -27,7 +27,7 @@ export function Account() {
     setMsg(error ? { ok: false, t: error.message } : { ok: true, t: 'เปลี่ยนรหัสผ่านเรียบร้อย' }); setP1('');
   }
   async function startEnroll() {
-    const { data, error } = await sb().auth.mfa.enroll({ factorType: 'totp', friendlyName: `PK-SA ${new Date().toISOString().slice(0, 10)}` });
+    const { data, error } = await sb().auth.mfa.enroll({ factorType: 'totp', friendlyName: `PK-SA ${new Date().toISOString().slice(0, 19).replace('T', ' ')}` });
     if (error) return setMsg({ ok: false, t: error.message });
     setEnroll({ id: data.id, qr: data.totp.qr_code, secret: data.totp.secret });
   }
@@ -66,15 +66,20 @@ export function Account() {
       <section className="card">
         <h2>การยืนยันตัวตนสองขั้น (MFA){privileged && <span className="badge tone-gold" style={{ marginLeft: 8 }}>แนะนำสำหรับผู้บริหาร/ผู้ดูแลระบบ</span>}</h2>
         <p className="muted">ระดับ Session ปัจจุบัน: <b>{aal ?? '–'}</b>{status?.settings.require_mfa_for_privileged && privileged && aal !== 'aal2' && ' — หน่วยงานบังคับ MFA: กรุณายืนยันรหัสเพื่อใช้สิทธิ์ผู้บริหาร/ผู้ดูแลระบบ'}</p>
-        {verified ? (
+        {verified && (
           <div className="row">
-            <span className="badge tone-success">เปิดใช้ MFA แล้ว</span>
+            <span className="badge tone-success" data-testid="mfa-count">เปิดใช้ MFA แล้ว ({factors.filter((f) => f.status === 'verified').length} อุปกรณ์)</span>
             {aal !== 'aal2' && (<>
               <input inputMode="numeric" maxLength={6} placeholder="รหัส 6 หลักจากแอป Authenticator" value={code} onChange={(e) => setCode(e.target.value)} />
               <button className="btn small" onClick={() => verify(verified.id)}>ยืนยัน</button>
             </>)}
           </div>
-        ) : enroll ? (
+        )}
+        {verified && aal === 'aal2' && !enroll && factors.filter((f) => f.status === 'verified').length < 2 && (
+          <p className="hint">แนะนำ: เพิ่มแอป Authenticator บน<b>อุปกรณ์เครื่องที่สอง</b> (เช่น แท็บเล็ต) เป็นวิธีกู้คืน หากโทรศัพท์หาย
+            <button className="btn small secondary" style={{ marginLeft: 8 }} onClick={startEnroll}>เพิ่มอุปกรณ์สำรอง</button></p>
+        )}
+        {enroll ? (
           <div>
             <p>สแกน QR ด้วยแอป Authenticator (เช่น Google Authenticator, Microsoft Authenticator) แล้วกรอกรหัส 6 หลัก</p>
             <img src={enroll.qr} alt="QR สำหรับ MFA" width={180} height={180} />
@@ -82,7 +87,7 @@ export function Account() {
             <div className="row"><input inputMode="numeric" maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} placeholder="รหัส 6 หลัก" />
               <button className="btn small" onClick={() => verify(enroll.id)}>ยืนยัน</button></div>
           </div>
-        ) : <button className="btn secondary" onClick={startEnroll}>เปิดใช้ MFA</button>}
+        ) : !verified && <button className="btn secondary" onClick={startEnroll}>เปิดใช้ MFA</button>}
       </section>
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'error'}`}>{msg.t}</div>}
       <section className="card">

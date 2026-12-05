@@ -39,3 +39,14 @@ create or replace function auth.role() returns text language sql stable as $$
 $$;
 
 grant execute on function auth.uid(), auth.jwt(), auth.role() to anon, authenticated, service_role;
+
+-- จำลอง auth.mfa_factors ของ Supabase (เฉพาะคอลัมน์ที่ระบบใช้) — TEST ONLY
+create table if not exists auth.mfa_factors (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  friendly_name text,
+  factor_type text not null default 'totp',
+  status text not null default 'unverified' check (status in ('unverified','verified')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);

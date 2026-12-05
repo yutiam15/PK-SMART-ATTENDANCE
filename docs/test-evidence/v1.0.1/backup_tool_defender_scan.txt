@@ -1,0 +1,43 @@
+# ผลสแกนไวรัส/มัลแวร์ PKSA-Backup.cmd ด้วย Microsoft Defender — GitHub Actions run 47486074094 job 145567901476 (commit 7133977)
+AntiSpyware Signature Version: 1.463.531.0
+AntiVirus Signature Version: 1.463.531.0
+Signature update finished.
+
+AMEngineVersion               : 1.1.26100.4
+AntivirusSignatureVersion     : 1.463.608.0
+AntivirusSignatureLastUpdated : 12/4/2026 6:32:36 PM
+AMServiceEnabled              : True
+AntivirusEnabled              : True
+
+Threat                  : Virus:DOS/EICAR_Test_File
+Resources               : 1 total
+    file                : D:\a\_temp\scan\eicar-control.txt
+-------------------------------------------------------------------------------
+EICAR control exit=2 (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)
+Scan starting...
+Scan finished.
+Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd found no threats.
+RESULT exit=0 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd
+Scan starting...
+Scan finished.
+Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1 found no threats.
+RESULT exit=0 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1
+Scan starting...
+Scan finished.
+Scanning D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip found no threats.
+RESULT exit=0 :: D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip
+Scan starting...
+Scan finished.
+Scanning D:\a\_temp\scan\edb\pgsql\bin found no threats.
+RESULT exit=0 :: D:\a\_temp\scan\edb\pgsql\bin
+
+Hash                                                             Path
+----                                                             ----
+B93BF10FAB203A708646332CC20479A61DA1BA2142639246B93703AD84208919 D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\ba…
+C79CE4FEB9921DBEB0BB6B47239D92BC7B81BECBA0FE0A0D6EED074FEFE69EDD D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\ba…
+A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binari…
+
+pg_dump.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+pg_restore.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+psql.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์
