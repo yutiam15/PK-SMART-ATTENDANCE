@@ -118,3 +118,25 @@
 **รอทดสอบ:** (1) ชุดวินิจฉัยบน Production (ขั้น 4A.1) · (2) ชุดที่ 3 ฉบับใหม่บน Production (ขั้น 4A.2) ต้องได้ P01, P01b, P02–P13, P11b = PASS ทุกแถว
 
 **CI:** งาน `pg17-compat` ผ่านบน GitHub Actions แล้ว (run 47450589542)
+
+## 6. เครื่องมือสำรองฐานข้อมูลภายนอก (Supabase Free) — รอบ 5 ธ.ค. 2569
+คู่มือ: [BACKUP_GUIDE.md](BACKUP_GUIDE.md) · เครื่องมือ: `tools/backup/PKSA-Backup.cmd` · ทดสอบ: `.github/workflows/backup-tool.yml` (ข้อมูลสมมติ ไม่เชื่อมต่อ Production)
+
+**ผลที่ตรวจแล้ว (GitHub Actions run [47472150567](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472150567) · หลักฐาน `backup_tool_ci_linux-supabase-pg17.txt`, `backup_tool_ci_windows.txt`)**
+| # | รายการ | Linux · Supabase Postgres 17.12 + PostGIS 3.3.7 (จำลอง Production หลังชุด 1–4) | Windows Server 2025 · PowerShell 5.1 · PostgreSQL 17.12 |
+|---|---|---|---|
+| 1 | สำรอง (snapshot เดียวกันทุกไฟล์) | PASS · 38 ตาราง · ฟังก์ชัน 48 · Policy 34 · Trigger 19 · Auth ผู้ใช้ 8/identities 8/MFA 2 | PASS ผ่าน `PKSA-Backup.cmd` จริง |
+| 2 | ตรวจไฟล์ (SHA256 + จำนวนแถวในไฟล์ = ฐานข้อมูล ทุกตาราง) | PASS | PASS (รวมตรวจไฟล์ชุดจาก Linux ด้วย pg_restore บน Windows) |
+| 3 | กู้คืนลงฐานว่างแบบ Supabase Project ใหม่ แล้วเทียบ 12 หมวด (ข้อมูล md5 ทุกแถว, ฟังก์ชัน, Policy, RLS, Trigger, Constraint, Index, Enum, Sequence, Auth, สิทธิ์ GRANT) | **PASS ทุกหมวด** | **PASS ทุกหมวด** |
+| 4 | ฐานที่กู้คืนผ่านชุดตรวจรับ (ชุดที่ 3) | P01–P13, P01b, P11b = PASS · 0 FAIL | — |
+| 5 | สิทธิ์อัตโนมัติของ Supabase ไม่ทำให้ anon ได้สิทธิ์เกิน | P01b PASS | `anon: falsefalse` |
+| 6 | ตัวป้องกัน: ปลายทางไม่ว่าง → ปฏิเสธ · ปลายทาง Production → ปฏิเสธ · ไฟล์ถูกแก้ 1 ไบต์ → ตรวจพบ | PASS ทั้ง 3 | — |
+| 7 | ไม่มีรหัสผ่านในไฟล์สำรอง/บันทึก | PASS | PASS |
+| 8 | ดาวน์โหลดเครื่องมือ PostgreSQL 17.12 จาก EnterpriseDB + ลายเซ็นดิจิทัล | — | PASS · `Valid CN=EnterpriseDB Corporation` ทั้ง 3 ไฟล์ |
+| 9 | DPAPI · สิทธิ์โฟลเดอร์เฉพาะผู้ใช้/SYSTEM/Administrators · Task Scheduler · สำเนาสคริปต์ UTF-8 BOM | — | PASS |
+| 10 | ข้อความภาษาไทย/เครื่องหมายคำพูด/ขึ้นบรรทัด กลับมาตรงทุกตัวอักษร | md5 ทุกแถวตรง | PASS |
+
+**ข้อสันนิษฐาน (ยังไม่ยืนยันกับ Supabase จริง):** (1) บน Project จริง role `postgres` อ่านตาราง `auth.*` ได้ (ถ้าอ่านไม่ได้ เครื่องมือจะเตือนและข้ามเฉพาะส่วนนั้น) · (2) Session pooler รองรับ snapshot ข้ามการเชื่อมต่อ (ถ้าไม่รองรับ เครื่องมือสำรองต่อแบบไม่ล็อกจุดเวลาและเตือน) · (3) กู้คืนข้อมูล Auth ลง Project ใหม่ได้เมื่อโครงสร้างตาราง Auth รุ่นเดียวกัน
+
+**รอทดสอบ:** ตั้งค่าบนเครื่องเจ้าของโครงการกับ Production (BACKUP_GUIDE เกณฑ์ B2–B5) · (ทางเลือก) ทดสอบกู้คืนลง Supabase Project ทดสอบจริง (B7) · การตั้งเวลาแบบ “หลังเข้าสู่ระบบ” บนบัญชีที่ไม่ใช่ผู้ดูแลเครื่อง (มีทางสำรองเป็นรายวันอย่างเดียวถ้าไม่ได้รับอนุญาต)
+

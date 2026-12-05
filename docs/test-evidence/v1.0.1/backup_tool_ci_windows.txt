@@ -1,0 +1,143 @@
+# GitHub Actions run 47472150567 · job windows (145523331495) · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472150567
+﻿2026-12-05T03:15:49.7411218Z Current runner version: '2.338.2'
+##[group]Runner Image Provisioner
+##[group]Runner Image
+##[group]Run actions/checkout@v4
+##[group]Getting Git version info
+[command]"C:\Program Files\Git\bin\git.exe" version
+git version 2.56.1.windows.1
+[command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +6951392e7e4809a754b1d020216169b9ec0a2793:refs/remotes/pull/1/merge
+##[group]Run actions/download-artifact@v4
+##[group]Run $PSVersionTable.PSVersion.ToString()
+[36;1m"parse OK"[0m
+5.1.26100.33822
+parse OK
+##[group]Run for /d %%d in (D:\linux-backup\2*) do set "BK=%%d"
+  ✔ การส่งพารามิเตอร์ (มีช่องว่าง/อักษรไทย/เครื่องหมายคำพูด)
+  ✔ แยก Connection string (Session pooler) และตัดรหัสผ่านออก
+  ✔ รหัสผ่านใน URI ถูกถอดและไม่อยู่ใน URL ที่บันทึก
+  ✔ ปฏิเสธ Transaction pooler (6543)
+▶ กำลังดาวน์โหลดเครื่องมือ PostgreSQL 17.12 (ฟรี จาก EnterpriseDB ~300 MB ครั้งแรกครั้งเดียว อาจใช้เวลา 2–10 นาที)
+    ไฟล์ https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip · SHA256 A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C
+    ลายเซ็นดิจิทัล pg_dump.exe: Valid CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+    ลายเซ็นดิจิทัล pg_restore.exe: Valid CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+    ลายเซ็นดิจิทัล psql.exe: Valid CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+  ✔ ติดตั้งเครื่องมือ PostgreSQL 17.12 แล้ว (31 ไฟล์) ที่ C:\PKSA-Backup\tools\pgsql\bin
+  ✔ pg_dump: pg_dump (PostgreSQL) 17.12
+  ✔ pg_restore: pg_restore (PostgreSQL) 17.12
+  ✔ psql: psql (PostgreSQL) 17.12
+  ✔ เข้ารหัส/ถอดรหัส DPAPI (ข้อความเข้ารหัสไม่มีรหัสผ่านเดิม)
+  ✔ สิทธิ์โฟลเดอร์: NT AUTHORITY\SYSTEM, BUILTIN\Administrators, runnervmadfh8\runneradmin
+  ✔ ตั้งเวลาสำรองอัตโนมัติแล้ว: ทุกวัน 12:17 และ 20 นาทีหลังเข้าสู่ระบบ (สูงสุดวันละ 1 ชุด · ถ้าปิดเครื่องอยู่จะทำเมื่อเปิดเครื่อง)
+  ✔ Scheduled Task: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\PKSA-Backup\tool\pksa-backup.ps1" -Mode backup -Quiet -IfDue
+  ✔ สำเนาตัวโปรแกรมสำหรับตั้งเวลา (UTF-8 BOM) แยกวิเคราะห์ผ่านบน PowerShell นี้
+▶ ตรวจไฟล์สำรอง D:\linux-backup\20261205-031533
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+  ✔ ไฟล์สำรองชุดนี้สมบูรณ์ ใช้กู้คืนได้
+  ✔ selftest ผ่านทั้งหมด
+##[group]Run $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+[36;1m$env:PGPASSWORD = 'root'[0m
+[36;1m& $psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres -c "select version()" -c "create database pksa_src" -c "create database pksa_tgt" -c "alter role postgres password 'Win-Leak-Check-5531'"[0m
+[36;1m$env:PGPASSWORD = 'Win-Leak-Check-5531'[0m
+[36;1m& $psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d pksa_src -v kind=src -f tests\backup\windows_fixture.sql[0m
+[36;1m& $psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -v kind=tgt -f tests\backup\windows_fixture.sql[0m
+                                 version                                  
+ PostgreSQL 17.12 on x86_64-windows, compiled by msvc-19.44.35230, 64-bit
+##[group]Run call tools\backup\PKSA-Backup.cmd -Mode backup || exit /b 1
+[36;1mfindstr /c:"PASS" D:\pksa-win\reports\restore-test-*.txt || exit /b 1[0m
+[36;1mecho ไม่พบรหัสผ่านในไฟล์[0m
+  PKSA_DB_PASSWORD: Win-Leak-Check-5531
+  PKSA_TARGET_PASSWORD: Win-Leak-Check-5531
+▶ ตรวจการเชื่อมต่อฐานข้อมูล
+  ✔ เชื่อมต่อแล้ว · PostgreSQL 17.12 · 127.0.0.1
+  ✔ ล็อกจุดเวลาเดียวกันทุกไฟล์ (snapshot) แล้ว — ไม่กระทบการใช้งาน
+▶ บันทึกบัญชีรายการ (จำนวนแถว/ลายนิ้วมือ ของทุกตาราง ฟังก์ชัน Policy Trigger สิทธิ์)
+  ✔ ตาราง 3 · ฟังก์ชัน 2 · Policy 1 · ผู้ใช้ Auth 2
+▶ สำรองโครงสร้าง + ข้อมูล (public, app, backup_v100) → 02_database.dump
+▶ สำรองโครงสร้างแบบอ่านได้ → 01_schema.sql
+▶ สำรองข้อมูลบัญชีผู้ใช้ (Authentication) → 03_auth_data.dump
+▶ ตรวจความถูกต้องของไฟล์สำรอง
+  ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
+  ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
+  ✔ สำเนา backup_v100: 1 ตาราง
+  ✔ สำรองข้อมูลสำเร็จ: D:\pksa-win\backups\20261205-031617 (0.0 MB)
+▶ ตรวจไฟล์สำรอง D:\pksa-win\backups\20261205-031617
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
+  ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
+  ✔ สำเนา backup_v100: 1 ตาราง
+  ✔ ไฟล์สำรองชุดนี้สมบูรณ์ ใช้กู้คืนได้
+▶ ทดสอบกู้คืนจาก D:\pksa-win\backups\20261205-031617
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
+  ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
+  ✔ สำเนา backup_v100: 1 ตาราง
+▶ 1/5 ติดตั้ง extension ที่จำเป็นในฐานปลายทาง
+▶ 2/5 กู้ข้อมูลบัญชีผู้ใช้ (Authentication)
+▶ 3/5 กู้โครงสร้าง + ข้อมูล (public, app, backup_v100)
+▶ 4/5 ปรับสิทธิ์ให้ตรงกับสำเนาทุกวัตถุ (ปิดสิทธิ์อัตโนมัติของ Supabase ที่เกินมา)
+▶ 5/5 เทียบฐานที่กู้คืนกับบัญชีรายการของสำเนา
+  ✔ PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 3 รายการ
+  ✔ PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 2 รายการ
+  ✔ PASS RLS Policies: 1 รายการ
+  ✔ PASS สถานะเปิด RLS: 3 รายการ
+  ✔ PASS Triggers: 1 รายการ
+  ✔ PASS Constraints: 4 รายการ
+  ✔ PASS Indexes: 3 รายการ
+  ✔ PASS Views: 0 รายการ
+  ✔ PASS Types/Enums: 1 รายการ
+  ✔ PASS Sequences (ค่าล่าสุด): 1 รายการ
+  ✔ PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
+  ✔ PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
+    รายงาน: D:\pksa-win\reports\restore-test-20261205-031622.txt
+  ✔ ทดสอบกู้คืนผ่านทุกหมวด
+﻿รายงานทดสอบกู้คืน PK Smart Attendance — 2026-12-05T03:16:22
+ปลายทาง: 127.0.0.1 (PostgreSQL 17.12)
+PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 3 รายการ
+PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 2 รายการ
+PASS RLS Policies: 1 รายการ
+PASS สถานะเปิด RLS: 3 รายการ
+PASS Triggers: 1 รายการ
+PASS Constraints: 4 รายการ
+PASS Indexes: 3 รายการ
+PASS Views: 0 รายการ
+PASS Types/Enums: 1 รายการ
+PASS Sequences (ค่าล่าสุด): 1 รายการ
+PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
+PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
+ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 2 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS RLS Policies: 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS สถานะเปิด RLS: 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS Triggers: 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS Constraints: 4 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS Indexes: 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS Views: 0 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS Types/Enums: 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS Sequences (ค่าล่าสุด): 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
+D:\pksa-win\reports\restore-test-20261205-031622.txt:ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
+ไม่พบรหัสผ่านในไฟล์
+12/05/2026  03:16 AM             7,413 01_schema.sql
+12/05/2026  03:16 AM            11,018 02_database.dump
+12/05/2026  03:16 AM             1,835 03_auth_data.dump
+12/05/2026  03:16 AM               718 info.json
+12/05/2026  03:16 AM            15,205 manifest.json
+12/05/2026  03:16 AM               403 SHA256SUMS.txt
+##[group]Run $env:PGPASSWORD = 'Win-Leak-Check-5531'
+[36;1m$env:PGPASSWORD = 'Win-Leak-Check-5531'[0m
+[36;1m"anon: $x"; if ($x -ne 'falsefalse') { exit 1 }[0m
+anon: falsefalse
+##[group]Run actions/upload-artifact@v4
+##[group]Run actions/upload-artifact@v4
+[command]"C:\Program Files\Git\bin\git.exe" version
+git version 2.56.1.windows.1

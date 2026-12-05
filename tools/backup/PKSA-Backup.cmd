@@ -737,7 +737,18 @@ function Install-SelfCopy {
   if ($env:PKSA_SELF -and (Test-Path $env:PKSA_SELF)) {
     $all = [IO.File]::ReadAllText($env:PKSA_SELF, $Utf8NoBom)
     $i = $all.IndexOf('#PKSA-SCRIPT-START'); if ($i -ge 0) { $text = $all.Substring($i) }
-    Copy-Item -Force $env:PKSA_SELF (Join-Path $Root 'PKSA-Backup.cmd') -ErrorAction SilentlyContinue
+    $cmdCopy = Join-Path $Root 'PKSA-Backup.cmd'
+    if ($env:PKSA_SELF -ne $cmdCopy) { Copy-Item -Force $env:PKSA_SELF $cmdCopy -ErrorAction SilentlyContinue }
+    if ($OnWindows) {
+      try { Unblock-File -Path $cmdCopy -ErrorAction SilentlyContinue } catch { }
+      try {
+        $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'PKSA สำรองข้อมูล.lnk'
+        $ws = New-Object -ComObject WScript.Shell
+        $sc = $ws.CreateShortcut($lnk); $sc.TargetPath = $cmdCopy; $sc.WorkingDirectory = $Root
+        $sc.Description = 'เครื่องมือสำรองข้อมูล PK Smart Attendance'; $sc.Save()
+        Info "สร้างทางลัด $lnk"
+      } catch { Info ('สร้างทางลัดบนเดสก์ท็อปไม่ได้: ' + $_.Exception.Message) }
+    }
   } elseif ($PSCommandPath) { $text = [IO.File]::ReadAllText($PSCommandPath, $Utf8NoBom) }
   if (-not $text) { Stop-Pksa 'คัดลอกตัวโปรแกรมไม่ได้' }
   $dest = Join-Path $D.Tool 'pksa-backup.ps1'
