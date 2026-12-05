@@ -517,7 +517,7 @@ function Get-BackupFolders {
 function Set-PrivateAcl([string]$path) {
   if (-not $OnWindows) { return }
   $sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-  $out = & icacls $path /inheritance:r /grant:r "*${sid}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /T /C /Q 2>&1
+  $out = & icacls $path /inheritance:r /grant:r "*${sid}:(OI)(CI)F" '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' /Q 2>&1
   if ($LASTEXITCODE -ne 0) { Warn "ตั้งสิทธิ์โฟลเดอร์ไม่สำเร็จ: $out" } else { Info "ตั้งสิทธิ์โฟลเดอร์ $path ให้เฉพาะผู้ใช้นี้ + SYSTEM + Administrators" }
 }
 
