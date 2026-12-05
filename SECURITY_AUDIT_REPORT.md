@@ -1,4 +1,70 @@
-# SECURITY_AUDIT_REPORT — PK Smart Attendance (ตรวจรุ่น 1.0.0 → แก้ไขในรุ่น 1.0.1)
+# SECURITY_AUDIT_REPORT — PK Smart Attendance v1.0.1
+
+> **ฉบับนี้มีสองส่วน**
+> - **ส่วน A:** ผลตรวจก่อนเปิดใช้งานนำร่อง (5 ธ.ค. 2569) ซึ่งตรวจระบบที่ใช้งานจริงแบบอ่านอย่างเดียวด้วย
+> - **ส่วน B:** รายงานตรวจรุ่น 1.0.0 → 1.0.1 (4 ธ.ค. 2569) คงไว้ตามเดิมเพื่อการตรวจสอบย้อนหลัง
+
+## ส่วน A — ผลตรวจก่อนเปิดใช้งานนำร่อง (5 ธันวาคม 2569)
+
+| รายการ | รายละเอียด |
+|---|---|
+| ขอบเขต | Frontend, Service Worker/PWA, Edge Function `admin-invite-user`, RLS/RPC ผ่าน API จริง, การตั้งค่า Supabase Auth ที่เปิดเผยต่อสาธารณะ, GitHub Actions |
+| วิธีตรวจ | (1) อ่านโค้ด (2) ทดสอบอัตโนมัติ: unit 33, integration 116, E2E 48 (3) **ตรวจระบบจริงแบบไม่ล็อกอินและอ่านอย่างเดียว** ด้วย HTTP GET เท่านั้น ซึ่ง PostgREST รันใน transaction แบบ read-only (4) จำลองการอัปเกรด PWA จากเว็บจริง v1.0.0 |
+| สิ่งที่ไม่ได้ทำ | ไม่ล็อกอินบัญชีจริง · ไม่สร้าง/แก้/ลบข้อมูล · ไม่ทดสอบสมัครสมาชิกบนระบบจริง (จะสร้างบัญชีจริง) · ไม่มี Penetration test โดยบุคคลภายนอก |
+| หลักฐาน | `docs/test-evidence/v1.0.1/go-live/` · สคริปต์ตรวจซ้ำ `scripts/prod-smoke.sh` |
+
+### A1. ผลตรวจระบบจริง (Production) แบบอ่านอย่างเดียว
+
+| รหัส | รายการ | ผล | หลักฐาน |
+|---|---|---|---|
+| R01 | anon อ่านตาราง `public` ทั้ง 17 ตาราง | ✅ ถูกปฏิเสธทั้งหมด (`42501 permission denied`) | `live_prod_smoke_before_merge.txt` |
+| R02 | anon เรียก RPC ทั้ง 22 ฟังก์ชันใน `public` (ใส่พารามิเตอร์ครบ) | ✅ ถูกปฏิเสธทั้ง 22 ฟังก์ชัน (`42501`) | `prod_anon_rpc_probe.txt` |
+| R03 | schema `app`, `backup_v100`, `auth` ผ่าน REST API | ✅ ไม่เปิด (`PGRST106`) · GraphQL ปิด · Storage ไม่มี bucket ที่มองเห็น | `live_prod_smoke_before_merge.txt` (R03) |
+| R04 | ฐานข้อมูล Production เป็น v1.0.1 จริงหรือไม่ (ตรวจทางอ้อม) | ✅ พบลายเซ็นฟังก์ชันที่มีเฉพาะ v1.0.1 (`confirm_office(p_note)`, `admin_save_office(p_reason)`) · ตัวควบคุม: ชื่อพารามิเตอร์ปลอม → ไม่พบ | `prod_v101_signature_probe.txt` |
+| A01 | Auth: ช่องทางเข้าสู่ระบบ | ✅ อีเมลเท่านั้น · ปิดผู้ใช้นิรนาม · ปิด OAuth ทุกเจ้า | Auth settings |
+| **A02** | **Auth: การสมัครสมาชิกเอง** | ❌ **ยังเปิดอยู่ (`disable_signup=false`)** | ดูประเด็น GL-03 |
+| S04 | Secret key ใน JavaScript ของหน้าเว็บ | ✅ ไม่พบ | `scan-secrets` + smoke |
+| E01 | Edge Function บนระบบจริง | ⏳ ยังไม่ได้ Deploy (HTTP 404) | smoke |
+
+### A2. ประเด็นที่พบและการแก้ไขในรอบนี้
+
+| รหัส | ประเด็น | ระดับ | สถานะ |
+|---|---|---|---|
+| GL-01 | **Edge Function ตรวจ `redirect_to` ด้วย `startsWith(origin)`** ทำให้ `https://yutiam15.github.io.evil.example/…` ผ่านได้ ลิงก์ตั้งรหัสผ่านในอีเมลเชิญจึงอาจพาไปโดเมนอื่น (ต้องเป็น SYSTEM_ADMIN จึงเรียกได้ และ Redirect URLs ของ Supabase เป็นชั้นป้องกันที่สอง) | MEDIUM | ✅ **แก้แล้ว:** แยกวิเคราะห์ด้วย `URL` · origin ต้องตรงทุกตัวอักษร · ห้ามมี user:pass · path ต้องขึ้นต้นด้วย `ALLOWED_REDIRECT_PREFIX` (= `/PK-SMART-ATTENDANCE/`) · เพิ่มชุดทดสอบ 9 รูปแบบโจมตี (commit `f2d3937`) |
+| GL-02 | **PWA: ผู้ใช้ที่เคยเปิด v1.0.0 (DEMO) จะเห็นหน้า DEMO ตอนออฟไลน์หลัง Deploy v1.0.1** เพราะ Service Worker ใหม่ precache `index.html` ผ่าน HTTP cache (GitHub Pages `max-age=600`) จึงได้หน้าของรุ่นเก่า | MEDIUM (ผู้ใช้เข้าใจผิดว่าลงเวลาแล้ว) | ✅ **แก้แล้ว:** precache ด้วย `cache:'reload'` และลบ cache `pksa-static-1.0.0+*` · ทดสอบซ้ำด้วยเว็บจริง v1.0.0: ก่อนแก้ FAIL หลังแก้ PASS (commit `2e91840`) |
+| GL-03 | **Supabase Auth เปิดให้สมัครสมาชิกเอง** ผู้ไม่หวังดีสร้างบัญชีได้ (RLS ยังปฏิเสธข้อมูลทั้งหมด เพราะไม่มีโปรไฟล์) แต่เสี่ยงต่อการส่งอีเมลจำนวนมากและบัญชีขยะใน Auth | MEDIUM | ⏳ **รอเจ้าของโครงการ** (ต้องใช้สิทธิ์ Dashboard): `OWNER_FINAL_ACTIONS.md` ข้อ 1 · smoke test หลัง Deploy จะ FAIL ข้อ A02 จนกว่าจะปิด |
+| GL-04 | GitHub Pages ใช้ origin `yutiam15.github.io` ร่วมกับทุก repository ของบัญชี หน้าเว็บของ repository อื่นจึงอ่าน session ใน localStorage ได้ | LOW (ความเสี่ยงคงเหลือ) | ⚠️ ห้ามเผยแพร่เนื้อหาจากบุคคลภายนอกใน GitHub Pages ของบัญชีนี้ · ระยะยาวควรใช้โดเมนเฉพาะ (custom domain) |
+| GL-05 | อีเมลระบบ (เชิญ/รีเซ็ตรหัสผ่าน) ใช้บริการในตัวของ Supabase ซึ่งส่งได้เฉพาะสมาชิกทีม | การใช้งาน (ไม่ใช่ช่องโหว่) | ⏳ เจ้าของโครงการตั้ง SMTP (`OWNER_FINAL_ACTIONS.md` ข้อ 3) |
+| GL-06 | Repository เป็น **public** | INFO | ยอมรับได้: ไม่มีคีย์ลับหรือข้อมูลส่วนบุคคลใน repository (secret scan ทุก commit) · ความปลอดภัยอยู่ที่ RLS/RPC ซึ่งตรวจแล้วตาม A1 · คีย์ Publishable เป็นค่าสาธารณะโดยการออกแบบ |
+
+### A3. สิ่งที่ตรวจแล้วไม่พบปัญหา
+- **CORS ของ Edge Function**
+  - ตอบเฉพาะ `ALLOWED_ORIGIN` และ fail-closed เมื่อไม่ได้ตั้งค่า
+  - ตรวจ JWT ด้วย `getUser`
+  - ใช้หน่วยงานและผู้เรียกจาก JWT เท่านั้น
+  - ตรวจ MFA aal2 เมื่อหน่วยงานบังคับ
+- **การจัดการข้อผิดพลาด**
+  - หน้าเว็บมี ErrorBoundary
+  - ข้อความผิดพลาดจากการเข้าสู่ระบบไม่บอกว่าอีเมลมีอยู่ในระบบหรือไม่
+  - การรีเซ็ตรหัสผ่านตอบข้อความเดียวกันทุกกรณี
+- **ไฟล์ Excel**
+  - ExcelJS เขียนค่าเป็นข้อความ ไม่ใช่สูตร จึงไม่มี formula injection
+- **Content-Security-Policy**
+  - `script-src 'self'`
+  - `connect-src` จำกัดเฉพาะ Supabase ของโครงการและ OSM
+  - `object-src 'none'`
+  - ทดสอบกับ Supabase จริงแล้ว ไม่มี error
+- **การตรวจสิทธิ์ฝั่งหน้าเว็บ (Guard)** เป็นเพียงการซ่อนเมนู สิทธิ์จริงตรวจที่ฐานข้อมูลทุก RPC ตามผลทดสอบ integration
+
+### A4. ข้อจำกัดคงเหลือ
+- ตรวจจับ Fake GPS ไม่ได้ เพราะเบราว์เซอร์รับพิกัดจากระบบปฏิบัติการ
+- ขอบเขตจังหวัดเป็นข้อมูลเปิด (OSM/geoBoundaries) ไม่ใช่ข้อมูลทางการ
+- Supabase Free ไม่มี MFA แบบ SMS และไม่มี recovery code ให้ใช้อุปกรณ์สำรองแทน
+
+---
+
+## ส่วน B — รายงานตรวจรุ่น 1.0.0 → 1.0.1 (4 ธันวาคม 2569)
+
 
 | รายการ | รายละเอียด |
 |---|---|
