@@ -7,7 +7,9 @@ const SCOPE = self.registration.scope;
 const STATIC_RE = /\.(?:js|css|woff2?|ttf|png|svg|ico|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png'])));
+  // cache: 'reload' = ข้าม HTTP cache ของเบราว์เซอร์ (GitHub Pages ตั้ง max-age=600) ไม่ให้เก็บ index.html ของรุ่นก่อนไว้เป็นหน้าออฟไลน์
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png']
+    .map((u) => new Request(u, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', (event) => {
