@@ -1,0 +1,2 @@
+tools/backup/PKSA-Backup.cmd -text
+tools/backup/pksa-backup.ps1 -text
