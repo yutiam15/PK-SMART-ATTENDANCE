@@ -156,7 +156,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: อัปเดตฐานข้อมูลไวรัสและสแกนด้วย Microsoft Defender
-        shell: powershell
+        shell: pwsh
         run: |
           $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
           & $mp -SignatureUpdate | Select-Object -Last 3
