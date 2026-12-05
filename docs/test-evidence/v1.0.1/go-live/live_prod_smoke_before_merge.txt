@@ -1,0 +1,15 @@
+INFO | S01 version.json | {"version":"1.0.0","build":"8a8c5df"}
+FAIL | S01 | เวอร์ชันที่เผยแพร่ไม่ใช่ 1.0.1
+FAIL | S02 | หน้าเว็บไม่มี URL ของ Supabase (ยังเป็น Demo/ไม่ได้ตั้งค่า)
+FAIL | S03 | พบแถบระบบสาธิต (DEMO) ในหน้าเว็บ
+PASS | S04 | ไม่พบ Secret key ในหน้าเว็บ
+PASS | S05 | Service Worker เผยแพร่อยู่ (sw.js 200)
+PASS | S06 | PWA manifest 200
+PASS | A01 | Auth: เข้าสู่ระบบด้วยอีเมลเปิดอยู่
+FAIL | A02 | Auth: ยังเปิดให้สมัครสมาชิกเองได้ (ต้องปิด Allow new users to sign up)
+PASS | A03 | Auth: ปิดผู้ใช้นิรนาม
+PASS | R01 | anon อ่านตารางไม่ได้ทั้ง 17 ตาราง
+PASS | R02 | anon เรียก RPC ไม่ได้ (ตัวอย่าง 9 ฟังก์ชัน)
+PASS | R03 | schema app / backup_v100 / auth ไม่เปิดผ่าน API
+INFO | E01 | Edge Function ยังไม่ได้ Deploy (404) — ฟังก์ชันเชิญ/ระงับผู้ใช้ยังใช้ไม่ได้
+สรุป: ตรวจ 12 รายการ · FAIL 4
