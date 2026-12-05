@@ -1,4 +1,4 @@
-# GitHub Actions run 47472585275 · job linux-supabase-pg17 (145524444254) · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472585275
+# GitHub Actions run 47472804782 · job linux-supabase-pg17 (145525144200) · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472804782
 ##[group]Runner Image Provisioner
 ##[group]Runner Image
 ##[group]Run actions/checkout@v4
@@ -22,9 +22,9 @@
   ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
   ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
   ✔ สำเนา backup_v100: 21 ตาราง
-  ✔ สำรองข้อมูลสำเร็จ: /home/runner/work/_temp/pksa-root/backups/20261205-032006 (0.6 MB)
+  ✔ สำรองข้อมูลสำเร็จ: /home/runner/work/_temp/pksa-root/backups/20261205-032233 (0.6 MB)
 ##[group]Run pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode verify
-▶ ตรวจไฟล์สำรอง /home/runner/work/_temp/pksa-root/backups/20261205-032006
+▶ ตรวจไฟล์สำรอง /home/runner/work/_temp/pksa-root/backups/20261205-032233
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
@@ -34,7 +34,7 @@
 ##[group]Run pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test
 [36;1mgrep -q "ผลรวม: PASS" "$PKSA_ROOT"/reports/restore-test-*.txt[0m
   PKSA_TARGET_PASSWORD: Pk5a-Leak-Check-9271
-▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032006
+▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032233
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
@@ -99,14 +99,14 @@ P17 | บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเล�
 [36;1mPKSA_TARGET_URL='postgresql://postgres@127.0.0.1:54432/postgres?sslmode=disable' PKSA_TARGET_PASSWORD="$SIM_PW" PKSA_ASSUME_YES=1 \[0m
 [36;1mPKSA_TARGET_URL='postgresql://postgres.ldtzsacbkaoolyyvfyhw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres' PKSA_TARGET_PASSWORD=x PKSA_ASSUME_YES=1 \[0m
 [36;1m! grep -rl "$SIM_PW" "$PKSA_ROOT" && echo "ไม่พบรหัสผ่านในไฟล์สำรอง/บันทึก"[0m
-▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032006
+▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032233
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
   ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
   ✔ สำเนา backup_v100: 21 ตาราง
   ✘ STOP: ฐานปลายทางไม่ว่าง (มีตาราง/สคีมาของระบบอยู่แล้ว) — ใช้ฐานข้อมูลใหม่ที่ว่างเท่านั้น
-▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032006
+▶ ทดสอบกู้คืนจาก /home/runner/work/_temp/pksa-root/backups/20261205-032233
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
@@ -122,6 +122,6 @@ P17 | บัญชี SYSTEM_ADMIN แยกจาก DIRECTOR (ทางเล�
   "pg_dump": "pg_dump (PostgreSQL) 17.12 (Ubuntu 17.12-1.pgdg26.04+1)",
   "snapshot_consistent": true,
   "auth_not_included": [
-2026-12-05 03:20:06 [OK] เชื่อมต่อแล้ว · PostgreSQL 17.12 · 127.0.0.1
+2026-12-05 03:22:33 [OK] เชื่อมต่อแล้ว · PostgreSQL 17.12 · 127.0.0.1
 ##[group]Run actions/upload-artifact@v4
 ##[group]Run actions/upload-artifact@v4

@@ -1,4 +1,4 @@
-# GitHub Actions run 47472585275 · job windows (145524732585) · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472585275
+# GitHub Actions run 47472804782 · job windows (145525496809) · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472804782
 ##[group]Runner Image Provisioner
 ##[group]Runner Image
 ##[group]Run actions/checkout@v4
@@ -23,11 +23,11 @@ parse OK
   ✔ psql: psql (PostgreSQL) 17.12
   ✔ เข้ารหัส/ถอดรหัส DPAPI (ข้อความเข้ารหัสไม่มีรหัสผ่านเดิม)
   ✔ สิทธิ์โฟลเดอร์: NT AUTHORITY\SYSTEM, BUILTIN\Administrators, runnervmadfh8\runneradmin
-    สร้างทางลัดบนเดสก์ท็อปไม่ได้: Unable to save shortcut "C:\Users\runneradmin\Desktop\PKSA ???????????.lnk".
+    สร้างทางลัด C:\Users\runneradmin\Desktop\PKSA-Backup.lnk
   ✔ ตั้งเวลาสำรองอัตโนมัติแล้ว: ทุกวัน 12:17 และ 20 นาทีหลังเข้าสู่ระบบ (สูงสุดวันละ 1 ชุด · ถ้าปิดเครื่องอยู่จะทำเมื่อเปิดเครื่อง)
   ✔ Scheduled Task: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\PKSA-Backup\tool\pksa-backup.ps1" -Mode backup -Quiet -IfDue
   ✔ สำเนาตัวโปรแกรมสำหรับตั้งเวลา (UTF-8 BOM) แยกวิเคราะห์ผ่านบน PowerShell นี้
-▶ ตรวจไฟล์สำรอง D:\linux-backup\20261205-032006
+▶ ตรวจไฟล์สำรอง D:\linux-backup\20261205-032233
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
@@ -59,15 +59,15 @@ parse OK
   ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
   ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
   ✔ สำเนา backup_v100: 1 ตาราง
-  ✔ สำรองข้อมูลสำเร็จ: D:\pksa-win\backups\20261205-032040 (0.0 MB)
-▶ ตรวจไฟล์สำรอง D:\pksa-win\backups\20261205-032040
+  ✔ สำรองข้อมูลสำเร็จ: D:\pksa-win\backups\20261205-032311 (0.0 MB)
+▶ ตรวจไฟล์สำรอง D:\pksa-win\backups\20261205-032311
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
   ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
   ✔ สำเนา backup_v100: 1 ตาราง
   ✔ ไฟล์สำรองชุดนี้สมบูรณ์ ใช้กู้คืนได้
-▶ ทดสอบกู้คืนจาก D:\pksa-win\backups\20261205-032040
+▶ ทดสอบกู้คืนจาก D:\pksa-win\backups\20261205-032311
   ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
   ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
   ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
@@ -105,19 +105,19 @@ PASS Sequences (ค่าล่าสุด): 1 รายการ
 PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
 PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
 ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 3 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 2 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS RLS Policies: 1 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS สถานะเปิด RLS: 3 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS Triggers: 1 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS Constraints: 4 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS Indexes: 3 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS Views: 0 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS Types/Enums: 1 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS Sequences (ค่าล่าสุด): 1 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
-D:\pksa-win\reports\restore-test-20261205-032042.txt:ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 2 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS RLS Policies: 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS สถานะเปิด RLS: 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS Triggers: 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS Constraints: 4 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS Indexes: 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS Views: 0 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS Types/Enums: 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS Sequences (ค่าล่าสุด): 1 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
+D:\pksa-win\reports\restore-test-20261205-032314.txt:ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
 ไม่พบรหัสผ่านในไฟล์
 ##[group]Run $env:PGPASSWORD = 'Win-Leak-Check-5531'
 [36;1m$env:PGPASSWORD = 'Win-Leak-Check-5531'[0m

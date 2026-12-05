@@ -122,7 +122,7 @@
 ## 6. เครื่องมือสำรองฐานข้อมูลภายนอก (Supabase Free) — รอบ 5 ธ.ค. 2569
 คู่มือ: [BACKUP_GUIDE.md](BACKUP_GUIDE.md) · เครื่องมือ: `tools/backup/PKSA-Backup.cmd` · ทดสอบ: `.github/workflows/backup-tool.yml` (ข้อมูลสมมติ ไม่เชื่อมต่อ Production)
 
-**ผลที่ตรวจแล้ว (GitHub Actions run [47472585275](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472585275) · หลักฐาน `backup_tool_ci_linux-supabase-pg17.txt`, `backup_tool_ci_windows.txt`)**
+**ผลที่ตรวจแล้ว (GitHub Actions run [47472804782](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/47472804782) · หลักฐาน `backup_tool_ci_linux-supabase-pg17.txt`, `backup_tool_ci_windows.txt`)**
 | # | รายการ | Linux · Supabase Postgres 17.12 + PostGIS 3.3.7 (จำลอง Production หลังชุด 1–4) | Windows Server 2025 · PowerShell 5.1 · PostgreSQL 17.12 |
 |---|---|---|---|
 | 1 | สำรอง (snapshot เดียวกันทุกไฟล์) | PASS · 38 ตาราง · ฟังก์ชัน 48 · Policy 34 · Trigger 19 · Auth ผู้ใช้ 8/identities 8/MFA 2 | PASS ผ่าน `PKSA-Backup.cmd` จริง |
