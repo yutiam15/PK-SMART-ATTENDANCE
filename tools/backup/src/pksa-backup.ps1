@@ -596,7 +596,7 @@ function Install-SelfCopy {
     if ($OnWindows) {
       try { Unblock-File -Path $cmdCopy -ErrorAction SilentlyContinue } catch { }
       try {
-        $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'PKSA สำรองข้อมูล.lnk'
+        $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'PKSA-Backup.lnk'
         $ws = New-Object -ComObject WScript.Shell
         $sc = $ws.CreateShortcut($lnk); $sc.TargetPath = $cmdCopy; $sc.WorkingDirectory = $Root
         $sc.Description = 'เครื่องมือสำรองข้อมูล PK Smart Attendance'; $sc.Save()
