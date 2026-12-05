@@ -148,3 +148,41 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: backup-logs-windows-e2e, path: 'D:\pksa-win\logs\', retention-days: 14 }
+
+  # สแกนไวรัส/มัลแวร์ด้วย Microsoft Defender (เครื่องยนต์เดียวกับ Windows 11) — ไฟล์เครื่องมือ + ไฟล์ PostgreSQL จาก EnterpriseDB ที่เครื่องมือดาวน์โหลด
+  defender-scan:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: อัปเดตฐานข้อมูลไวรัสและสแกนด้วย Microsoft Defender
+        shell: powershell
+        run: |
+          $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          & $mp -SignatureUpdate | Select-Object -Last 3
+          Get-MpComputerStatus | Format-List AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMServiceEnabled, AntivirusEnabled
+          $dir = Join-Path $env:RUNNER_TEMP 'scan'; New-Item -ItemType Directory -Force $dir | Out-Null
+          # ตัวควบคุมผลบวก: ไฟล์ทดสอบมาตรฐาน EICAR (ไม่เป็นอันตราย) — ต้องถูกตรวจพบ เพื่อยืนยันว่าเครื่องยนต์สแกนทำงานจริง
+          $eicar = Join-Path $dir 'eicar-control.txt'
+          [IO.File]::WriteAllText($eicar, 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
+          & $mp -Scan -ScanType 3 -File $eicar -DisableRemediation | Select-Object -Last 4
+          $eicarRc = $LASTEXITCODE
+          "EICAR control exit=$eicarRc (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)"
+          # ไฟล์ PostgreSQL ที่เครื่องมือดาวน์โหลด (เวอร์ชันเดียวกับที่ใช้จริง)
+          $zip = Join-Path $dir 'postgresql-17.12-1-windows-x64-binaries.zip'
+          Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip' -OutFile $zip -UseBasicParsing
+          Expand-Archive $zip (Join-Path $dir 'edb') -Force
+          $bin = Join-Path $dir 'edb\pgsql\bin'
+          $fails = 0
+          $targets = @("$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip, $bin)
+          foreach ($t in $targets) {
+            & $mp -Scan -ScanType 3 -File $t -DisableRemediation | Select-Object -Last 3
+            $rc = $LASTEXITCODE
+            "RESULT exit=$rc :: $t"
+            if ($rc -ne 0) { $fails++ }
+          }
+          Get-FileHash "$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip -Algorithm SHA256 | Format-Table -AutoSize Hash, Path
+          foreach ($f in 'pg_dump.exe', 'pg_restore.exe', 'psql.exe') { $s = Get-AuthenticodeSignature (Join-Path $bin $f); "$f signature=$($s.Status) signer=$($s.SignerCertificate.Subject)" }
+          if ($eicarRc -ne 2) { 'STOP: ตัวควบคุม EICAR ไม่ถูกตรวจพบ — ผลสแกนเชื่อถือไม่ได้'; exit 1 }
+          if ($fails) { "FAIL: พบภัยคุกคามหรือสแกนไม่สำเร็จ $fails รายการ"; exit 1 }
+          'PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์'
