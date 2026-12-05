@@ -44,6 +44,18 @@ describe('ชุดคำสั่ง SQL สำหรับ Production', () => 
       expect(r.find((x) => x[0] === no)?.[2], no).toBe('PASS');
   });
 
+  it('ตรวจความพร้อมเปิดใช้งาน (check_go_live_readonly): อ่านอย่างเดียวจริง · ขอบเขต TH-17/RLS/anon/สำเนา PASS', () => {
+    // บังคับ read-only ทั้ง session: ถ้าไฟล์พยายามเขียนข้อมูลใด ๆ จะ error ทันที
+    const out = execFileSync('psql', ['-X', '-q', '-At', '-F', ' | ', '-v', 'ON_ERROR_STOP=1', '-d', DBNAME, '-f', 'supabase/ops/check_go_live_readonly.sql'],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, PGOPTIONS: '-c default_transaction_read_only=on' } });
+    const r = rows(out);
+    expect(r.map((x) => x[0])).toEqual(Array.from({ length: 16 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`));
+    for (const no of ['G01', 'G02', 'G03', 'G04', 'G05', 'G10', 'G11', 'G12']) expect(r.find((x) => x[0] === no)?.[2], no).toBe('PASS');
+    expect(r.find((x) => x[0] === 'G03')?.[3]).not.toContain('✘');
+    expect(r.every((x) => ['PASS', 'FAIL', 'รอทำ', 'INFO'].includes(x[2]))).toBe(true);
+    expect(out).not.toMatch(/@/); // ไม่แสดงอีเมล
+  });
+
   it('กู้ข้อมูลจากสำเนา: ลงเวลา/คำขอแก้ไข/อนุมัติ/Audit/วันลา กลับมาครบและเนื้อหาตรงทุกแถว', async () => {
     // สร้างข้อมูลจริงผ่าน RPC (ข้อมูลสมมติ)
     await installTestClock(db);

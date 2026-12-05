@@ -133,6 +133,21 @@ describe('Edge Function admin-invite-user', () => {
     const rpc = calls.find((c) => c.op === 'rpc:service_provision_profile')!.args[0] as Row;
     expect(rpc).toMatchObject({ p_actor: ADMIN, p_org: ORG, p_user: 'new-user-id', p_roles: ['EMPLOYEE', 'HR_OFFICER'] });
   });
+  it('redirect_to: รับเฉพาะ origin ตรงทุกตัวอักษรและ path ของแอป (กันโดเมนหลอก/ลิงก์ repository อื่น)', async () => {
+    const h = makeHandler({ env: env({ ALLOWED_REDIRECT_PREFIX: `${ORIGIN}/PK-SMART-ATTENDANCE/` }), createClient });
+    const tryRedirect = async (redirect_to: unknown) => {
+      calls = [];
+      await call({ action: 'invite', email: 'r@example.test', employee_code: 'T-09', first_name: 'ก', last_name: 'ข', redirect_to }, { h });
+      return (calls.find((c) => c.op === 'invite')!.args[1] as Row).redirectTo;
+    };
+    const good = `${ORIGIN}/PK-SMART-ATTENDANCE/#/set-password`;
+    expect(await tryRedirect(good)).toBe(good);
+    for (const bad of [`${ORIGIN}.evil.example/PK-SMART-ATTENDANCE/`, `${ORIGIN}@evil.example/PK-SMART-ATTENDANCE/`,
+      `${ORIGIN}/other-repo/#/set-password`, `${ORIGIN}/PK-SMART-ATTENDANCE/../other-repo/`, `https://user:pw@${ORIGIN.slice(8)}/PK-SMART-ATTENDANCE/`,
+      'javascript:alert(1)', 'not a url', 42, `${ORIGIN}/PK-SMART-ATTENDANCE/${'x'.repeat(600)}`]) {
+      expect(await tryRedirect(bad), String(bad)).toBeUndefined();
+    }
+  });
   it('สร้างโปรไฟล์ไม่สำเร็จ → ลบบัญชี Auth ที่เพิ่งเชิญ (rollback)', async () => {
     provisionError = { message: 'INVALID_WORK_GROUP' };
     const r = await call({ action: 'invite', email: 'a@example.test', employee_code: 'T-02', first_name: 'ก', last_name: 'ข' });

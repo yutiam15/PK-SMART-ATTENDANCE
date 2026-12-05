@@ -24,6 +24,16 @@ function jwtClaims(jwt: string): Record<string, unknown> {
 
 export function makeHandler({ env, createClient }: HandlerDeps) {
   const ALLOWED_ORIGIN = env('ALLOWED_ORIGIN') ?? '';
+  // ลิงก์ในอีเมลเชิญต้องกลับมาที่แอปนี้เท่านั้น: origin ตรงทุกตัวอักษร + path ขึ้นต้นด้วย prefix ที่กำหนด
+  // (GitHub Pages ใช้ origin เดียวกันทุก repository ของบัญชี จึงต้องจำกัด path ด้วย — ตั้ง ALLOWED_REDIRECT_PREFIX ตอน Deploy)
+  const REDIRECT_PREFIX = env('ALLOWED_REDIRECT_PREFIX') || `${ALLOWED_ORIGIN}/`;
+  const safeRedirect = (v: unknown): string | undefined => {
+    if (typeof v !== 'string' || v.length > 500) return undefined;
+    try {
+      const u = new URL(v);
+      return u.origin === ALLOWED_ORIGIN && !u.username && !u.password && u.href.startsWith(REDIRECT_PREFIX) ? u.href : undefined;
+    } catch { return undefined; }
+  };
   const cors = (origin: string | null) => ({
     'Access-Control-Allow-Origin': origin && origin === ALLOWED_ORIGIN ? origin : ALLOWED_ORIGIN,
     'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -94,7 +104,7 @@ export function makeHandler({ env, createClient }: HandlerDeps) {
     if (!EMAIL_RE.test(email) || !CODE_RE.test(String(body.employee_code ?? '')) || !body.first_name || !body.last_name || !roles.every((r) => ROLES.has(r))) {
       return reply(400, { ok: false, message: 'ข้อมูลไม่ครบหรือไม่ถูกต้อง' });
     }
-    const redirectTo = typeof body.redirect_to === 'string' && body.redirect_to.startsWith(ALLOWED_ORIGIN) ? body.redirect_to : undefined;
+    const redirectTo = safeRedirect(body.redirect_to);
     const { data: inv, error: invErr } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
     if (invErr || !inv.user) return reply(400, { ok: false, message: `เชิญไม่สำเร็จ: ${invErr?.message}` });
     const { error: provErr } = await admin.rpc('service_provision_profile', {
