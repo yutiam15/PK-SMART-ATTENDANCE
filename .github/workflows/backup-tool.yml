@@ -97,32 +97,28 @@ jobs:
         run: |
           for /d %%d in (D:\linux-backup\2*) do set "BK=%%d"
           call tools\backup\PKSA-Backup.cmd -Mode selftest -BackupDir "%BK%"
-      - name: เตรียม PostgreSQL ในเครื่อง Windows (ใช้ของ runner ถ้าเป็นรุ่น 17+ ไม่เช่นนั้นใช้ EDB ที่ดาวน์โหลดมา)
+      - name: เตรียม PostgreSQL 17 ของ runner (service ในเครื่อง Windows) + ฐานจำลองแบบ Supabase
         shell: powershell
         run: |
-          $pg = $null
-          if ($env:PGBIN -and (Test-Path "$env:PGBIN\postgres.exe")) {
-            $v = & "$env:PGBIN\postgres.exe" --version; "runner: $v"
-            if ($v -match ' (1[7-9]|[2-9]\d)\.') { $pg = $env:PGBIN }
-          }
-          if (-not $pg) {
-            $url = (Get-Content C:\PKSA-Backup\tools\VERSION.txt)[1]
-            Invoke-WebRequest $url -OutFile D:\pg.zip -UseBasicParsing; Expand-Archive D:\pg.zip D:\pgfull; $pg = 'D:\pgfull\pgsql\bin'
-          }
-          "PG=$pg" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-          & "$pg\initdb.exe" -D D:\pgdata -U postgres -A trust -E UTF8 --locale=C | Out-Null
-          & "$pg\pg_ctl.exe" -D D:\pgdata -o "-p 54440" -l D:\pg.log start -w
-          & "$pg\psql.exe" -X -p 54440 -U postgres -d postgres -c "alter role postgres password 'Win-Leak-Check-5531'" -c "create database pksa_src" -c "create database pksa_tgt" -c "select version()"
-          & "$pg\psql.exe" -X -q -v ON_ERROR_STOP=1 -p 54440 -U postgres -d pksa_src -v kind=src -f tests\backup\windows_fixture.sql
-          & "$pg\psql.exe" -X -q -v ON_ERROR_STOP=1 -p 54440 -U postgres -d pksa_tgt -v kind=tgt -f tests\backup\windows_fixture.sql
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -Name $svc.Name -StartupType Manual; Start-Service -Name $svc.Name
+          "PG=$env:PGBIN" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:PGPASSWORD = 'root'
+          $psql = "$env:PGBIN\psql.exe"
+          & $psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres -c "select version()" -c "create database pksa_src" -c "create database pksa_tgt" -c "alter role postgres password 'Win-Leak-Check-5531'"
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PGPASSWORD = 'Win-Leak-Check-5531'
+          & $psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d pksa_src -v kind=src -f tests\backup\windows_fixture.sql
+          if ($LASTEXITCODE) { exit 1 }
+          & $psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -v kind=tgt -f tests\backup\windows_fixture.sql
           if ($LASTEXITCODE) { exit 1 }
       - name: สำรอง → ตรวจ → ทดสอบกู้คืน ผ่าน PKSA-Backup.cmd บน Windows
         shell: cmd
         env:
           PKSA_ROOT: D:\pksa-win
-          PKSA_DB_URL: postgresql://postgres@127.0.0.1:54440/pksa_src?sslmode=disable
+          PKSA_DB_URL: postgresql://postgres@127.0.0.1:5432/pksa_src?sslmode=disable
           PKSA_DB_PASSWORD: Win-Leak-Check-5531
-          PKSA_TARGET_URL: postgresql://postgres@127.0.0.1:54440/pksa_tgt?sslmode=disable
+          PKSA_TARGET_URL: postgresql://postgres@127.0.0.1:5432/pksa_tgt?sslmode=disable
           PKSA_TARGET_PASSWORD: Win-Leak-Check-5531
           PKSA_ASSUME_YES: '1'
           PKSA_PG_BIN: C:\PKSA-Backup\tools\pgsql\bin
@@ -138,12 +134,13 @@ jobs:
       - name: ข้อมูลภาษาไทย/เครื่องหมายพิเศษกลับมาครบ และสิทธิ์ anon ไม่เกิน
         shell: powershell
         run: |
+          $env:PGPASSWORD = 'Win-Leak-Check-5531'
           $q = "select full_name from public.profiles order by employee_code"
-          $a = & "$env:PG\psql.exe" -X -At -p 54440 -U postgres -d pksa_src -c $q
-          $b = & "$env:PG\psql.exe" -X -At -p 54440 -U postgres -d pksa_tgt -c $q
+          $a = & "$env:PG\psql.exe" -X -At -h 127.0.0.1 -p 5432 -U postgres -d pksa_src -c $q
+          $b = & "$env:PG\psql.exe" -X -At -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -c $q
           $a; $b
           if (($a -join '|') -ne ($b -join '|')) { exit 1 }
-          $x = & "$env:PG\psql.exe" -X -At -p 54440 -U postgres -d pksa_tgt -c "select has_function_privilege('anon', 'public.get_my_name()', 'execute')::text || has_table_privilege('anon', 'public.audit_logs', 'select')::text"
+          $x = & "$env:PG\psql.exe" -X -At -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -c "select has_function_privilege('anon', 'public.get_my_name()', 'execute')::text || has_table_privilege('anon', 'public.audit_logs', 'select')::text"
           "anon: $x"; if ($x -ne 'falsefalse') { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
