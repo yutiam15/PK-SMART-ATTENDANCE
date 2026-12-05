@@ -1,9 +1,13 @@
 // จำลองผู้ใช้ที่เคยเปิด v1.0.0 (Demo · มี Service Worker + cache) → Deploy v1.0.1 → ออฟไลน์ → Rollback กลับ v1.0.0
-// ใช้: V100_ROOT=<โฟลเดอร์ที่มี PK-SMART-ATTENDANCE/ ของ v1.0.0> V101_ROOT=<โฟลเดอร์ของ build v1.0.1> node scripts/pwa-upgrade-test.cjs
+// ใช้: V100_ROOT=<โฟลเดอร์ที่มี PK-SMART-ATTENDANCE/ ของ v1.0.0> V101_ROOT=<โฟลเดอร์ของ build v1.0.1> node scripts/pwa-upgrade-test.mjs
 //   (v1.0.0 = สำเนาเว็บ Production เดิม · v1.0.1 = npx vite build --outDir <V101_ROOT>/PK-SMART-ATTENDANCE โดยตั้ง VITE_BASE_PATH=/PK-SMART-ATTENDANCE/)
 const V100 = process.env.V100_ROOT || '/var/tmp/v100', V101 = process.env.V101_ROOT || '/var/tmp/pksa-dist';
-const { chromium } = require('playwright');
-const http = require('http'), fs = require('fs'), path = require('path');
+/* global caches, document -- โค้ดใน pg.evaluate() ทำงานในเบราว์เซอร์ */
+import { chromium } from 'playwright';
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 let ROOT = V100;
 const types = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.ttf': 'font/ttf' };
 // จำลอง GitHub Pages: Cache-Control max-age=600 ทุกไฟล์
@@ -12,7 +16,7 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split
   r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream', 'cache-control': 'max-age=600' }); fs.createReadStream(f).pipe(r); }).listen(4174);
 const URL_ = 'http://localhost:4174/PK-SMART-ATTENDANCE/';
 (async () => {
-  const ctx = await chromium.launchPersistentContext(require('fs').mkdtempSync(require('path').join(require('os').tmpdir(), 'pw-upgrade-')), { executablePath: process.env.PW_CHROMIUM || undefined, viewport: { width: 412, height: 915 } });
+  const ctx = await chromium.launchPersistentContext(fs.mkdtempSync(path.join(os.tmpdir(), 'pw-upgrade-')), { executablePath: process.env.PW_CHROMIUM || undefined, viewport: { width: 412, height: 915 } });
   const pg = ctx.pages()[0] || await ctx.newPage();
   const state = async (label) => {
     const t = await pg.locator('body').innerText();
