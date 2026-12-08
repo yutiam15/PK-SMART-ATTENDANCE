@@ -21,7 +21,7 @@ export function SetPassword() {
     setBusy(true);
     const { error } = await sb().auth.updateUser({ password: p1 });
     setBusy(false);
-    if (error) setErr(error.message); else { setOk(true); clearRecovery(); setTimeout(() => nav('/'), 1500); }
+    if (error) setErr(error.message); else { setOk(true); setTimeout(() => { clearRecovery(); nav('/'); }, 1500); } // แสดงผลสำเร็จก่อนเข้าหน้าหลัก
   }
   return (
     <div className="card" style={{ maxWidth: 440, margin: '24px auto' }}>

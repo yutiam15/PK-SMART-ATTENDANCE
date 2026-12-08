@@ -5,6 +5,7 @@ import { isConfigured, secretKeyRejected } from './lib/supabase';
 import { Layout } from './components/Layout';
 import { Login } from './pages/Login';
 import { SetPassword } from './pages/SetPassword';
+import { MfaChallenge } from './pages/MfaChallenge';
 import { Home } from './pages/Home';
 import { History } from './pages/History';
 import { Corrections } from './pages/Corrections';
@@ -34,7 +35,7 @@ function Guard({ when, children }: { when: boolean; children: ReactNode }) {
 }
 
 function Routed() {
-  const { session, loading, status, statusError, recovery, hasRole, signOut } = useAuth();
+  const { session, loading, status, statusError, recovery, hasRole, signOut, mfaRequired } = useAuth();
   if (loading) return <Layout nav={false}><p className="center muted">กำลังโหลด…</p></Layout>;
   if (recovery) return <Layout nav={false}><SetPassword /></Layout>;
   if (!session) {
@@ -47,6 +48,8 @@ function Routed() {
       </Layout>
     );
   }
+  if (mfaRequired === null) return <Layout nav={false}><p className="center muted">กำลังตรวจสอบการยืนยันตัวตน…</p></Layout>;
+  if (mfaRequired) return <Layout nav={false}><MfaChallenge /></Layout>;
   if (!status) {
     return (
       <Layout nav={false}>

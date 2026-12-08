@@ -21,7 +21,7 @@
 
 ## ส่วนที่ 1 — ทำได้ทันที (ก่อน Merge) · รวมประมาณ 30–40 นาที
 
-### ข้อ 1. ปิดการสมัครสมาชิกเอง ⚠️ สำคัญด้านความปลอดภัย (2 นาที)
+### ข้อ 1. ปิดการสมัครสมาชิกเอง ✅ เสร็จแล้ว (ตรวจจากระบบจริง 8 ธ.ค. 2569: `disable_signup=true`)
 **สาเหตุ:** ผลตรวจระบบจริงเมื่อ 5 ธ.ค. 2569 พบว่า Supabase ยังเปิดให้บุคคลภายนอกสมัครบัญชีเองได้ (`disable_signup=false`)
 
 1. เปิด [Supabase → Authentication → Sign In / Providers](https://supabase.com/dashboard/project/ldtzsacbkaoolyyvfyhw/auth/providers)
@@ -89,8 +89,10 @@
 
 ### ข้อ 7. อนุมัติ → สำรองข้อมูลล่าสุด → Merge (5 นาที)
 1. ดับเบิลคลิกไอคอน **PKSA-Backup** บน Desktop → เมนู **2 สำรองข้อมูลตอนนี้** → รอจนขึ้น `✔`
-2. เปิด [Pull Request #1](https://github.com/yutiam15/PK-SMART-ATTENDANCE/pull/1) แล้วตรวจว่า Checks เป็นเครื่องหมายถูกสีเขียวทั้งหมด
-3. กด **Merge pull request** → **Confirm merge**
+2. เปิด [Pull Request #2](https://github.com/yutiam15/PK-SMART-ATTENDANCE/pull/2) (แก้ลิงก์เชิญ/รีเซ็ตรหัสผ่าน, MFA ตอนเข้าสู่ระบบ, ช่องโหว่ไลบรารี) → ตรวจว่า Checks เป็นสีเขียวทั้งหมด → **Merge pull request** → **Confirm merge**
+   - **ผลที่ต้องได้:** PR #2 ขึ้น `Merged` สีม่วง
+   - **ถ้าข้ามข้อนี้:** ผู้ที่ได้รับคำเชิญจะตั้งรหัสผ่านไม่ได้
+3. เปิด [Pull Request #1](https://github.com/yutiam15/PK-SMART-ATTENDANCE/pull/1) → รอให้ Checks รันใหม่จนเป็นสีเขียวทั้งหมด → กด **Merge pull request** → **Confirm merge**
 4. **ผลที่ต้องได้:** ประมาณ 10 นาทีต่อมา ที่ [Actions](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions) งาน **CI and Deploy** บน `main` ต้องเป็นสีเขียวทุกขั้น ได้แก่ test, build, deploy และ **smoke**
    - ขั้น smoke คือการตรวจเว็บจริงอัตโนมัติ: เวอร์ชัน 1.0.1, เชื่อม Supabase จริง, ไม่มีหน้า Demo และ anon อ่านข้อมูลไม่ได้
 5. **หยุดถ้า:** smoke เป็นสีแดง ให้เปิดดูรายการ `FAIL` แล้วส่งลิงก์ให้ผู้ตรวจ 📤

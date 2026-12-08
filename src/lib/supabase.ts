@@ -14,6 +14,35 @@ const anonKey = secretKeyRejected ? undefined : rawKey;
 export const isConfigured = Boolean(url && anonKey);
 export const appEnv = import.meta.env.VITE_APP_ENV ?? 'demo';
 
+/** ผลจากลิงก์ในอีเมลของ Supabase Auth ที่ต้องจัดการเอง (อ่านและลบออกจากแถบที่อยู่ก่อนสร้าง client)
+ *  - ลิงก์เชิญ/ลิงก์ที่ผู้ดูแลสร้างจากเซิร์ฟเวอร์เป็นแบบ implicit (#access_token=…) ซึ่ง client แบบ PKCE ไม่รับ
+ *    → เก็บโทเคนไว้ แล้วให้ AuthProvider เรียก setSession() (Supabase ตรวจโทเคนกับเซิร์ฟเวอร์ก่อนใช้)
+ *  - ลิงก์หมดอายุ (#error=…) และลิงก์ PKCE (?code=) ที่อาจแลกไม่สำเร็จ → ใช้แสดงคำแนะนำ */
+export type AuthLink =
+  | { kind: 'tokens'; access_token: string; refresh_token: string; type: string }
+  | { kind: 'error'; message: string }
+  | { kind: 'pkce' };
+function takeAuthLink(): AuthLink | null {
+  if (typeof window === 'undefined') return null;
+  const { hash, search, pathname } = window.location;
+  const clean = (route: string) => window.history.replaceState(window.history.state, '', pathname + route);
+  // GoTrue อาจแทนที่ fragment ทั้งหมด (#access_token=…) หรือต่อท้าย (#/set-password#access_token=…) — รองรับทั้งสองแบบ
+  const i = hash.search(/[#&?/](access_token|error|error_description)=/);
+  if (i >= 0) {
+    const p = new URLSearchParams(hash.slice(i + 1));
+    const at = p.get('access_token'), rt = p.get('refresh_token');
+    clean('#/');
+    if (at && rt) return { kind: 'tokens', access_token: at, refresh_token: rt, type: p.get('type') ?? '' };
+    const code = p.get('error_code') ?? '';
+    return { kind: 'error', message: /expired|invalid/i.test(`${code} ${p.get('error_description') ?? ''}`)
+      ? 'ลิงก์ในอีเมลหมดอายุหรือถูกใช้ไปแล้ว — กรุณากด “ลืมรหัสผ่าน” เพื่อขอลิงก์ใหม่ หรือขอให้ผู้ดูแลระบบส่งคำเชิญอีกครั้ง'
+      : 'เปิดลิงก์ในอีเมลไม่สำเร็จ — กรุณาขอลิงก์ใหม่' };
+  }
+  if (new URLSearchParams(search).has('code')) return { kind: 'pkce' };
+  return null;
+}
+export const authLink: AuthLink | null = isConfigured ? takeAuthLink() : null;
+
 export const supabase: SupabaseClient | null = isConfigured
   ? createClient(url!, anonKey!, {
       auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
