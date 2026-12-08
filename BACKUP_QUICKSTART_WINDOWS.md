@@ -77,7 +77,7 @@
 
 | การตรวจ | ผล | หลักฐาน |
 |---|---|---|
-| สำรอง → ตรวจ → กู้คืนลงฐานว่าง → เทียบ 12 หมวด บน Supabase Postgres 17.12 | ✅ | CI “Backup tool” ของรุ่น 1.0.1 (ดู `GO_LIVE_READINESS_REPORT.md` หัวข้อ 4) |
+| สำรอง → ตรวจ → กู้คืนลงฐานว่าง → เทียบ 12 หมวด บน Supabase Postgres 17.12 | ✅ | CI “Backup tool” รุ่น 1.0.1 run [48054669399](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/48054669399) · `docs/test-evidence/v1.0.1/final/backup_tool_v101_ci.txt` |
 | Windows PowerShell 5.1 · DPAPI · สิทธิ์โฟลเดอร์ · ตั้งเวลา · selftest ตัดข้อมูลบุคลากรออกจาก log | ✅ | งาน Windows ใน run เดียวกัน |
 | สแกน Microsoft Defender (มีตัวควบคุม EICAR) | ✅ | งาน defender-scan ใน run เดียวกัน |
 | ตรวจความปลอดภัยเครื่องมือ (คำสั่งที่ 027/2569) | ✅ แก้ 3 จุด | `SECURITY_AUDIT_REPORT.md` ส่วน C |

@@ -1,0 +1,88 @@
+# PKSA-Backup 1.0.1 — CI evidence (commit 3acdbc7, run 48054669399 Backup tool, 48054669387 CI and Deploy)
+SHA-256 PKSA-Backup.cmd: 6e59db3a4bf5d2d36abfd4b97f9e90e327fedb7330db4436ce692fc79fd84f80
+
+## windows job (selftest)
+    PKSA Backup Tool 1.0.1 · โหมด selftest · C:\PKSA-Backup
+  ✔ การส่งพารามิเตอร์ (มีช่องว่าง/อักษรไทย/เครื่องหมายคำพูด)
+  ✔ แยก Connection string (Session pooler) และตัดรหัสผ่านออก
+  ✔ รหัสผ่านใน URI ถูกถอดและไม่อยู่ใน URL ที่บันทึก
+  ✔ ปฏิเสธ Transaction pooler (6543)
+  ✔ ข้อความผิดพลาดของ PostgreSQL ไม่มีข้อมูลบุคลากร (อีเมล/ชื่อ/พิกัด) ก่อนเขียน log
+    ลายเซ็นดิจิทัล pg_dump.exe: Valid CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+    ลายเซ็นดิจิทัล pg_restore.exe: Valid CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+    ลายเซ็นดิจิทัล psql.exe: Valid CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+  ✔ ติดตั้งเครื่องมือ PostgreSQL 17.12 แล้ว (31 ไฟล์) ที่ C:\PKSA-Backup\tools\pgsql\bin
+  ✔ pg_dump: pg_dump (PostgreSQL) 17.12
+  ✔ pg_restore: pg_restore (PostgreSQL) 17.12
+  ✔ psql: psql (PostgreSQL) 17.12
+  ✔ เข้ารหัส/ถอดรหัส DPAPI (ข้อความเข้ารหัสไม่มีรหัสผ่านเดิม)
+  ⚠ ไดรฟ์ C:\ ยังไม่ได้เข้ารหัส — ไฟล์สำรองมีข้อมูลส่วนบุคคล ควรเปิด Settings → Privacy & security → Device encryption (หรือ BitLocker)
+  ✔ ตรวจสถานะการเข้ารหัสไดรฟ์ (ไม่หยุดการทำงาน)
+  ✔ สิทธิ์โฟลเดอร์: NT AUTHORITY\SYSTEM, BUILTIN\Administrators, runnervmadfh8\runneradmin
+  ✔ ตั้งเวลาสำรองอัตโนมัติแล้ว: ทุกวัน 12:17 และ 20 นาทีหลังเข้าสู่ระบบ (สูงสุดวันละ 1 ชุด · ถ้าปิดเครื่องอยู่จะทำเมื่อเปิดเครื่อง)
+  ✔ Scheduled Task: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "C:\PKSA-Backup\tool\pksa-backup.ps1" -Mode backup -Quiet -IfDue
+  ✔ สำเนาตัวโปรแกรมสำหรับตั้งเวลา (UTF-8 BOM) แยกวิเคราะห์ผ่านบน PowerShell นี้
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 38 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 8 · identities 8 · MFA 2 · audit log 1
+  ✔ โครงสร้าง: ฟังก์ชัน 48 · RLS Policy 34 · Trigger 19 · Constraint 134 · Index 46
+  ✔ สำเนา backup_v100: 21 ตาราง
+  ✔ ไฟล์สำรองชุดนี้สมบูรณ์ ใช้กู้คืนได้
+  ✔ selftest ผ่านทั้งหมด
+    PKSA Backup Tool 1.0.1 · โหมด backup · D:\pksa-win
+  ✔ เชื่อมต่อแล้ว · PostgreSQL 17.12 · 127.0.0.1
+  ✔ ล็อกจุดเวลาเดียวกันทุกไฟล์ (snapshot) แล้ว — ไม่กระทบการใช้งาน
+  ✔ ตาราง 3 · ฟังก์ชัน 2 · Policy 1 · ผู้ใช้ Auth 2
+  ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
+  ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
+  ✔ สำเนา backup_v100: 1 ตาราง
+  ✔ สำรองข้อมูลสำเร็จ: D:\pksa-win\backups\20261208-115814 (0.0 MB)
+    PKSA Backup Tool 1.0.1 · โหมด verify · D:\pksa-win
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
+  ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
+  ✔ สำเนา backup_v100: 1 ตาราง
+  ✔ ไฟล์สำรองชุดนี้สมบูรณ์ ใช้กู้คืนได้
+    PKSA Backup Tool 1.0.1 · โหมด restore-test · D:\pksa-win
+  ✔ SHA256 ทุกไฟล์ตรงกับตอนสำรอง
+  ✔ ข้อมูลครบ 3 ตาราง (schema app, backup_v100, public) · จำนวนแถวในไฟล์ตรงกับฐานข้อมูล
+  ✔ ข้อมูล Authentication: ผู้ใช้ 2 · identities 2 · MFA 1 · audit log -
+  ✔ โครงสร้าง: ฟังก์ชัน 2 · RLS Policy 1 · Trigger 1 · Constraint 4 · Index 3
+  ✔ สำเนา backup_v100: 1 ตาราง
+  ✔ PASS ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว): 3 รายการ
+  ✔ PASS ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner): 2 รายการ
+  ✔ PASS RLS Policies: 1 รายการ
+  ✔ PASS สถานะเปิด RLS: 3 รายการ
+  ✔ PASS Triggers: 1 รายการ
+  ✔ PASS Constraints: 4 รายการ
+  ✔ PASS Indexes: 3 รายการ
+  ✔ PASS Views: 0 รายการ
+  ✔ PASS Types/Enums: 1 รายการ
+  ✔ PASS Sequences (ค่าล่าสุด): 1 รายการ
+  ✔ PASS ข้อมูล Authentication (จำนวน + ID): 3 รายการ
+  ✔ PASS สิทธิ์ GRANT/REVOKE: 9 รายการ
+  ✔ ทดสอบกู้คืนผ่านทุกหมวด
+
+## defender-scan job
+Complete job name: defender-scan
+AntiSpyware Signature Version: 1.463.660.0
+AntiVirus Signature Version: 1.463.660.0
+Signature update finished. No updates needed
+Threat                  : Virus:DOS/EICAR_Test_File
+    file                : D:\a\_temp\scan\eicar-control.txt
+EICAR control exit=2 (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)
+Scan starting...
+Scan finished.
+Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd found no threats.
+RESULT exit=0 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd
+Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1 found no threats.
+RESULT exit=0 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1
+Scanning D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip found no threats.
+RESULT exit=0 :: D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip
+Scanning D:\a\_temp\scan\edb\pgsql\bin found no threats.
+RESULT exit=0 :: D:\a\_temp\scan\edb\pgsql\bin
+pg_dump.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+pg_restore.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+psql.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US

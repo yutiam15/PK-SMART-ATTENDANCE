@@ -52,7 +52,8 @@
 |---|---|---|
 | CI and Deploy (PR #1, `2ff921e`) | [48050360375](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/48050360375) | ✅ test, pg17-compat, build · deploy/smoke ข้าม (ทำงานเฉพาะบน `main`) |
 | Backup tool รุ่น 1.0.0 (`2ff921e`) | [48050360452](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/48050360452) | ✅ linux-supabase-pg17, windows, defender-scan |
-| Backup tool รุ่น 1.0.1 (คำสั่งที่ 027) | ดู PR ของคำสั่งที่ 027 | (ปรับปรุงเมื่อ CI เสร็จ) |
+| Backup tool รุ่น 1.0.1 (`3acdbc7`, คำสั่งที่ 027) | [48054669399](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/48054669399) | ✅ linux-supabase-pg17, windows (selftest ใหม่: ตัดข้อมูลบุคลากรออกจาก log, ตรวจการเข้ารหัสดิสก์), defender-scan (EICAR ตรวจพบ, `.cmd`/`.ps1` ไม่พบภัยคุกคาม) · `final/backup_tool_v101_ci.txt` |
+| CI and Deploy (`3acdbc7`) | [48054669387](https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/48054669387) | ✅ |
 
 ## 5. ขั้นตอนเมื่อเงื่อนไขครบ (คำสั่งที่ 027/2569 ข้อ 7)
 1. Claude ตรวจหลักฐาน G-3, G-4, G-6 ถึง G-9 แล้วปรับสถานะในหัวข้อ 2
