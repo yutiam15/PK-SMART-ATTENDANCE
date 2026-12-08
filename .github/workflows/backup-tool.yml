@@ -130,16 +130,16 @@ jobs:
           PKSA_ASSUME_YES: '1'
           PKSA_PG_BIN: C:\PKSA-Backup\tools\pgsql\bin
         run: |
-          function Run-Backup { cmd /c "call tools\backup\PKSA-Backup.cmd -Mode backup" | Out-Null; $rc = $LASTEXITCODE; $log = Get-ChildItem D:\pksa-win\logs\*-backup.log | Sort-Object Name | Select-Object -Last 1; $t = Get-Content $log.FullName -Raw -Encoding UTF8; $t; return @($rc, $t) }
+          function Run-Backup { cmd /c "call tools\backup\PKSA-Backup.cmd -Mode backup" | Out-Null; $rc = $LASTEXITCODE; $log = Get-ChildItem D:\pksa-win\logs\*-backup.log | Sort-Object Name | Select-Object -Last 1; $t = Get-Content $log.FullName -Raw -Encoding UTF8; Write-Host $t; return @($rc, $t) }
           function No-Backup { if (Get-ChildItem D:\pksa-win\backups -Directory -ErrorAction SilentlyContinue | Where-Object Name -match '^2') { 'FAIL: มีไฟล์สำรองถูกสร้าง'; exit 1 } }
-          $r = Run-Backup; $r[1]
+          $r = Run-Backup
           if ($r[0] -eq 0 -or $r[1] -notmatch 'หยุดสำรองข้อมูลเพื่อความปลอดภัย') { 'FAIL: ไม่หยุดเมื่อดิสก์ไม่เข้ารหัส'; exit 1 }
           No-Backup; 'PASS 1/3 ดิสก์ไม่เข้ารหัส + ไม่มีมาตรการทดแทน → หยุด ไม่สร้างไฟล์สำรอง'
           Start-Sleep -Seconds 1
           $exp = [ordered]@{ approved_by = 'CI'; measures = 'ทดสอบมาตรการหมดอายุ'; approved_at = (Get-Date).AddDays(-40).ToString('s'); expires_at = (Get-Date).AddDays(-10).ToString('s'); machine = $env:COMPUTERNAME; windows_user = $env:USERNAME }
           New-Item -ItemType Directory -Force D:\pksa-win\config | Out-Null
           ($exp | ConvertTo-Json) | Set-Content -Encoding UTF8 D:\pksa-win\config\encryption-exception.json
-          $r = Run-Backup; $r[1]
+          $r = Run-Backup
           if ($r[0] -eq 0 -or $r[1] -notmatch 'หมดอายุ') { 'FAIL: ยอมรับมาตรการทดแทนที่หมดอายุ'; exit 1 }
           No-Backup; 'PASS 2/3 มาตรการทดแทนหมดอายุ → หยุด'
           Remove-Item D:\pksa-win\config\encryption-exception.json
