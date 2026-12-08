@@ -23,7 +23,7 @@
 | ทดสอบบน Windows (PowerShell 5.1, DPAPI, ACL โฟลเดอร์, Task Scheduler, ทางลัด) | ✅ ผ่าน | `backup_tool_ci_windows.txt` |
 | กันกู้คืนทับ Production (`ldtzsacbkaoolyyvfyhw`) | ✅ เครื่องมือปฏิเสธ | `pksa-backup.ps1` + CI |
 | สแกนไวรัส/มัลแวร์ (Microsoft Defender, ฐานข้อมูลไวรัส 1.463.608.0, ตัวควบคุม EICAR) | ✅ ไม่พบภัยคุกคามทั้ง `.cmd`, `.ps1` และไฟล์ PostgreSQL จาก EnterpriseDB (ลายเซ็น Valid) | `backup_tool_defender_scan.txt` · CI ทุกครั้งที่แก้เครื่องมือ |
-| ความถูกต้องของไฟล์ที่ดาวน์โหลด | SHA-256 `7db00675d88c9610a913f92563ff9c5c8e59efb5c6c52aa81a9d73260420ecd3` (รุ่น 1.0.1 · 8 ธ.ค. 2569) | `BACKUP_QUICKSTART_WINDOWS.md` ขั้น 2 |
+| ความถูกต้องของไฟล์ที่ดาวน์โหลด | SHA-256 `6e59db3a4bf5d2d36abfd4b97f9e90e327fedb7330db4436ce692fc79fd84f80` (รุ่น 1.0.1 · 8 ธ.ค. 2569) | `BACKUP_QUICKSTART_WINDOWS.md` ขั้น 2 |
 | ไฟล์สำรองหรือรหัสผ่านไม่อยู่ใน GitHub | ✅ `.gitignore` กัน `*.dump` และ `secret.dpapi` · secret scan ใน CI | — |
 
 ## 3. ข้อจำกัดที่สำรองไม่ได้ (แจ้งผู้บริหาร)

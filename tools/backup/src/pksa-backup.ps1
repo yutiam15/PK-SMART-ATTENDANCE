@@ -738,6 +738,7 @@ function Invoke-SelfTest {
     $sec = ConvertTo-SecureString -String 'ทดสอบ-Secret-123' -AsPlainText -Force
     $enc = ConvertFrom-SecureString -SecureString $sec
     if ((ConvertTo-Plain (ConvertTo-SecureString -String $enc)) -ne 'ทดสอบ-Secret-123' -or $enc -match 'Secret') { Write-Log 'FAIL' 'DPAPI'; $bad++ } else { Ok 'เข้ารหัส/ถอดรหัส DPAPI (ข้อความเข้ารหัสไม่มีรหัสผ่านเดิม)' }
+    try { Test-DiskEncryption; Ok 'ตรวจสถานะการเข้ารหัสไดรฟ์ (ไม่หยุดการทำงาน)' } catch { Write-Log 'FAIL' "Test-DiskEncryption: $($_.Exception.Message)"; $bad++ }
     Initialize-Root
     $acl = (Get-Acl $Root).Access | ForEach-Object { $_.IdentityReference.Value }
     if ($acl -match 'Users$|Everyone|Authenticated Users') { Write-Log 'FAIL' ("ACL ยังมีผู้อื่น: " + ($acl -join ', ')); $bad++ } else { Ok ('สิทธิ์โฟลเดอร์: ' + ($acl -join ', ')) }

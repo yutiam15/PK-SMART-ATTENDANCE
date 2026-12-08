@@ -35,7 +35,7 @@
 
 **คำสั่งขั้น 2** (คัดลอกทั้งบรรทัด):
 ```powershell
-(Get-FileHash "$HOME\Downloads\PKSA-Backup.cmd" -Algorithm SHA256).Hash -eq '7DB00675D88C9610A913F92563FF9C5C8E59EFB5C6C52AA81A9D73260420ECD3'
+(Get-FileHash "$HOME\Downloads\PKSA-Backup.cmd" -Algorithm SHA256).Hash -eq '6E59DB3A4BF5D2D36ABFD4B97F9E90E327FEDB7330DB4436CE692FC79FD84F80'
 ```
 - ค่านี้ส่งให้ท่านทาง **2 ช่องทาง**: เอกสารนี้ และรายงานผลคำสั่งที่ 027/2569 ในการสนทนา
 - ค่าทั้งสองต้องตรงกัน ถ้าไม่ตรง ห้ามใช้ไฟล์
