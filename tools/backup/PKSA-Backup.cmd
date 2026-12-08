@@ -948,7 +948,7 @@ function Invoke-SelfTest {
   if ($u2.Password -ne 'p@ss w' -or $u2.Url -match 'p%40ss') { Write-Log 'FAIL' 'ถอดรหัสผ่านใน URI'; $bad++ } else { Ok 'รหัสผ่านใน URI ถูกถอดและไม่อยู่ใน URL ที่บันทึก' }
   try { Test-SupabaseUri (ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:x@aws-0-x.pooler.supabase.com:6543/postgres'); Write-Log 'FAIL' 'ไม่ปฏิเสธพอร์ต 6543'; $bad++ } catch { Ok 'ปฏิเสธ Transaction pooler (6543)' }
   $leak = @(
-    @('ERROR:  duplicate key value violates unique constraint "profiles_email_key"' + "`n" + 'DETAIL:  Key (email)=(somchai@example.go.th) already exists.', 'somchai'),
+    @(('ERROR:  duplicate key value violates unique constraint "profiles_email_key"' + "`n" + 'DETAIL:  Key (email)=(somchai@example.go.th) already exists.'), 'somchai'),
     @('DETAIL:  Key (first_name, last_name)=(สมชาย, ใจดี) conflicts with existing key (x).', 'สมชาย'),
     @('CONTEXT:  COPY profiles, line 3: "x	สมชาย	ใจดี"', 'สมชาย'),
     @('DETAIL:  Failing row contains (1, สมชาย, 13.88, 100.41).', '13.88'),
