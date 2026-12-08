@@ -82,6 +82,8 @@
 
 ## 8. เปรียบเทียบกับ Codex (เฉพาะหลักฐานที่ตรวจได้)
 
+> 🗄️ **ยุติแล้วตามคำสั่งที่ 027/2569** เก็บตารางนี้ไว้เป็นหลักฐานประวัติ · Claude AI รับผิดชอบโครงการจนแล้วเสร็จ
+
 | หัวข้อ (น้ำหนักตามคำสั่ง) | Claude Code | Codex | หมายเหตุ |
 |---|---|---|---|
 | หลักฐานงานใน repository | branch `claude/v1.0.1-final-delivery`, PR #2, commit `d7a9c41`, `0f5a6f2` | **ไม่พบ** branch `codex/v1.0.1-pilot-acceptance` หรือ PR ใด ๆ (ตรวจ 8 ธ.ค. 2569 11:20 UTC: มีเพียง `main`, `release/v1.0.1`, `claude/…`) | ตรวจด้วย GitHub API |
@@ -104,4 +106,4 @@
 | 8 | UAT | `UAT_TEST_REPORT.md`, `UAT_DEVICES.md` |
 | 9 | คู่มือติดตั้ง PWA | `PWA_INSTALL_GUIDE.md` |
 | 10 | รายงานตรวจรับ | `FINAL_ACCEPTANCE_REPORT.md` + รายงานนี้ |
-| 11 | ตารางเทียบ Codex | หัวข้อ 8 |
+| 11 | ตารางเทียบ Codex | หัวข้อ 8 (เอกสารประวัติ · ยุติตามคำสั่งที่ 027/2569) |
