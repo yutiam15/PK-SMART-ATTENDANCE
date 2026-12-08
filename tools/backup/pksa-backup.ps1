@@ -23,7 +23,8 @@ $KeepBackups = 30
 # ตาราง Auth ที่สำรอง (ข้อมูลบัญชีผู้ใช้ที่จำเป็นต่อการกู้คืน) — ตารางชั่วคราว/โทเคน/เซสชันไม่สำรองโดยเจตนา
 $AuthInclude = @('users', 'identities', 'mfa_factors', 'audit_log_entries')
 # เครื่องมือ PostgreSQL ที่อนุญาต: ตรึงรุ่นและ SHA-256 ของไฟล์ zip ทั้งไฟล์ (ครอบคลุมทุก .exe และ .dll) · ค่าจาก CI Backup tool ที่ดาวน์โหลดจาก EnterpriseDB ตรงกันตั้งแต่ 5 ธ.ค. 2569
-$PgPinned = @(@('17.12', 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C'))
+$PgVersion = '17.12'
+$PgZipSha256 = 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C'
 # มาตรการทดแทนเมื่อดิสก์ไม่เข้ารหัส: อายุสูงสุด (วัน)
 $ExceptionMaxDays = 30
 $AppSchemas = @('public', 'app', 'backup_v100')
@@ -286,14 +287,13 @@ function Install-PgToolsWindows {
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('pksa-pg-' + [Guid]::NewGuid().ToString('N') + '.zip')
-  $chosen = $PgPinned[0]
-  $url = "https://get.enterprisedb.com/postgresql/postgresql-$($chosen[0])-1-windows-x64-binaries.zip"
-  Step ("กำลังดาวน์โหลดเครื่องมือ PostgreSQL {0} (ฟรี จาก EnterpriseDB ~300 MB ครั้งแรกครั้งเดียว อาจใช้เวลา 2–10 นาที)" -f $chosen[0])
+  $url = "https://get.enterprisedb.com/postgresql/postgresql-$PgVersion-1-windows-x64-binaries.zip"
+  Step ("กำลังดาวน์โหลดเครื่องมือ PostgreSQL {0} (ฟรี จาก EnterpriseDB ~300 MB ครั้งแรกครั้งเดียว อาจใช้เวลา 2–10 นาที)" -f $PgVersion)
   try { Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 1800 }
-  catch { Remove-Item -Force $tmp -ErrorAction SilentlyContinue; Stop-Pksa 'ดาวน์โหลดเครื่องมือ PostgreSQL ไม่ได้ (ตรวจอินเทอร์เน็ต แล้วลองใหม่ · ถ้ายังไม่ได้ ให้แจ้งผู้ดูแล)' }
+  catch { $em = $_.Exception.Message; Remove-Item -Force $tmp -ErrorAction SilentlyContinue; Stop-Pksa "ดาวน์โหลดเครื่องมือ PostgreSQL ไม่ได้ ($em) — ตรวจอินเทอร์เน็ต แล้วลองใหม่ · ถ้ายังไม่ได้ ให้แจ้งผู้ดูแล" }
   $sha = (Get-FileHash -Path $tmp -Algorithm SHA256).Hash
   Info ("ไฟล์ {0} · SHA256 {1}" -f $url, $sha)
-  if ($sha -ne $chosen[1]) {
+  if ($sha -ne $PgZipSha256) {
     Remove-Item -Force $tmp -ErrorAction SilentlyContinue
     Stop-Pksa "ไฟล์เครื่องมือ PostgreSQL ที่ดาวน์โหลดไม่ตรงกับค่าที่ตรวจรับไว้ (SHA-256) — ลบทิ้งแล้ว ห้ามใช้งาน ให้แจ้งผู้ดูแล"
   }
@@ -316,8 +316,8 @@ function Install-PgToolsWindows {
       Stop-Pksa "ไฟล์ $exe ไม่มีลายเซ็นดิจิทัลที่ถูกต้องของ EnterpriseDB ($($sig.Status)) — ลบเครื่องมือที่ดาวน์โหลดแล้ว ห้ามใช้งาน ให้แจ้งผู้ดูแล"
     }
   }
-  [IO.File]::WriteAllText((Join-Path $D.Tools 'VERSION.txt'), ("PostgreSQL {0}`r`n{1}`r`nSHA256 {2}`r`n" -f $chosen[0], $url, $sha), $Utf8NoBom)
-  Ok ("ติดตั้งเครื่องมือ PostgreSQL {0} แล้ว ({1} ไฟล์) ที่ {2}" -f $chosen[0], $n, $dest)
+  [IO.File]::WriteAllText((Join-Path $D.Tools 'VERSION.txt'), ("PostgreSQL {0}`r`n{1}`r`nSHA256 {2}`r`n" -f $PgVersion, $url, $sha), $Utf8NoBom)
+  Ok ("ติดตั้งเครื่องมือ PostgreSQL {0} แล้ว ({1} ไฟล์) ที่ {2}" -f $PgVersion, $n, $dest)
 }
 
 function Initialize-PgTools {
@@ -950,9 +950,9 @@ function Invoke-SelfTest {
     @('Authorization eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', 'eyJhbGci'),
     @('เลขประจำตัว 1103700123456', '1103700123456')
   )
-  $miss = @(); foreach ($lc in $leak) { $o = Protect-PgText $lc[0]; if ($o.Contains($lc[1])) { $miss += $lc[1] } }
+  $miss = @(); $k = 0; foreach ($lc in $leak) { $k++; $o = Protect-PgText $lc[0]; if ($o.Contains($lc[1])) { $miss += "กรณีที่ $k" } }
   if ((Protect-PgText 'ERROR: duplicate key value violates unique constraint "profiles_email_key"') -notmatch 'profiles_email_key') { $miss += 'ชื่อ constraint หาย' }
-  if ($miss.Count) { Write-Log 'FAIL' ("ตัดข้อมูลลับ/ข้อมูลส่วนบุคคลไม่ครบ {0} กรณี" -f $miss.Count); $bad++ } else { Ok ("ข้อความใน log ไม่มีข้อมูลบุคลากร รหัสผ่าน Token หรือ Connection string ({0} กรณี)" -f $leak.Count) }
+  if ($miss.Count) { Write-Log 'FAIL' ("ตัดข้อมูลลับ/ข้อมูลส่วนบุคคลไม่ครบ: {0}" -f ($miss -join ', ')); $bad++ } else { Ok ("ข้อความใน log ไม่มีข้อมูลบุคลากร รหัสผ่าน Token หรือ Connection string ({0} กรณี)" -f $leak.Count) }
   $now = [datetime]'2026-12-08T10:00:00'; $mc = 'PC1'; $us = 'owner'
   $okExc = [pscustomobject]@{ approved_by = 'ผอ. ทดสอบ'; measures = 'เครื่องอยู่ในห้องล็อก ไม่นำออกนอกสำนักงาน'; approved_at = '2026-12-01T10:00:00'; expires_at = '2026-12-31T10:00:00'; machine = 'PC1'; windows_user = 'owner' }
   $policy = @(
