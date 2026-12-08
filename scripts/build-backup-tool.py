@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'backup' / 'src'
 OUT = ROOT / 'tools' / 'backup'
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 
 HEADER = r'''<# : PKSA-Backup.cmd - PK Smart Attendance database backup tool (double-click to run)
 @echo off

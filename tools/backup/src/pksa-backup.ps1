@@ -84,6 +84,17 @@ function ConvertTo-Arg([string]$a) {
   return $sb.ToString()
 }
 
+# ตัดข้อมูลแถว/อีเมลออกจากข้อความผิดพลาดของ PostgreSQL ก่อนเขียน log (log อาจถูกส่งให้ผู้ตรวจ)
+function Protect-PgText([string]$t) {
+  if (-not $t) { return $t }
+  $t = $t -replace '(Key \([^)]*\))=\(.*?\)( already exists| is not present| is still referenced)', '$1=(…)$2'
+  $t = $t -replace 'Failing row contains \(.*\)', 'Failing row contains (…)'
+  $t = $t -replace '(COPY [^,\r\n]+, line \d+(?:, column [^:\r\n]+)?): .*', '$1: …'
+  $t = $t -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '<email>'
+  $t = $t -replace '(?i)(password=)[^\s&]+', '$1***'
+  return $t
+}
+
 function New-PgProcessInfo([string]$Exe, [string[]]$ArgList, [string]$Password) {
   $psi = New-Object System.Diagnostics.ProcessStartInfo
   $psi.FileName = Join-Path $script:PgBin ($Exe + $ExeExt)
@@ -107,7 +118,7 @@ function Invoke-Pg([string]$Exe, [string[]]$ArgList, [string]$Password, [switch]
   $p = [System.Diagnostics.Process]::Start($psi)
   $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
   $p.WaitForExit()
-  $r = [pscustomobject]@{ Code = $p.ExitCode; Out = $o.Result; Err = $e.Result }
+  $r = [pscustomobject]@{ Code = $p.ExitCode; Out = $o.Result; Err = (Protect-PgText $e.Result) }
   if ($r.Err) { $r.Err.Trim().Split("`n") | Where-Object { $_.Trim() } | Select-Object -First 30 | ForEach-Object { Write-Log 'INFO' ("[$Exe] " + $_.TrimEnd()) } }
   if ($r.Code -ne 0 -and -not $AllowFail) {
     $msg = ($r.Err.Trim().Split("`n") | Where-Object { $_ -match 'error|FATAL|ERROR|could not|failed' } | Select-Object -First 3) -join ' | '
@@ -157,7 +168,10 @@ function Install-PgToolsWindows {
   foreach ($exe in @('pg_dump.exe', 'pg_restore.exe', 'psql.exe')) {
     $sig = Get-AuthenticodeSignature -FilePath (Join-Path $dest $exe)
     Info ("ลายเซ็นดิจิทัล {0}: {1} {2}" -f $exe, $sig.Status, $(if ($sig.SignerCertificate) { $sig.SignerCertificate.Subject } else { '' }))
-    if ($sig.Status -eq 'HashMismatch' -or $sig.Status -eq 'NotTrusted') { Stop-Pksa "ไฟล์ $exe ลายเซ็นไม่ถูกต้อง ($($sig.Status)) — ลบโฟลเดอร์ $($D.Tools) แล้วลองใหม่" }
+    if ($sig.Status -ne 'Valid' -or -not $sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch '(^|,\s*)CN=EnterpriseDB Corporation(,|$)') {
+      Remove-Item -Recurse -Force $D.Tools -ErrorAction SilentlyContinue
+      Stop-Pksa "ไฟล์ $exe ไม่มีลายเซ็นดิจิทัลที่ถูกต้องของ EnterpriseDB ($($sig.Status)) — ลบเครื่องมือที่ดาวน์โหลดแล้ว ห้ามใช้งาน ให้แจ้งผู้ดูแล"
+    }
   }
   [IO.File]::WriteAllText((Join-Path $D.Tools 'VERSION.txt'), ("PostgreSQL {0}`r`n{1}`r`nSHA256 {2}`r`n" -f $chosen[0], $chosen[1], $sha), $Utf8NoBom)
   Ok ("ติดตั้งเครื่องมือ PostgreSQL {0} แล้ว ({1} ไฟล์) ที่ {2}" -f $chosen[0], $n, $dest)
@@ -651,6 +665,19 @@ function Show-Status {
 }
 
 # ───────────────────────── ตั้งค่าครั้งแรก ─────────────────────────
+# ไฟล์สำรองมีข้อมูลส่วนบุคคล: เตือนถ้าไดรฟ์ไม่ได้เข้ารหัส (ตรวจแบบไม่ต้องใช้สิทธิ์ผู้ดูแลเครื่อง · ไม่หยุดการทำงาน)
+function Test-DiskEncryption {
+  if (-not $OnWindows) { return }
+  try {
+    $drive = [IO.Path]::GetPathRoot($Root)
+    $v = (New-Object -ComObject Shell.Application).NameSpace($drive).Self.ExtendedProperty('System.Volume.BitLockerProtection')
+    if ($v -eq 1 -or $v -eq 3) { Ok "ไดรฟ์ $drive เข้ารหัส BitLocker/Device encryption แล้ว" }
+    elseif ($v -eq 2) { Warn "ไดรฟ์ $drive ยังไม่ได้เข้ารหัส — ไฟล์สำรองมีข้อมูลส่วนบุคคล ควรเปิด Settings → Privacy & security → Device encryption (หรือ BitLocker)" }
+    else { Info "ตรวจสถานะการเข้ารหัสไดรฟ์ $drive ไม่ได้ — ตรวจเองที่ Settings → Privacy & security → Device encryption" }
+  } catch { Info 'ตรวจสถานะการเข้ารหัสไดรฟ์ไม่ได้ — ตรวจเองที่ Settings → Privacy & security → Device encryption' }
+  if ($Root -match '(?i)\\OneDrive|\\Dropbox|\\Google Drive') { Warn "โฟลเดอร์ $Root อยู่ในโฟลเดอร์ซิงก์คลาวด์ — ไฟล์สำรองจะถูกส่งออกนอกเครื่อง ให้ใช้ C:\PKSA-Backup" }
+}
+
 function Invoke-Setup {
   Write-Host ''
   Write-Host '═══ ตั้งค่าเครื่องมือสำรองข้อมูล PK Smart Attendance (ครั้งแรก) ═══' -ForegroundColor White
@@ -658,6 +685,7 @@ function Invoke-Setup {
   Step '1/5 สร้างโฟลเดอร์เก็บสำรองแบบส่วนตัว'
   Initialize-Root
   Ok "โฟลเดอร์ $Root (เข้าถึงได้เฉพาะบัญชี Windows นี้และผู้ดูแลเครื่อง)"
+  Test-DiskEncryption
   Step '2/5 เตรียมเครื่องมือ PostgreSQL'
   Initialize-PgTools
   Step '3/5 เชื่อมต่อฐานข้อมูล Supabase'
@@ -702,6 +730,8 @@ function Invoke-SelfTest {
   $u2 = ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:p%40ss%20w@aws-0-x.pooler.supabase.com:5432/postgres'
   if ($u2.Password -ne 'p@ss w' -or $u2.Url -match 'p%40ss') { Write-Log 'FAIL' 'ถอดรหัสผ่านใน URI'; $bad++ } else { Ok 'รหัสผ่านใน URI ถูกถอดและไม่อยู่ใน URL ที่บันทึก' }
   try { Test-SupabaseUri (ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:x@aws-0-x.pooler.supabase.com:6543/postgres'); Write-Log 'FAIL' 'ไม่ปฏิเสธพอร์ต 6543'; $bad++ } catch { Ok 'ปฏิเสธ Transaction pooler (6543)' }
+  $red = Protect-PgText "ERROR:  duplicate key value violates unique constraint `"profiles_email_key`"`nDETAIL:  Key (email)=(somchai@example.go.th) already exists.`nCONTEXT:  COPY profiles, line 3: `"x\tสมชาย\tใจดี`"`nDETAIL:  Failing row contains (1, สมชาย, 13.88, 100.41)."
+  if ($red -match 'somchai|สมชาย|13\.88' -or $red -notmatch 'profiles_email_key') { Write-Log 'FAIL' "ตัดข้อมูลส่วนบุคคลออกจากข้อความผิดพลาด: $red"; $bad++ } else { Ok 'ข้อความผิดพลาดของ PostgreSQL ไม่มีข้อมูลบุคลากร (อีเมล/ชื่อ/พิกัด) ก่อนเขียน log' }
   Initialize-PgTools
   foreach ($e in @('pg_dump', 'pg_restore', 'psql')) { Ok ("{0}: {1}" -f $e, (Invoke-Pg $e @('--version') '').Out.Trim()) }
   if ($OnWindows) {
