@@ -7,6 +7,7 @@ export const fakeJwt = (sub: string) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${
 export const USERS: Record<string, { id: string; password: string; roles: string[]; first: string; status?: string }> = {
   'staff1@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000004', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'สมชาย' },
   'director@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000002', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'DIRECTOR'], first: 'ผู้อำนวยการ' },
+  'admin@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000008', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'SYSTEM_ADMIN'], first: 'ผู้ดูแล' },
   'suspended@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000006', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'มานะ', status: 'SUSPENDED' },
 };
 
@@ -16,6 +17,7 @@ export interface MockState {
   recordHandler?: (body: any, route: Route) => Promise<void> | void;
   officeSetup?: { confirmed: boolean; pending: number; boundary: boolean };
   recordCalls: any[];
+  inviteCalls: any[];
   privacyAck: boolean;
 }
 
@@ -30,7 +32,7 @@ export function eventFor(body: any, over: Record<string, any> = {}) {
 }
 
 export async function installMock(page: Page, opts: Partial<MockState> = {}) {
-  const st: MockState = { today: [], recordCalls: [], privacyAck: true, ...opts };
+  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], privacyAck: true, ...opts };
   await page.route('https://*.tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://e2e-mock.supabase.co/**', async (route) => {
@@ -92,6 +94,12 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         not_approved: 0, location_unverified: 0 } });
     }
     if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: [] });
+    if (p === '/functions/v1/admin-invite-user') {
+      const body = req.postDataJSON();
+      st.inviteCalls.push(body);
+      if (String(body.email).startsWith('limit')) return json(429, { ok: false, message: 'email rate limit exceeded' });
+      return json(200, { ok: true, message: `ส่งคำเชิญถึง ${body.email} แล้ว` });
+    }
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});
   });
