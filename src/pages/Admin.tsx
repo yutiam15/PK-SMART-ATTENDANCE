@@ -28,6 +28,8 @@ export function Admin() {
   const [bulkText, setBulkText] = useState('');
   const [bulk, setBulk] = useState<(StaffRow & { result?: string; done?: boolean })[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteMsg, setInviteMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [newGroup, setNewGroup] = useState('');
 
   const report = (r: { ok: boolean; message?: string; code?: string }, ok = 'บันทึกแล้ว') => setMsg({ ok: r.ok, t: r.ok ? (r.message ?? ok) : (r.message ?? r.code ?? 'ไม่สำเร็จ') });
@@ -66,7 +68,10 @@ export function Admin() {
     return error ? { ok: false, t: `เชิญไม่สำเร็จ: ${detail || error.message}` } : { ok: Boolean(data?.ok), t: data?.message ?? 'ส่งคำเชิญแล้ว' };
   }
   async function inviteUser() {
-    setMsg(await sendInvite(invite));
+    setInviteBusy(true); setInviteMsg(null);
+    const r = await sendInvite({ ...invite, email: invite.email.trim().toLowerCase(), code: invite.code.trim(), first: invite.first.trim(), last: invite.last.trim() });
+    setInviteBusy(false); setInviteMsg(r); setMsg(r);
+    if (r.ok) setInvite({ ...invite, email: '', code: '', first: '', last: '', position: '' });
     load();
   }
   function checkBulk() {
@@ -212,7 +217,8 @@ export function Admin() {
             <select value={invite.group} onChange={(e) => setInvite({ ...invite, group: e.target.value })}><option value="">— กลุ่ม —</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
             <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
           </div>
-          <button className="btn" style={{ marginTop: 8 }} disabled={!invite.email || !invite.code || !invite.first || !invite.last} onClick={inviteUser}>ส่งคำเชิญ</button>
+          <button className="btn" style={{ marginTop: 8 }} disabled={inviteBusy || !invite.email || !invite.code || !invite.first || !invite.last} onClick={inviteUser}>{inviteBusy ? 'กำลังส่ง…' : 'ส่งคำเชิญ'}</button>
+          {inviteMsg && <div className={`alert ${inviteMsg.ok ? 'ok' : 'error'}`} role="status" style={{ marginTop: 8 }}>{inviteMsg.t}</div>}
           <h3 style={{ marginTop: 16 }}>เชิญหลายคนพร้อมกัน (วางตารางจาก Excel)</h3>
           <p className="hint">ใน Excel ลากเลือกตั้งแต่แถวหัวตาราง (ลำดับ · รหัส · ชื่อ · นามสกุล · ตำแหน่ง · เบอร์โทร · E-mail) ถึงคนสุดท้าย → Ctrl+C → คลิกช่องด้านล่าง → Ctrl+V → กด “ตรวจรายการ” · ระบบใช้เฉพาะรหัส ชื่อ นามสกุล ตำแหน่ง และอีเมล ไม่เก็บเบอร์โทร · ทุกคนได้บทบาทเจ้าหน้าที่ (ปรับบทบาทภายหลังในตารางด้านบน)</p>
           <textarea rows={5} style={{ width: '100%' }} value={bulkText} onChange={(e) => { setBulkText(e.target.value); setBulk([]); }} placeholder="วางตารางจาก Excel ที่นี่" />
