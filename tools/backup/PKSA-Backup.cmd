@@ -14,7 +14,7 @@ exit /b %rc%
 # อ่านอย่างเดียวต่อฐานข้อมูล Production: ใช้ pg_dump / SELECT เท่านั้น · ไม่เขียน ไม่ลบ ไม่แก้ข้อมูลใน Production
 # รหัสผ่านเก็บแบบเข้ารหัส Windows DPAPI (ถอดได้เฉพาะบัญชี Windows ผู้ตั้งค่า) · ไม่ส่งไฟล์สำรองหรือรหัสผ่านออกนอกเครื่อง
 param(
-  [ValidateSet('', 'menu', 'setup', 'backup', 'verify', 'restore-test', 'status', 'schedule', 'unschedule', 'forget', 'selftest')]
+  [ValidateSet('', 'menu', 'setup', 'backup', 'verify', 'restore-test', 'status', 'schedule', 'unschedule', 'forget', 'selftest', 'encryption-exception', 'revoke-exception')]
   [string]$Mode = '',
   [string]$BackupDir = '',
   [switch]$Quiet,
@@ -26,12 +26,17 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2
 
-$ToolVersion = '1.0.1'
+$ToolVersion = '1.0.2'
 $ProductionRef = 'ldtzsacbkaoolyyvfyhw'
 $TaskName = 'PK Smart Attendance - สำรองข้อมูลอัตโนมัติ'
 $KeepBackups = 30
 # ตาราง Auth ที่สำรอง (ข้อมูลบัญชีผู้ใช้ที่จำเป็นต่อการกู้คืน) — ตารางชั่วคราว/โทเคน/เซสชันไม่สำรองโดยเจตนา
 $AuthInclude = @('users', 'identities', 'mfa_factors', 'audit_log_entries')
+# เครื่องมือ PostgreSQL ที่อนุญาต: ตรึงรุ่นและ SHA-256 ของไฟล์ zip ทั้งไฟล์ (ครอบคลุมทุก .exe และ .dll) · ค่าจาก CI Backup tool ที่ดาวน์โหลดจาก EnterpriseDB ตรงกันตั้งแต่ 5 ธ.ค. 2569
+$PgVersion = '17.12'
+$PgZipSha256 = 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C'
+# มาตรการทดแทนเมื่อดิสก์ไม่เข้ารหัส: อายุสูงสุด (วัน)
+$ExceptionMaxDays = 30
 $AppSchemas = @('public', 'app', 'backup_v100')
 
 $OnWindows = ($PSVersionTable.PSEdition -eq 'Desktop') -or ((Get-Variable -Name IsWindows -ErrorAction SilentlyContinue) -and $IsWindows)
@@ -192,6 +197,7 @@ $pksa$;
 
 # ───────────────────────── ข้อความ / บันทึก ─────────────────────────
 function Write-Log([string]$Level, [string]$Msg) {
+  $Msg = Protect-PgText $Msg
   $line = '{0} [{1}] {2}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $Level, $Msg
   if ($script:LogFile) { [IO.File]::AppendAllText($script:LogFile, $line + "`r`n", $Utf8NoBom) }
   if (-not $Quiet) {
@@ -233,11 +239,16 @@ function ConvertTo-Arg([string]$a) {
 # ตัดข้อมูลแถว/อีเมลออกจากข้อความผิดพลาดของ PostgreSQL ก่อนเขียน log (log อาจถูกส่งให้ผู้ตรวจ)
 function Protect-PgText([string]$t) {
   if (-not $t) { return $t }
-  $t = $t -replace '(Key \([^)]*\))=\(.*?\)( already exists| is not present| is still referenced)', '$1=(…)$2'
+  $t = $t -replace '(?i)postgres(?:ql)?://[^\s"''<>]+', 'postgresql://<ซ่อน>'
+  $t = $t -replace '(Key \([^)]*\))=\((?:[^()]|\([^()]*\))*\)', '$1=(…)'
   $t = $t -replace 'Failing row contains \(.*\)', 'Failing row contains (…)'
   $t = $t -replace '(COPY [^,\r\n]+, line \d+(?:, column [^:\r\n]+)?): .*', '$1: …'
+  $t = $t -replace '(invalid input (?:syntax|value) for [^:\r\n]+): .*', '$1: …'
   $t = $t -replace '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '<email>'
-  $t = $t -replace '(?i)(password=)[^\s&]+', '$1***'
+  $t = $t -replace '(?i)\b(password|passwd|pwd|token|apikey|api_key|secret)(\s*[=:]\s*)[^\s&,;]+', '$1$2***'
+  $t = $t -replace '\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}', '<jwt>'
+  $t = $t -replace '\b(sbp|sb_secret|sb_publishable)_[A-Za-z0-9_-]{10,}', '<token>'
+  $t = $t -replace '(?<!\d)\d{13}(?!\d)', '<เลข 13 หลัก>'
   return $t
 }
 
@@ -285,22 +296,18 @@ function Install-PgToolsWindows {
   $dest = Join-Path $D.Tools 'pgsql\bin'
   New-Item -ItemType Directory -Force -Path $dest | Out-Null
   try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
-  $candidates = @()
-  foreach ($minor in 20..6) { $candidates += "17.$minor" }
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ('pksa-pg-' + [Guid]::NewGuid().ToString('N') + '.zip')
-  $chosen = $null
-  foreach ($v in $candidates) {
-    $url = "https://get.enterprisedb.com/postgresql/postgresql-$v-1-windows-x64-binaries.zip"
-    try {
-      $h = Invoke-WebRequest -Uri $url -Method Head -UseBasicParsing -TimeoutSec 30 -MaximumRedirection 5
-      if ($h.StatusCode -eq 200) { $chosen = @($v, $url); break }
-    } catch { }
-  }
-  if (-not $chosen) { Stop-Pksa 'ดาวน์โหลดเครื่องมือ PostgreSQL 17 ไม่ได้ (ตรวจอินเทอร์เน็ต แล้วลองใหม่)' }
-  Step ("กำลังดาวน์โหลดเครื่องมือ PostgreSQL {0} (ฟรี จาก EnterpriseDB ~300 MB ครั้งแรกครั้งเดียว อาจใช้เวลา 2–10 นาที)" -f $chosen[0])
-  Invoke-WebRequest -Uri $chosen[1] -OutFile $tmp -UseBasicParsing -TimeoutSec 1800
+  $url = "https://get.enterprisedb.com/postgresql/postgresql-$PgVersion-1-windows-x64-binaries.zip"
+  Step ("กำลังดาวน์โหลดเครื่องมือ PostgreSQL {0} (ฟรี จาก EnterpriseDB ~300 MB ครั้งแรกครั้งเดียว อาจใช้เวลา 2–10 นาที)" -f $PgVersion)
+  try { Invoke-WebRequest -Uri $url -OutFile $tmp -UseBasicParsing -TimeoutSec 1800 }
+  catch { $em = $_.Exception.Message; Remove-Item -Force $tmp -ErrorAction SilentlyContinue; Stop-Pksa "ดาวน์โหลดเครื่องมือ PostgreSQL ไม่ได้ ($em) — ตรวจอินเทอร์เน็ต แล้วลองใหม่ · ถ้ายังไม่ได้ ให้แจ้งผู้ดูแล" }
   $sha = (Get-FileHash -Path $tmp -Algorithm SHA256).Hash
-  Info ("ไฟล์ {0} · SHA256 {1}" -f $chosen[1], $sha)
+  Info ("ไฟล์ {0} · SHA256 {1}" -f $url, $sha)
+  if ($sha -ne $PgZipSha256) {
+    Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+    Stop-Pksa "ไฟล์เครื่องมือ PostgreSQL ที่ดาวน์โหลดไม่ตรงกับค่าที่ตรวจรับไว้ (SHA-256) — ลบทิ้งแล้ว ห้ามใช้งาน ให้แจ้งผู้ดูแล"
+  }
+  Ok 'ไฟล์เครื่องมือ PostgreSQL ตรงกับค่าที่ตรวจรับไว้ (SHA-256 ทั้งไฟล์ ครอบคลุมทุก .exe และ .dll)'
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   $zip = [System.IO.Compression.ZipFile]::OpenRead($tmp)
   $n = 0
@@ -319,8 +326,8 @@ function Install-PgToolsWindows {
       Stop-Pksa "ไฟล์ $exe ไม่มีลายเซ็นดิจิทัลที่ถูกต้องของ EnterpriseDB ($($sig.Status)) — ลบเครื่องมือที่ดาวน์โหลดแล้ว ห้ามใช้งาน ให้แจ้งผู้ดูแล"
     }
   }
-  [IO.File]::WriteAllText((Join-Path $D.Tools 'VERSION.txt'), ("PostgreSQL {0}`r`n{1}`r`nSHA256 {2}`r`n" -f $chosen[0], $chosen[1], $sha), $Utf8NoBom)
-  Ok ("ติดตั้งเครื่องมือ PostgreSQL {0} แล้ว ({1} ไฟล์) ที่ {2}" -f $chosen[0], $n, $dest)
+  [IO.File]::WriteAllText((Join-Path $D.Tools 'VERSION.txt'), ("PostgreSQL {0}`r`n{1}`r`nSHA256 {2}`r`n" -f $PgVersion, $url, $sha), $Utf8NoBom)
+  Ok ("ติดตั้งเครื่องมือ PostgreSQL {0} แล้ว ({1} ไฟล์) ที่ {2}" -f $PgVersion, $n, $dest)
 }
 
 function Initialize-PgTools {
@@ -541,6 +548,7 @@ function Initialize-Root {
 }
 
 function Set-FailFlag([string]$msg) {
+  $msg = Protect-PgText $msg
   $st = [ordered]@{ last_failure = (Get-Date -Format 's'); last_failure_message = $msg; log = $script:LogFile }
   try { [IO.File]::WriteAllText((Join-Path $Root 'LAST_FAILURE.txt'), ($st | ConvertTo-Json), $Utf8NoBom) } catch { }
   if ($OnWindows) {
@@ -562,6 +570,8 @@ function Invoke-Backup {
     if ($last -and ([datetime]::ParseExact($last.Name, 'yyyyMMdd-HHmmss', $null) -gt (Get-Date).AddHours(-20))) { Info "มีสำรองล่าสุด $($last.Name) แล้ว (ภายใน 20 ชั่วโมง) — ข้าม"; return }
   }
   Initialize-Root
+  Step 'ตรวจการเข้ารหัสดิสก์ก่อนเขียนไฟล์สำรอง'
+  Assert-EncryptionPolicy
   $c = Get-Connection
   Initialize-PgTools
   Step 'ตรวจการเชื่อมต่อฐานข้อมูล'
@@ -803,6 +813,8 @@ function Show-Status {
     $size = (Get-ChildItem -Path $D.Backups -Recurse -File | Measure-Object -Property Length -Sum).Sum
     Write-Host ("ชุดสำรอง: {0} ชุด ({1:N1} MB) · ล่าสุด {2}" -f $l.Count, ($size / 1MB), $l[0].Name)
   } else { Write-Host 'ชุดสำรอง: ยังไม่มี' -ForegroundColor Yellow }
+  $exc = Get-EncryptionException
+  if ($exc) { Write-Host ("มาตรการทดแทนการเข้ารหัส: อนุมัติโดย {0} · หมดอายุ {1}" -f $exc.approved_by, $exc.expires_at) -ForegroundColor Yellow }
   if (Test-Path (Join-Path $Root 'LAST_FAILURE.txt')) { Write-Host ('ล้มเหลวครั้งล่าสุด: ' + [IO.File]::ReadAllText((Join-Path $Root 'LAST_FAILURE.txt'))) -ForegroundColor Red }
   if ($OnWindows) {
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -811,17 +823,76 @@ function Show-Status {
 }
 
 # ───────────────────────── ตั้งค่าครั้งแรก ─────────────────────────
-# ไฟล์สำรองมีข้อมูลส่วนบุคคล: เตือนถ้าไดรฟ์ไม่ได้เข้ารหัส (ตรวจแบบไม่ต้องใช้สิทธิ์ผู้ดูแลเครื่อง · ไม่หยุดการทำงาน)
-function Test-DiskEncryption {
-  if (-not $OnWindows) { return }
+# ───────────────────────── นโยบายการเข้ารหัสดิสก์ (คำสั่งที่ 028/2569 ข้อ 3) ─────────────────────────
+# ไฟล์สำรองมีข้อมูลส่วนบุคคล: สำรองจริงได้เฉพาะเมื่อไดรฟ์เข้ารหัส หรือเจ้าของโครงการบันทึกมาตรการทดแทนที่ยังไม่หมดอายุ
+# สถานะ: on / off / unknown (ตรวจไม่ได้ = ถือว่าไม่ผ่าน)
+function Get-DiskEncryptionState {
+  if ($env:PKSA_TEST_DISK_STATE -and $Mode -eq 'selftest') { return $env:PKSA_TEST_DISK_STATE }
   try {
     $drive = [IO.Path]::GetPathRoot($Root)
     $v = (New-Object -ComObject Shell.Application).NameSpace($drive).Self.ExtendedProperty('System.Volume.BitLockerProtection')
-    if ($v -eq 1 -or $v -eq 3) { Ok "ไดรฟ์ $drive เข้ารหัส BitLocker/Device encryption แล้ว" }
-    elseif ($v -eq 2) { Warn "ไดรฟ์ $drive ยังไม่ได้เข้ารหัส — ไฟล์สำรองมีข้อมูลส่วนบุคคล ควรเปิด Settings → Privacy & security → Device encryption (หรือ BitLocker)" }
-    else { Info "ตรวจสถานะการเข้ารหัสไดรฟ์ $drive ไม่ได้ — ตรวจเองที่ Settings → Privacy & security → Device encryption" }
-  } catch { Info 'ตรวจสถานะการเข้ารหัสไดรฟ์ไม่ได้ — ตรวจเองที่ Settings → Privacy & security → Device encryption' }
-  if ($Root -match '(?i)\\OneDrive|\\Dropbox|\\Google Drive') { Warn "โฟลเดอร์ $Root อยู่ในโฟลเดอร์ซิงก์คลาวด์ — ไฟล์สำรองจะถูกส่งออกนอกเครื่อง ให้ใช้ C:\PKSA-Backup" }
+    if ($v -eq 1 -or $v -eq 3) { return 'on' }
+    if ($v -eq 2) { return 'off' }
+  } catch { }
+  return 'unknown'
+}
+
+function Get-EncryptionException {
+  $f = Join-Path $D.Config 'encryption-exception.json'
+  if (-not (Test-Path $f)) { return $null }
+  try { return ([IO.File]::ReadAllText($f) | ConvertFrom-Json) } catch { return $null }
+}
+
+# ตัดสินแบบไม่มีผลข้างเคียง (ทดสอบได้): คืนค่า @{ Allow; Reason }
+function Test-EncryptionPolicy([string]$State, $Exc, [datetime]$Now, [string]$Machine, [string]$User) {
+  if ($State -eq 'on') { return @{ Allow = $true; Reason = 'ไดรฟ์เข้ารหัสแล้ว' } }
+  $why = $(if ($State -eq 'off') { 'ไดรฟ์ยังไม่ได้เข้ารหัส' } else { 'ตรวจสถานะการเข้ารหัสไดรฟ์ไม่ได้' })
+  if (-not $Exc) { return @{ Allow = $false; Reason = $why } }
+  try {
+  $exp = [datetime]::MinValue
+  if (-not [datetime]::TryParse([string]$Exc.expires_at, [ref]$exp)) { return @{ Allow = $false; Reason = "$why · มาตรการทดแทนไม่สมบูรณ์" } }
+  if ($Exc.machine -ne $Machine -or $Exc.windows_user -ne $User) { return @{ Allow = $false; Reason = "$why · มาตรการทดแทนเป็นของเครื่องหรือบัญชีอื่น" } }
+  if ($Now -gt $exp) { return @{ Allow = $false; Reason = "$why · มาตรการทดแทนหมดอายุแล้ว ($($Exc.expires_at))" } }
+  if (([datetime]$exp - [datetime]$Exc.approved_at).TotalDays -gt ($ExceptionMaxDays + 1)) { return @{ Allow = $false; Reason = "$why · มาตรการทดแทนมีอายุเกิน $ExceptionMaxDays วัน" } }
+  if (-not $Exc.approved_by -or -not $Exc.measures) { return @{ Allow = $false; Reason = "$why · มาตรการทดแทนไม่สมบูรณ์" } }
+  return @{ Allow = $true; Reason = "$why · ใช้มาตรการทดแทนที่ $($Exc.approved_by) อนุมัติ (หมดอายุ $($Exc.expires_at))" }
+  } catch { return @{ Allow = $false; Reason = "$why · มาตรการทดแทนไม่สมบูรณ์" } }
+}
+
+function Assert-EncryptionPolicy {
+  if ($Root -match '(?i)\\OneDrive|\\Dropbox|\\Google Drive') { Stop-Pksa "โฟลเดอร์ $Root อยู่ในโฟลเดอร์ซิงก์คลาวด์ — ไฟล์สำรองจะถูกส่งออกนอกเครื่อง ให้ใช้ C:\PKSA-Backup" }
+  if (-not $OnWindows) { Info 'ไม่ใช่ Windows (ใช้ใน CI) — ข้ามการตรวจการเข้ารหัสดิสก์'; return }
+  $d = Test-EncryptionPolicy (Get-DiskEncryptionState) (Get-EncryptionException) (Get-Date) ([Environment]::MachineName) ([Environment]::UserName)
+  if ($d.Allow) { if ($d.Reason -match 'มาตรการทดแทน') { Warn $d.Reason } else { Ok $d.Reason }; return }
+  Stop-Pksa ("หยุดสำรองข้อมูลเพื่อความปลอดภัย: {0} — ไฟล์สำรองมีข้อมูลส่วนบุคคล · วิธีแก้: เปิด Settings → Privacy & security → Device encryption (หรือ BitLocker) แล้วลองใหม่ · ถ้าเปิดไม่ได้ ให้เจ้าของโครงการบันทึกมาตรการทดแทนที่เมนู 7" -f $d.Reason)
+}
+
+function Invoke-EncryptionException {
+  Initialize-Root
+  $state = Get-DiskEncryptionState
+  if ($state -eq 'on') { Ok 'ไดรฟ์เข้ารหัสแล้ว ไม่ต้องใช้มาตรการทดแทน'; return }
+  Write-Host ''
+  Write-Host '═══ บันทึกมาตรการทดแทน (ใช้เมื่อเปิดการเข้ารหัสดิสก์ไม่ได้เท่านั้น) ═══' -ForegroundColor Yellow
+  Write-Host ("ใช้ได้ {0} วัน เฉพาะเครื่องนี้และบัญชี Windows นี้ · ต้องได้รับอนุมัติจากเจ้าของโครงการ" -f $ExceptionMaxDays)
+  if ($env:PKSA_ASSUME_YES -eq '1' -and $env:PKSA_EXCEPTION_BY -and $env:PKSA_EXCEPTION_MEASURES) {
+    $by = $env:PKSA_EXCEPTION_BY; $measures = $env:PKSA_EXCEPTION_MEASURES
+  } else {
+    $by = (Read-Host 'ชื่อ-ตำแหน่ง ผู้อนุมัติ (เจ้าของโครงการ)').Trim()
+    $measures = (Read-Host 'มาตรการทดแทน เช่น เครื่องอยู่ในห้องล็อก ไม่นำออกนอกสำนักงาน มีรหัสผ่าน Windows').Trim()
+    $ans = Read-Host 'พิมพ์ ยอมรับความเสี่ยง เพื่อยืนยัน'
+    if ($ans -ne 'ยอมรับความเสี่ยง') { Stop-Pksa 'ยกเลิกโดยผู้ใช้' }
+  }
+  if ($by.Length -lt 3 -or $measures.Length -lt 10) { Stop-Pksa 'ข้อมูลไม่ครบ (ต้องระบุผู้อนุมัติ และมาตรการทดแทนอย่างน้อย 10 ตัวอักษร)' }
+  $now = Get-Date
+  $rec = [ordered]@{ approved_by = $by; measures = $measures; disk_state = $state; approved_at = $now.ToString('s'); expires_at = $now.AddDays($ExceptionMaxDays).ToString('s'); machine = [Environment]::MachineName; windows_user = [Environment]::UserName; tool_version = $ToolVersion }
+  New-Item -ItemType Directory -Force -Path $D.Config | Out-Null
+  [IO.File]::WriteAllText((Join-Path $D.Config 'encryption-exception.json'), ($rec | ConvertTo-Json), $Utf8NoBom)
+  Warn ("บันทึกมาตรการทดแทนแล้ว · ผู้อนุมัติ {0} · หมดอายุ {1} · ควรเปิดการเข้ารหัสดิสก์ให้เร็วที่สุด" -f $by, $rec.expires_at)
+}
+
+function Invoke-RevokeException {
+  Remove-Item -Force (Join-Path $D.Config 'encryption-exception.json') -ErrorAction SilentlyContinue
+  Ok 'ยกเลิกมาตรการทดแทนแล้ว'
 }
 
 function Invoke-Setup {
@@ -831,7 +902,7 @@ function Invoke-Setup {
   Step '1/5 สร้างโฟลเดอร์เก็บสำรองแบบส่วนตัว'
   Initialize-Root
   Ok "โฟลเดอร์ $Root (เข้าถึงได้เฉพาะบัญชี Windows นี้และผู้ดูแลเครื่อง)"
-  Test-DiskEncryption
+  Assert-EncryptionPolicy
   Step '2/5 เตรียมเครื่องมือ PostgreSQL'
   Initialize-PgTools
   Step '3/5 เชื่อมต่อฐานข้อมูล Supabase'
@@ -876,15 +947,43 @@ function Invoke-SelfTest {
   $u2 = ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:p%40ss%20w@aws-0-x.pooler.supabase.com:5432/postgres'
   if ($u2.Password -ne 'p@ss w' -or $u2.Url -match 'p%40ss') { Write-Log 'FAIL' 'ถอดรหัสผ่านใน URI'; $bad++ } else { Ok 'รหัสผ่านใน URI ถูกถอดและไม่อยู่ใน URL ที่บันทึก' }
   try { Test-SupabaseUri (ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:x@aws-0-x.pooler.supabase.com:6543/postgres'); Write-Log 'FAIL' 'ไม่ปฏิเสธพอร์ต 6543'; $bad++ } catch { Ok 'ปฏิเสธ Transaction pooler (6543)' }
-  $red = Protect-PgText "ERROR:  duplicate key value violates unique constraint `"profiles_email_key`"`nDETAIL:  Key (email)=(somchai@example.go.th) already exists.`nCONTEXT:  COPY profiles, line 3: `"x\tสมชาย\tใจดี`"`nDETAIL:  Failing row contains (1, สมชาย, 13.88, 100.41)."
-  if ($red -match 'somchai|สมชาย|13\.88' -or $red -notmatch 'profiles_email_key') { Write-Log 'FAIL' "ตัดข้อมูลส่วนบุคคลออกจากข้อความผิดพลาด: $red"; $bad++ } else { Ok 'ข้อความผิดพลาดของ PostgreSQL ไม่มีข้อมูลบุคลากร (อีเมล/ชื่อ/พิกัด) ก่อนเขียน log' }
+  $leak = @(
+    @(('ERROR:  duplicate key value violates unique constraint "profiles_email_key"' + "`n" + 'DETAIL:  Key (email)=(somchai@example.go.th) already exists.'), 'somchai'),
+    @('DETAIL:  Key (first_name, last_name)=(สมชาย, ใจดี) conflicts with existing key (x).', 'สมชาย'),
+    @('CONTEXT:  COPY profiles, line 3: "x	สมชาย	ใจดี"', 'สมชาย'),
+    @('DETAIL:  Failing row contains (1, สมชาย, 13.88, 100.41).', '13.88'),
+    @('ERROR:  invalid input syntax for type uuid: "สมชาย ใจดี"', 'สมชาย'),
+    @('connection string postgresql://postgres.abcdefghijklmnopqrst:Sup3r-Secret@aws-0-x.pooler.supabase.com:5432/postgres', 'Sup3r-Secret'),
+    @('connection string postgresql://postgres.abcdefghijklmnopqrst@aws-0-x.pooler.supabase.com:5432/postgres?sslmode=require', 'postgresql://postgres.'),
+    @('host=x password=Sup3r-Secret user=y', 'Sup3r-Secret'),
+    @('token: sbp_0123456789abcdef0123456789abcdef', 'sbp_0123'),
+    @('Authorization eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U', 'eyJhbGci'),
+    @('เลขประจำตัว 1103700123456', '1103700123456')
+  )
+  $miss = @(); $k = 0; foreach ($lc in $leak) { $k++; $o = Protect-PgText $lc[0]; if ($o.Contains($lc[1])) { $miss += "กรณีที่ $k" } }
+  if ((Protect-PgText 'ERROR: duplicate key value violates unique constraint "profiles_email_key"') -notmatch 'profiles_email_key') { $miss += 'ชื่อ constraint หาย' }
+  if ($miss.Count) { Write-Log 'FAIL' ("ตัดข้อมูลลับ/ข้อมูลส่วนบุคคลไม่ครบ: {0}" -f ($miss -join ', ')); $bad++ } else { Ok ("ข้อความใน log ไม่มีข้อมูลบุคลากร รหัสผ่าน Token หรือ Connection string ({0} กรณี)" -f $leak.Count) }
+  $now = [datetime]'2026-12-08T10:00:00'; $mc = 'PC1'; $us = 'owner'
+  $okExc = [pscustomobject]@{ approved_by = 'ผอ. ทดสอบ'; measures = 'เครื่องอยู่ในห้องล็อก ไม่นำออกนอกสำนักงาน'; approved_at = '2026-12-01T10:00:00'; expires_at = '2026-12-31T10:00:00'; machine = 'PC1'; windows_user = 'owner' }
+  $policy = @(
+    @('on', $null, $true, 'ไดรฟ์เข้ารหัส'),
+    @('off', $null, $false, 'ไม่เข้ารหัส ไม่มีมาตรการทดแทน → หยุด'),
+    @('unknown', $null, $false, 'ตรวจไม่ได้ → หยุด'),
+    @('off', $okExc, $true, 'มีมาตรการทดแทนที่ยังไม่หมดอายุ'),
+    @('off', ([pscustomobject]@{ approved_by = 'ผอ.'; measures = 'เครื่องอยู่ในห้องล็อก'; approved_at = '2026-10-01T10:00:00'; expires_at = '2026-10-31T10:00:00'; machine = 'PC1'; windows_user = 'owner' }), $false, 'มาตรการทดแทนหมดอายุ → หยุด'),
+    @('off', ([pscustomobject]@{ approved_by = 'ผอ.'; measures = 'เครื่องอยู่ในห้องล็อก'; approved_at = '2026-12-01T10:00:00'; expires_at = '2026-12-31T10:00:00'; machine = 'PC2'; windows_user = 'owner' }), $false, 'มาตรการทดแทนของเครื่องอื่น → หยุด'),
+    @('off', ([pscustomobject]@{ approved_by = 'ผอ.'; measures = 'เครื่องอยู่ในห้องล็อก'; approved_at = '2026-12-01T10:00:00'; expires_at = '2027-12-01T10:00:00'; machine = 'PC1'; windows_user = 'owner' }), $false, 'มาตรการทดแทนอายุเกินกำหนด → หยุด'),
+    @('off', ([pscustomobject]@{ approved_by = 'ผอ.' }), $false, 'มาตรการทดแทนไม่ครบ → หยุด')
+  )
+  foreach ($pc in $policy) { $r = Test-EncryptionPolicy $pc[0] $pc[1] $now $mc $us; if ($r.Allow -ne $pc[2]) { Write-Log 'FAIL' ("นโยบายการเข้ารหัส: {0}" -f $pc[3]); $bad++ } else { Ok ("นโยบายการเข้ารหัส: {0}" -f $pc[3]) } }
   Initialize-PgTools
   foreach ($e in @('pg_dump', 'pg_restore', 'psql')) { Ok ("{0}: {1}" -f $e, (Invoke-Pg $e @('--version') '').Out.Trim()) }
   if ($OnWindows) {
     $sec = ConvertTo-SecureString -String 'ทดสอบ-Secret-123' -AsPlainText -Force
     $enc = ConvertFrom-SecureString -SecureString $sec
     if ((ConvertTo-Plain (ConvertTo-SecureString -String $enc)) -ne 'ทดสอบ-Secret-123' -or $enc -match 'Secret') { Write-Log 'FAIL' 'DPAPI'; $bad++ } else { Ok 'เข้ารหัส/ถอดรหัส DPAPI (ข้อความเข้ารหัสไม่มีรหัสผ่านเดิม)' }
-    try { Test-DiskEncryption; Ok 'ตรวจสถานะการเข้ารหัสไดรฟ์ (ไม่หยุดการทำงาน)' } catch { Write-Log 'FAIL' "Test-DiskEncryption: $($_.Exception.Message)"; $bad++ }
+    $real = Get-DiskEncryptionState
+    Ok "อ่านสถานะการเข้ารหัสไดรฟ์ของเครื่องนี้ได้: $real" 
     Initialize-Root
     $acl = (Get-Acl $Root).Access | ForEach-Object { $_.IdentityReference.Value }
     if ($acl -match 'Users$|Everyone|Authenticated Users') { Write-Log 'FAIL' ("ACL ยังมีผู้อื่น: " + ($acl -join ', ')); $bad++ } else { Ok ('สิทธิ์โฟลเดอร์: ' + ($acl -join ', ')) }
@@ -914,9 +1013,10 @@ function Show-Menu {
     Write-Host '  4  เปิดโฟลเดอร์ไฟล์สำรอง'
     Write-Host '  5  ทดสอบกู้คืนไปยังฐานข้อมูลทดสอบ (ไม่ใช่ Production)'
     Write-Host '  6  ยกเลิกตั้งเวลาและลบรหัสผ่านที่เก็บไว้'
+    Write-Host '  7  บันทึกมาตรการทดแทน (เฉพาะเมื่อเปิดการเข้ารหัสดิสก์ไม่ได้ · ต้องได้รับอนุมัติ)'
     Write-Host '  0  ออก'
     $ch = Read-Host 'เลือก'
-    $map = @{ '1' = 'setup'; '2' = 'backup'; '3' = 'verify'; '5' = 'restore-test'; '6' = 'forget' }
+    $map = @{ '1' = 'setup'; '2' = 'backup'; '3' = 'verify'; '5' = 'restore-test'; '6' = 'forget'; '7' = 'encryption-exception' }
     if ($ch -eq '0' -or $ch -eq '') { return }
     if ($ch -eq '4') { if ($OnWindows) { New-Item -ItemType Directory -Force -Path $D.Backups | Out-Null; Start-Process explorer.exe $D.Backups }; continue }
     if ($map.ContainsKey($ch)) { Invoke-Mode $map[$ch] | Out-Null }
@@ -936,6 +1036,8 @@ function Invoke-Mode([string]$m) {
       'unschedule' { if ($OnWindows) { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false; Ok 'ยกเลิกตั้งเวลาแล้ว' } }
       'forget' { Invoke-Forget }
       'selftest' { Invoke-SelfTest }
+      'encryption-exception' { Invoke-EncryptionException }
+      'revoke-exception' { Invoke-RevokeException }
     }
     return $true
   } catch {
