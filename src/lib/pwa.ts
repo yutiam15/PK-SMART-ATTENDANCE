@@ -84,3 +84,16 @@ export async function promptInstall(): Promise<boolean> {
   await e.prompt();
   return (await e.userChoice).outcome === 'accepted';
 }
+
+/** เปิดอยู่ในเบราว์เซอร์ภายในแอปอื่น (LINE, Facebook, Messenger, Instagram, TikTok, WebView) — ติดตั้งเป็นแอปไม่ได้ ต้องเปิดใน Chrome/Safari ก่อน */
+export function inAppBrowser(ua = navigator.userAgent): 'line' | 'facebook' | 'other' | null {
+  if (/\bLine\//i.test(ua)) return 'line';
+  if (/FBAN|FBAV|FB_IAB|Messenger/i.test(ua)) return 'facebook';
+  if (/Instagram|TikTok|musical_ly|; wv\)/i.test(ua)) return 'other';
+  return null;
+}
+
+/** ลิงก์ที่ LINE จะเปิดด้วยเบราว์เซอร์ภายนอก (Chrome/Safari) ทันที */
+export function externalBrowserUrl(href = window.location.href): string {
+  const u = new URL(href); u.searchParams.set('openExternalBrowser', '1'); return u.toString();
+}
