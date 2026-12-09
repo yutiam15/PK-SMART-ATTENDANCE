@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'; object-src 'none'" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#8B1E24" />
+  <meta name="description" content="ติดตั้งแอป PK Smart Attendance ระบบลงเวลาปฏิบัติราชการและยืนยันพื้นที่ บนมือถือ แท็บเล็ต และโน้ตบุ๊ก" />
+  <meta property="og:title" content="ติดตั้งแอป PK Smart Attendance" />
+  <meta property="og:description" content="ลงเวลาปฏิบัติราชการด้วยมือถือ ยืนยันพื้นที่ด้วยตำแหน่ง ติดตั้งได้ทุกอุปกรณ์ ไม่ต้องผ่าน App Store / Play Store" />
+  <meta property="og:image" content="https://yutiam15.github.io/PK-SMART-ATTENDANCE/icons/icon-512.png" />
+  <meta property="og:url" content="https://yutiam15.github.io/PK-SMART-ATTENDANCE/install.html" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>ติดตั้งแอป PK Smart Attendance</title>
+  <style>
+    :root { --primary:#8B1E24; --primary-dark:#64151A; --gold:#C5A059; --gold-soft:#F4ECDA; --ivory:#F8F5ED; --navy:#26364A; --muted:#64748B; --line:#E4DCC9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: 'Sarabun','Noto Sans Thai','Leelawadee UI',Tahoma,sans-serif; background: var(--ivory); color: var(--navy); line-height: 1.6; font-size: 17px; }
+    .wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+    .hero { background: var(--primary); color: #fff; border-radius: 18px; border-bottom: 4px solid var(--gold); padding: 24px 20px; text-align: center; }
+    .hero img { width: 132px; height: 132px; background: #fff; border: 3px solid var(--gold); border-radius: 28px; object-fit: contain; }
+    .hero small { display: block; color: var(--gold); letter-spacing: 2px; font-weight: 700; font-size: .78rem; margin-top: 10px; }
+    .hero h1 { margin: 4px 0 6px; font-size: 1.7rem; line-height: 1.25; }
+    .hero p { margin: 0 auto; max-width: 560px; color: #F0DCD5; }
+    .cta { display: inline-block; margin-top: 18px; background: var(--gold); color: #2A0F12; text-decoration: none; font-weight: 700; padding: 14px 26px; border-radius: 14px; font-size: 1.1rem; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-top: 16px; box-shadow: 0 6px 18px -12px rgba(38,54,74,.25); }
+    h2 { margin: 0 0 10px; font-size: 1.2rem; color: var(--primary); }
+    .feat { display: grid; gap: 10px; grid-template-columns: 1fr; padding: 0; margin: 0; list-style: none; }
+    @media (min-width: 680px) { .feat { grid-template-columns: 1fr 1fr; } .dev { grid-template-columns: 1fr 1fr 1fr; } }
+    .feat li { background: var(--gold-soft); border-radius: 12px; padding: 10px 12px; }
+    .feat b { display: block; }
+    .dev { display: grid; gap: 12px; }
+    .dev section { border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; }
+    .dev h3 { margin: 0 0 6px; font-size: 1.02rem; }
+    .dev ol { margin: 0; padding-left: 20px; }
+    .tag { display: inline-block; background: var(--primary); color: #fff; border-radius: 999px; padding: 0 10px; font-size: .8rem; margin-left: 4px; }
+    .note { color: var(--muted); font-size: .9rem; }
+    footer { text-align: center; color: var(--muted); font-size: .8rem; padding: 20px 8px 28px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="hero">
+      <img src="icons/pk-logo.webp" alt="โลโก้ PK Smart Attendance" width="132" height="132" />
+      <small>PK SMART ATTENDANCE</small>
+      <h1>ลงเวลาปฏิบัติราชการ<br />ง่าย ไว ตรวจสอบได้</h1>
+      <p>ระบบลงเวลาและยืนยันพื้นที่ปฏิบัติงานด้วยมือถือ สำนักตรวจเงินแผ่นดินจังหวัดสิงห์บุรี ติดตั้งเป็นแอปได้ทุกอุปกรณ์ ไม่ต้องผ่าน App Store หรือ Play Store</p>
+      <a class="cta" href="./">เปิดแอปและติดตั้ง</a>
+    </header>
+
+    <div class="card">
+      <h2>ทำอะไรได้บ้าง</h2>
+      <ul class="feat">
+        <li><b>ลงเวลาเข้า–ออกในไม่กี่วินาที</b>กดครั้งเดียว ระบบบันทึกเวลาจากเซิร์ฟเวอร์ พร้อมเลขอ้างอิงทุกครั้ง</li>
+        <li><b>ยืนยันพื้นที่ด้วยตำแหน่ง (GPS)</b>แยกในสำนักงาน · ในจังหวัด · นอกจังหวัด ตามเกณฑ์ที่หน่วยงานกำหนด</li>
+        <li><b>ประวัติและคำขอแก้ไข</b>ดูประวัติของตนเอง ยื่นขอลงเวลาด้วยเหตุจำเป็นพร้อมเหตุผล</li>
+        <li><b>อนุมัติและรายงาน</b>ผู้บังคับบัญชาอนุมัติในแอป ออกรายงานตามช่วงวันที่ พิมพ์/บันทึกเป็น PDF และส่งออก Excel</li>
+        <li><b>วันหยุด ลา และภารกิจ</b>เจ้าหน้าที่บันทึกได้ ระบบนำไปคิดในรายงานให้อัตโนมัติ</li>
+        <li><b>ปลอดภัย ตรวจสอบได้</b>เข้าสู่ระบบด้วยบัญชีที่หน่วยงานเชิญเท่านั้น รองรับยืนยันตัวตนสองขั้น (MFA) และบันทึกประวัติการแก้ไขทุกครั้ง</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>วิธีติดตั้ง</h2>
+      <p class="note" style="margin-top:0">วิธีที่ง่ายที่สุด: กดปุ่ม <b>“เปิดแอปและติดตั้ง”</b> ด้านบน แล้วกดแถบสีกรมท่า <b>“ติดตั้งแอป”</b> (iPhone/iPad: <b>“วิธีติดตั้ง”</b>) หรือทำตามขั้นตอนของอุปกรณ์ด้านล่าง</p>
+      <div class="dev">
+        <section>
+          <h3>iPhone / iPad <span class="tag">Safari</span></h3>
+          <ol>
+            <li>เปิดลิงก์นี้ด้วย <b>Safari</b> (ถ้าเปิดจาก LINE ให้กด ⋯ → เปิดในเบราว์เซอร์)</li>
+            <li>กดปุ่ม <b>เปิดแอปและติดตั้ง</b></li>
+            <li>แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li>
+            <li>แตะ <b>เพิ่มไปยังหน้าจอโฮม</b> → <b>เพิ่ม</b></li>
+          </ol>
+        </section>
+        <section>
+          <h3>Android <span class="tag">Chrome</span></h3>
+          <ol>
+            <li>เปิดลิงก์นี้ด้วย <b>Chrome</b></li>
+            <li>กดปุ่ม <b>เปิดแอปและติดตั้ง</b></li>
+            <li>กดแถบ <b>ติดตั้งแอป</b> ด้านบน หรือเมนู ⋮ → <b>ติดตั้งแอป</b></li>
+            <li>กด <b>ติดตั้ง</b></li>
+          </ol>
+        </section>
+        <section>
+          <h3>โน้ตบุ๊ก / คอมพิวเตอร์ <span class="tag">Chrome · Edge</span></h3>
+          <ol>
+            <li>เปิดลิงก์นี้ด้วย <b>Chrome</b> หรือ <b>Microsoft Edge</b></li>
+            <li>กดปุ่ม <b>เปิดแอปและติดตั้ง</b></li>
+            <li>คลิกแถบ <b>ติดตั้งแอป</b> หรือไอคอนติดตั้งท้ายช่องที่อยู่เว็บ</li>
+            <li>คลิก <b>ติดตั้ง</b> แอปจะอยู่ในเมนู Start / Dock</li>
+          </ol>
+        </section>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>ก่อนใช้งานครั้งแรก</h2>
+      <ol style="margin:0;padding-left:20px">
+        <li>เปิดอีเมลเชิญจากระบบ (ถ้าไม่พบ ให้ดูกล่อง <b>Junk / Spam</b>) แล้วกดลิงก์เพื่อ<b>ตั้งรหัสผ่าน</b></li>
+        <li>เข้าสู่ระบบด้วยอีเมลและรหัสผ่านที่ตั้งไว้</li>
+        <li>เมื่อแอปขอใช้ <b>ตำแหน่ง</b> ให้กด <b>อนุญาต</b> — ใช้เฉพาะตอนกดลงเวลาเท่านั้น</li>
+      </ol>
+      <p class="note">แอปอัปเดตอัตโนมัติ ไม่ต้องติดตั้งใหม่ · การลงเวลาต้องเชื่อมต่ออินเทอร์เน็ตและเปิดตำแหน่ง · ไม่มีบัญชี? ติดต่อผู้ดูแลระบบของหน่วยงาน (ระบบไม่เปิดให้สมัครเอง)</p>
+    </div>
+
+    <footer>PK Smart Attendance · สำนักตรวจเงินแผ่นดินจังหวัดสิงห์บุรี · พัฒนาโดย นายประยุทธ เอี่ยมสร้อย ผตจ.สิงห์บุรี<br />SAO Digital Audit &amp; Good Governance</footer>
+  </div>
+</body>
+</html>
