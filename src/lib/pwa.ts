@@ -10,6 +10,7 @@ export function registerServiceWorker() {
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+      void purgeDemoCaches();
       const notify = () => reg.waiting && navigator.serviceWorker.controller && listeners.forEach((l) => l(reg));
       notify();
       reg.addEventListener('updatefound', () => {
@@ -25,6 +26,15 @@ export function registerServiceWorker() {
       window.setInterval(check, 30 * 60 * 1000);
     } catch { /* ไม่รองรับ/ถูกปิด — แอปยังใช้งานได้ */ }
   });
+}
+
+/** ลบ cache ของรุ่น 1.0.0 (หน้าเว็บโหมดสาธิต DEMO) — Service Worker รุ่นเก่ายังควบคุมหน้าอยู่จนผู้ใช้กด "อัปเดต"
+ *  และจะเปิด index.html ของ DEMO จาก cache ตอนออฟไลน์ · เมื่อลบแล้ว SW รุ่นเก่าจะหาไฟล์จาก cache ของรุ่นนี้แทน */
+export async function purgeDemoCaches(): Promise<string[]> {
+  if (!('caches' in window)) return [];
+  const gone = (await caches.keys()).filter((k) => k.startsWith('pksa-static-1.0.0+'));
+  await Promise.all(gone.map((k) => caches.delete(k)));
+  return gone;
 }
 
 export function applyUpdate(reg: ServiceWorkerRegistration) {

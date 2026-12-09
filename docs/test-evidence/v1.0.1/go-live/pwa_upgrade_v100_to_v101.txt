@@ -1,0 +1,6 @@
+{"step":"1. ผู้ใช้เปิด v1.0.0 (Production ปัจจุบัน) · SW ติดตั้ง + cache","scripts":"index-D2z51a2F.js","version_shown":"v1.0.0","demo_ribbon":true,"login_page":false,"sw":"active","caches":["pksa-static-1.0.0+8a8c5df"]}
+{"step":"2. หลัง Deploy v1.0.1 → เปิดแอปครั้งแรก (reload ปกติ)","scripts":"index-Bs0ZTcin.js","version_shown":"v1.0.1","demo_ribbon":false,"login_page":true,"sw":"active","caches":["pksa-static-1.0.0+8a8c5df"]}
+{"step":"3. ปิดแล้วเปิดแอปใหม่ (navigation ปกติ ไม่ใช่ reload)","scripts":"index-Bs0ZTcin.js","version_shown":"v1.0.1","demo_ribbon":false,"login_page":true,"sw":"active","caches":["pksa-static-1.0.1+202612051942"]}
+{"step":"4. ออฟไลน์ (ไม่มีอินเทอร์เน็ต)","scripts":"index-Bs0ZTcin.js","version_shown":"v1.0.1","demo_ribbon":false,"login_page":true,"sw":"active","caches":["pksa-static-1.0.1+202612051942"]}
+{"step":"5. Rollback หน้าเว็บกลับ v1.0.0","scripts":"index-D2z51a2F.js","version_shown":"v1.0.0","demo_ribbon":true,"login_page":false,"sw":"active","caches":["pksa-static-1.0.1+202612051942","pksa-static-1.0.0+8a8c5df"]}
+RESULT: PASS — หลัง Deploy ผู้ใช้เดิมได้ v1.0.1 ทันที ไม่ค้างหน้า Demo · Rollback ได้

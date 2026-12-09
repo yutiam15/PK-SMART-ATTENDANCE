@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { BRAND } from '../branding';
 import { useAuth } from '../lib/session';
 import { useOnline } from '../lib/useOnline';
@@ -78,12 +78,14 @@ export function Nav() {
 }
 
 export function Layout({ children, nav = true }: { children: ReactNode; nav?: boolean }) {
+  const { pathname } = useLocation();
   return (
     <div className="app">
       <Header />
       <Banners />
       {nav && <Nav />}
-      <main><ErrorBoundary label="หน้านี้เกิดข้อผิดพลาด">{children}</ErrorBoundary></main>
+      {/* key = เส้นทาง: เปลี่ยนเมนูแล้วล้างสถานะข้อผิดพลาดของหน้าก่อน (ไม่ให้ค้างทุกหน้า) */}
+      <main><ErrorBoundary key={pathname} label="หน้านี้เกิดข้อผิดพลาด">{children}</ErrorBoundary></main>
       <Footer />
     </div>
   );

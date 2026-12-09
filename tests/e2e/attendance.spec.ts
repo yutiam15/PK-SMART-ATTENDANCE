@@ -153,11 +153,36 @@ test.describe('สิทธิ์และ PWA', () => {
   test('พนักงานทั่วไปไม่เห็นเมนู Dashboard/ตั้งค่า และเข้าหน้าตรงไม่ได้', async ({ page }) => {
     await installMock(page);
     await login(page);
-    await expect(page.getByRole('link', { name: 'ลงเวลา' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'ลงเวลา', exact: true })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Dashboard' })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'ตั้งค่าระบบ' })).toHaveCount(0);
     await page.goto('./#/dashboard');
     await expect(page.getByText('ไม่มีสิทธิ์เข้าถึงหน้านี้')).toBeVisible();
+  });
+
+  test('Dashboard ผู้อำนวยการ: แตะตัวเลขแล้วแสดงรายชื่อ · แยกรออนุมัติวันนี้/สะสม', async ({ page }) => {
+    await installMock(page);
+    await login(page, 'director@demo.pksa.invalid');
+    await page.getByRole('link', { name: 'Dashboard' }).click();
+    await expect(page.locator('[data-kpi="pending_today"] b')).toHaveText('1');
+    await expect(page.locator('[data-kpi="pending_total"] b')).toHaveText('4');
+    await page.locator('[data-kpi="late"]').click();
+    await expect(page.getByTestId('dash-list-title')).toContainText('(1 คน)');
+    await expect(page.locator('tbody')).toContainText('สมหญิง');
+    await page.locator('[data-kpi="outside_province"]').click();
+    await expect(page.locator('tbody')).toContainText('มานะ');
+    await expect(page.locator('tbody')).not.toContainText('สมหญิง');
+    await page.locator('[data-kpi="not_checked_in"]').click();
+    await expect(page.locator('tbody')).toContainText('ปิติ');
+  });
+
+  test('T035: พิกัดสำนักงานยังไม่ยืนยัน / ไม่มีขอบเขตจังหวัด → แจ้งเตือนชัดเจน และผู้อำนวยการมีลิงก์ไปยืนยัน', async ({ page }) => {
+    await installMock(page, { officeSetup: { confirmed: false, pending: 1, boundary: false } });
+    await login(page, 'director@demo.pksa.invalid');
+    const w = page.getByTestId('setup-warning');
+    await expect(w).toContainText('ยังไม่มีพิกัดสำนักงานที่ผู้อำนวยการยืนยัน');
+    await expect(w).toContainText('ยังไม่ได้นำเข้าขอบเขตจังหวัด');
+    await expect(w.getByRole('link', { name: 'ไปยืนยันพิกัดสำนักงาน' })).toBeVisible();
   });
 
   test('Director เห็นเมนู อนุมัติ และ Dashboard', async ({ page }) => {
@@ -176,11 +201,11 @@ test.describe('สิทธิ์และ PWA', () => {
     expect(m.display).toBe('standalone');
     expect(m.icons.map((i: any) => i.sizes)).toEqual(expect.arrayContaining(['192x192', '512x512']));
     const v = await (await request.get('/PK-SMART-ATTENDANCE/version.json')).json();
-    expect(v.version).toBe('1.0.0');
+    expect(v.version).toBe('1.0.1');
     const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
     expect(scope).toContain('/PK-SMART-ATTENDANCE/');
     const sw = await (await request.get('/PK-SMART-ATTENDANCE/sw.js')).text();
-    expect(sw).toContain("const VERSION = '1.0.0+");
+    expect(sw).toContain("const VERSION = '1.0.1+");
   });
 
   test('หน้าเว็บมี Content-Security-Policy ที่จำกัดปลายทาง', async ({ page }) => {

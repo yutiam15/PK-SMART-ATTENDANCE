@@ -1,0 +1,229 @@
+# ทดสอบเครื่องมือสำรองข้อมูล tools/backup (PKSA-Backup.cmd) — ใช้ข้อมูลสมมติเท่านั้น ไม่เชื่อมต่อ Production
+name: Backup tool
+on:
+  push:
+    branches: [main, 'release/**']
+    paths: ['tools/backup/**', 'scripts/build-backup-tool.py', 'scripts/backup-sim-pg17.sh', 'tests/backup/**', '.github/workflows/backup-tool.yml', 'supabase/ops/**']
+  pull_request:
+    paths: ['tools/backup/**', 'scripts/build-backup-tool.py', 'scripts/backup-sim-pg17.sh', 'tests/backup/**', '.github/workflows/backup-tool.yml', 'supabase/ops/**']
+  workflow_dispatch:
+permissions: { contents: read }
+
+jobs:
+  # Supabase Postgres 17.12 + PostGIS 3.3.7 (image เดียวกับ Production) · จำลองฐานหลังชุดที่ 1–4 → สำรอง → ตรวจ → กู้คืนลงฐานว่าง → เทียบ
+  linux-supabase-pg17:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SIM_PW: Pk5a-Leak-Check-9271
+      PKSA_PG_BIN: /usr/lib/postgresql/17/bin
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - run: echo "PKSA_ROOT=$RUNNER_TEMP/pksa-root" >> "$GITHUB_ENV"
+      - name: ไฟล์เครื่องมือตรงกับ src (ห้ามแก้ไฟล์ที่สร้างด้วยมือ)
+        run: python3 scripts/build-backup-tool.py && git diff --exit-code -- tools/backup
+      - name: ติดตั้ง PostgreSQL client 17
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y -qq postgresql-client-17
+          /usr/lib/postgresql/17/bin/pg_dump --version && pwsh -v
+      - name: สร้างฐานจำลอง Production (หลังชุดที่ 1–4) และฐานว่างแบบ Project ใหม่
+        run: |
+          bash scripts/backup-sim-pg17.sh prod pkprod 54431
+          bash scripts/backup-sim-pg17.sh empty pktgt 54432
+      - name: สำรองข้อมูล (-Mode backup)
+        env: { PKSA_DB_URL: 'postgresql://postgres@127.0.0.1:54431/postgres?sslmode=disable', PKSA_DB_PASSWORD: '${{ env.SIM_PW }}' }
+        run: pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode backup
+      - name: ตรวจไฟล์สำรอง (-Mode verify)
+        run: pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode verify
+      - name: ทดสอบกู้คืนลงฐานว่าง (-Mode restore-test) → ต้อง PASS ทุกหมวด
+        env: { PKSA_TARGET_URL: 'postgresql://postgres@127.0.0.1:54432/postgres?sslmode=disable', PKSA_TARGET_PASSWORD: '${{ env.SIM_PW }}', PKSA_ASSUME_YES: '1' }
+        run: |
+          pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test
+          cat "$PKSA_ROOT"/reports/restore-test-*.txt
+          grep -q "ผลรวม: PASS" "$PKSA_ROOT"/reports/restore-test-*.txt
+      - name: ฐานที่กู้คืนผ่านชุดตรวจรับ (ชุดที่ 3) — P01–P13, P01b, P11b PASS
+        run: |
+          PGPASSWORD="$SIM_PW" /usr/lib/postgresql/17/bin/psql -X -At -F ' | ' -h 127.0.0.1 -p 54432 -U postgres -d postgres -f supabase/ops/set3_postcheck.sql | tee post.txt
+          ! grep -q "| FAIL |" post.txt
+          test "$(grep -c '| PASS |' post.txt)" -ge 15
+      - name: ตัวป้องกัน — ปฏิเสธฐานที่ไม่ว่าง / ปฏิเสธ Production / ตรวจพบไฟล์ถูกแก้ / ไม่มีรหัสผ่านในไฟล์
+        run: |
+          set +e
+          PKSA_TARGET_URL='postgresql://postgres@127.0.0.1:54432/postgres?sslmode=disable' PKSA_TARGET_PASSWORD="$SIM_PW" PKSA_ASSUME_YES=1 \
+            pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test > g1.txt 2>&1; r1=$?
+          PKSA_TARGET_URL='postgresql://postgres.ldtzsacbkaoolyyvfyhw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres' PKSA_TARGET_PASSWORD=x PKSA_ASSUME_YES=1 \
+            pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test > g2.txt 2>&1; r2=$?
+          B=$(ls -d "$PKSA_ROOT"/backups/2*/ | head -1); cp -r "$B" "$PKSA_ROOT/tampered"
+          printf 'X' | dd of="$PKSA_ROOT/tampered/02_database.dump" bs=1 seek=5000 conv=notrunc status=none
+          pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode verify -BackupDir "$PKSA_ROOT/tampered" > g3.txt 2>&1; r3=$?
+          set -e
+          cat g1.txt g2.txt g3.txt
+          [ $r1 -ne 0 ] && grep -q "ฐานปลายทางไม่ว่าง" g1.txt
+          [ $r2 -ne 0 ] && grep -q "ไม่อนุญาตให้กู้คืนทับ Production" g2.txt
+          [ $r3 -ne 0 ] && grep -q "SHA256 ไม่ตรง" g3.txt
+          rm -rf "$PKSA_ROOT/tampered"
+          ! grep -rl "$SIM_PW" "$PKSA_ROOT" && echo "ไม่พบรหัสผ่านในไฟล์สำรอง/บันทึก"
+      - name: selftest บน Linux (ตัดข้อมูลลับ/ข้อมูลส่วนบุคคล + นโยบายการเข้ารหัสดิสก์)
+        run: pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode selftest
+      - name: log และรายงานไม่มีรหัสผ่าน Connection string หรืออีเมลบุคลากร (คำสั่งที่ 028/2569 ข้อ 4)
+        run: |
+          ls "$PKSA_ROOT"/logs "$PKSA_ROOT"/reports
+          for pat in "$SIM_PW" "postgresql://" "postgres://" "@demo.pksa.invalid" "sslmode="; do
+            if grep -rlF -- "$pat" "$PKSA_ROOT/logs" "$PKSA_ROOT/reports"; then echo "พบข้อความต้องห้าม: $pat"; exit 1; fi
+          done
+          echo "ไม่พบรหัสผ่าน / Connection string / อีเมลบุคลากร ใน log และรายงาน ($(ls "$PKSA_ROOT"/logs | wc -l) log · $(ls "$PKSA_ROOT"/reports | wc -l) รายงาน)"
+      - name: แสดงรายการไฟล์สำรอง
+        run: ls -la "$PKSA_ROOT"/backups/*/ && cat "$PKSA_ROOT"/backups/*/info.json && head -50 "$PKSA_ROOT"/logs/*backup.log
+      - uses: actions/upload-artifact@v4
+        with: { name: backup-sample-demo-data, path: '${{ env.PKSA_ROOT }}/backups/', retention-days: 3 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: backup-logs-linux, path: '${{ env.PKSA_ROOT }}/logs/', retention-days: 14 }
+
+  # Windows: ไฟล์ PKSA-Backup.cmd จริง + Windows PowerShell 5.1 · ดาวน์โหลดเครื่องมือจาก EnterpriseDB · DPAPI · Task Scheduler · สิทธิ์โฟลเดอร์
+  #          + สำรอง/กู้คืนจริงบน PostgreSQL ในเครื่อง Windows (ฐานจำลองแบบ Supabase)
+  windows:
+    needs: linux-supabase-pg17
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: backup-sample-demo-data, path: 'D:\linux-backup' }
+      - name: Windows PowerShell 5.1 แยกวิเคราะห์สคริปต์ผ่าน
+        shell: powershell
+        run: |
+          $PSVersionTable.PSVersion.ToString()
+          $t = $null; $e = $null
+          [void][Management.Automation.Language.Parser]::ParseFile("$pwd\tools\backup\pksa-backup.ps1", [ref]$t, [ref]$e)
+          if ($e.Count) { $e | ForEach-Object { $_.ToString() }; exit 1 }
+          "parse OK"
+      - name: selftest ผ่าน PKSA-Backup.cmd (ติดตั้งเครื่องมือ · DPAPI · ACL · Task Scheduler · ตรวจไฟล์สำรองจาก Linux)
+        shell: cmd
+        run: |
+          for /d %%d in (D:\linux-backup\2*) do set "BK=%%d"
+          call tools\backup\PKSA-Backup.cmd -Mode selftest -BackupDir "%BK%"
+      - name: เตรียม PostgreSQL 17 ของ runner (service ในเครื่อง Windows) + ฐานจำลองแบบ Supabase
+        shell: powershell
+        run: |
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -Name $svc.Name -StartupType Manual; Start-Service -Name $svc.Name
+          "PG=$env:PGBIN" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          $env:PGPASSWORD = 'root'
+          $psql = "$env:PGBIN\psql.exe"
+          & $psql -X -h 127.0.0.1 -p 5432 -U postgres -d postgres -c "select version()" -c "create database pksa_src" -c "create database pksa_tgt" -c "alter role postgres password 'Win-Leak-Check-5531'"
+          if ($LASTEXITCODE) { exit 1 }
+          $env:PGPASSWORD = 'Win-Leak-Check-5531'
+          & $psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d pksa_src -v kind=src -f tests\backup\windows_fixture.sql
+          if ($LASTEXITCODE) { exit 1 }
+          & $psql -X -q -v ON_ERROR_STOP=1 -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -v kind=tgt -f tests\backup\windows_fixture.sql
+          if ($LASTEXITCODE) { exit 1 }
+      - name: ด่านการเข้ารหัสดิสก์ (คำสั่งที่ 028/2569 ข้อ 3) — ดิสก์ runner ไม่เข้ารหัส → ต้องหยุดโดยไม่สร้างไฟล์สำรอง · มาตรการทดแทนหมดอายุ → หยุด · บันทึกมาตรการทดแทน → ผ่าน
+        shell: pwsh
+        env:
+          PKSA_ROOT: D:\pksa-win
+          PKSA_DB_URL: postgresql://postgres@127.0.0.1:5432/pksa_src?sslmode=disable
+          PKSA_DB_PASSWORD: Win-Leak-Check-5531
+          PKSA_ASSUME_YES: '1'
+          PKSA_PG_BIN: C:\PKSA-Backup\tools\pgsql\bin
+        run: |
+          function Run-Backup { cmd /c "call tools\backup\PKSA-Backup.cmd -Mode backup" | Out-Null; $rc = $LASTEXITCODE; $log = Get-ChildItem D:\pksa-win\logs\*-backup.log | Sort-Object Name | Select-Object -Last 1; $t = Get-Content $log.FullName -Raw -Encoding UTF8; Write-Host $t; return @($rc, $t) }
+          function No-Backup { if (Get-ChildItem D:\pksa-win\backups -Directory -ErrorAction SilentlyContinue | Where-Object Name -match '^2') { 'FAIL: มีไฟล์สำรองถูกสร้าง'; exit 1 } }
+          $r = Run-Backup
+          if ($r[0] -eq 0 -or $r[1] -notmatch 'หยุดสำรองข้อมูลเพื่อความปลอดภัย') { 'FAIL: ไม่หยุดเมื่อดิสก์ไม่เข้ารหัส'; exit 1 }
+          No-Backup; 'PASS 1/3 ดิสก์ไม่เข้ารหัส + ไม่มีมาตรการทดแทน → หยุด ไม่สร้างไฟล์สำรอง'
+          Start-Sleep -Seconds 1
+          $exp = [ordered]@{ approved_by = 'CI'; measures = 'ทดสอบมาตรการหมดอายุ'; approved_at = (Get-Date).AddDays(-40).ToString('s'); expires_at = (Get-Date).AddDays(-10).ToString('s'); machine = $env:COMPUTERNAME; windows_user = $env:USERNAME }
+          New-Item -ItemType Directory -Force D:\pksa-win\config | Out-Null
+          ($exp | ConvertTo-Json) | Set-Content -Encoding UTF8 D:\pksa-win\config\encryption-exception.json
+          $r = Run-Backup
+          if ($r[0] -eq 0 -or $r[1] -notmatch 'หมดอายุ') { 'FAIL: ยอมรับมาตรการทดแทนที่หมดอายุ'; exit 1 }
+          No-Backup; 'PASS 2/3 มาตรการทดแทนหมดอายุ → หยุด'
+          Remove-Item D:\pksa-win\config\encryption-exception.json
+          $env:PKSA_EXCEPTION_BY = 'CI ทดสอบอัตโนมัติ'; $env:PKSA_EXCEPTION_MEASURES = 'เครื่องทดสอบ CI ชั่วคราว ใช้ข้อมูลจำลองเท่านั้น'
+          cmd /c "call tools\backup\PKSA-Backup.cmd -Mode encryption-exception"; if ($LASTEXITCODE) { 'FAIL: บันทึกมาตรการทดแทนไม่ได้'; exit 1 }
+          'PASS 3/3 บันทึกมาตรการทดแทน (ขั้นถัดไปต้องสำรองได้)'
+      - name: สำรอง → ตรวจ → ทดสอบกู้คืน ผ่าน PKSA-Backup.cmd บน Windows (หลังบันทึกมาตรการทดแทน)
+        shell: cmd
+        env:
+          PKSA_ROOT: D:\pksa-win
+          PKSA_DB_URL: postgresql://postgres@127.0.0.1:5432/pksa_src?sslmode=disable
+          PKSA_DB_PASSWORD: Win-Leak-Check-5531
+          PKSA_TARGET_URL: postgresql://postgres@127.0.0.1:5432/pksa_tgt?sslmode=disable
+          PKSA_TARGET_PASSWORD: Win-Leak-Check-5531
+          PKSA_ASSUME_YES: '1'
+          PKSA_PG_BIN: C:\PKSA-Backup\tools\pgsql\bin
+        run: |
+          call tools\backup\PKSA-Backup.cmd -Mode backup || exit /b 1
+          call tools\backup\PKSA-Backup.cmd -Mode verify || exit /b 1
+          call tools\backup\PKSA-Backup.cmd -Mode restore-test || exit /b 1
+          type D:\pksa-win\reports\restore-test-*.txt
+          findstr /c:"PASS" D:\pksa-win\reports\restore-test-*.txt || exit /b 1
+          findstr /s /m /c:"Win-Leak-Check-5531" D:\pksa-win\* && (echo พบรหัสผ่านในไฟล์ & exit /b 1)
+          echo ไม่พบรหัสผ่านในไฟล์
+          findstr /s /m /i /c:"postgresql://" /c:"@demo.invalid" D:\pksa-win\logs\* D:\pksa-win\reports\* && (echo พบ Connection string หรืออีเมลใน log/รายงาน & exit /b 1)
+          echo ไม่พบ Connection string หรืออีเมลใน log และรายงาน
+          powershell -NoProfile -Command "if (-not (Select-String -Path D:\pksa-win\logs\*-backup.log -Encoding UTF8 -Quiet -Pattern '\u0e21\u0e32\u0e15\u0e23\u0e01\u0e32\u0e23\u0e17\u0e14\u0e41\u0e17\u0e19')) { exit 1 }" || (echo log ไม่บันทึกการใช้มาตรการทดแทน & exit /b 1)
+          echo log บันทึกการใช้มาตรการทดแทนแล้ว
+          dir /s D:\pksa-win\backups
+      - name: ข้อมูลภาษาไทย/เครื่องหมายพิเศษกลับมาครบ และสิทธิ์ anon ไม่เกิน
+        shell: powershell
+        run: |
+          $env:PGPASSWORD = 'Win-Leak-Check-5531'
+          $q = "select full_name from public.profiles order by employee_code"
+          $a = & "$env:PG\psql.exe" -X -At -h 127.0.0.1 -p 5432 -U postgres -d pksa_src -c $q
+          $b = & "$env:PG\psql.exe" -X -At -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -c $q
+          $a; $b
+          if (($a -join '|') -ne ($b -join '|')) { exit 1 }
+          $x = & "$env:PG\psql.exe" -X -At -h 127.0.0.1 -p 5432 -U postgres -d pksa_tgt -c "select has_function_privilege('anon', 'public.get_my_name()', 'execute')::text || has_table_privilege('anon', 'public.audit_logs', 'select')::text"
+          "anon: $x"; if ($x -ne 'falsefalse') { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: backup-logs-windows, path: 'C:\PKSA-Backup\logs\', retention-days: 14 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: backup-logs-windows-e2e, path: 'D:\pksa-win\logs\', retention-days: 14 }
+
+  # สแกนไวรัส/มัลแวร์ด้วย Microsoft Defender (เครื่องยนต์เดียวกับ Windows 11) — ไฟล์เครื่องมือ + ไฟล์ PostgreSQL จาก EnterpriseDB ที่เครื่องมือดาวน์โหลด
+  defender-scan:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: อัปเดตฐานข้อมูลไวรัสและสแกนด้วย Microsoft Defender
+        shell: pwsh
+        run: |
+          $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          & $mp -SignatureUpdate | Select-Object -Last 3
+          Get-MpComputerStatus | Format-List AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMServiceEnabled, AntivirusEnabled
+          $dir = Join-Path $env:RUNNER_TEMP 'scan'; New-Item -ItemType Directory -Force $dir | Out-Null
+          # ตัวควบคุมผลบวก: ไฟล์ทดสอบมาตรฐาน EICAR (ไม่เป็นอันตราย) — ต้องถูกตรวจพบ เพื่อยืนยันว่าเครื่องยนต์สแกนทำงานจริง
+          $eicar = Join-Path $dir 'eicar-control.txt'
+          [IO.File]::WriteAllText($eicar, 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
+          & $mp -Scan -ScanType 3 -File $eicar -DisableRemediation | Select-Object -Last 4
+          $eicarRc = $LASTEXITCODE
+          "EICAR control exit=$eicarRc (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)"
+          # ไฟล์ PostgreSQL ที่เครื่องมือดาวน์โหลด (เวอร์ชันเดียวกับที่ใช้จริง)
+          $zip = Join-Path $dir 'postgresql-17.12-1-windows-x64-binaries.zip'
+          Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip' -OutFile $zip -UseBasicParsing
+          $zh = (Get-FileHash $zip -Algorithm SHA256).Hash
+          "zip SHA256 $zh (ค่าที่ตรึงในเครื่องมือ A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C)"
+          if ($zh -ne 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C') { 'STOP: ไฟล์จาก EnterpriseDB ไม่ตรงกับค่าที่ตรึงไว้'; exit 1 }
+          Expand-Archive $zip (Join-Path $dir 'edb') -Force
+          $bin = Join-Path $dir 'edb\pgsql\bin'
+          $fails = 0
+          $targets = @("$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip, $bin)
+          foreach ($t in $targets) {
+            & $mp -Scan -ScanType 3 -File $t -DisableRemediation | Select-Object -Last 3
+            $rc = $LASTEXITCODE
+            "RESULT exit=$rc :: $t"
+            if ($rc -ne 0) { $fails++ }
+          }
+          Get-FileHash "$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip -Algorithm SHA256 | Format-Table -AutoSize Hash, Path
+          foreach ($f in 'pg_dump.exe', 'pg_restore.exe', 'psql.exe') { $s = Get-AuthenticodeSignature (Join-Path $bin $f); "$f signature=$($s.Status) signer=$($s.SignerCertificate.Subject)" }
+          if ($eicarRc -ne 2) { 'STOP: ตัวควบคุม EICAR ไม่ถูกตรวจพบ — ผลสแกนเชื่อถือไม่ได้'; exit 1 }
+          if ($fails) { "FAIL: พบภัยคุกคามหรือสแกนไม่สำเร็จ $fails รายการ"; exit 1 }
+          'PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์'

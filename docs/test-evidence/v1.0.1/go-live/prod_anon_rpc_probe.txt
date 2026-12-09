@@ -1,0 +1,25 @@
+# anon (Publishable key) เรียก RPC ทุกตัวใน public ด้วย HTTP GET (read-only) — ระบบจริง ldtzsacbkaoolyyvfyhw · 5 ธ.ค. 2569
+## ไม่มีพารามิเตอร์
+get_my_status :: 42501 permission denied
+list_pending_approvals :: 42501 permission denied
+get_map_layers :: "code":"42501"
+## ใส่พารามิเตอร์ครบทุกตัว
+acknowledge_privacy_notice :: "code":"42501" "message":"permission denied for function acknowledge_privacy_notice
+admin_save_office :: "code":"42501" "message":"permission denied for function admin_save_office
+admin_set_account_status :: "code":"42501" "message":"permission denied for function admin_set_account_status
+admin_set_role :: "code":"42501" "message":"permission denied for function admin_set_role
+admin_update_profile :: "code":"42501" "message":"permission denied for function admin_update_profile
+admin_update_settings :: "code":"42501" "message":"permission denied for function admin_update_settings
+cancel_correction_request :: "code":"42501" "message":"permission denied for function cancel_correction_request
+confirm_office :: "code":"42501" "message":"permission denied for function confirm_office
+decide_attendance_event :: "code":"42501" "message":"permission denied for function decide_attendance_event
+decide_correction_request :: "code":"42501" "message":"permission denied for function decide_correction_request
+get_dashboard :: "code":"42501" "message":"permission denied for function get_dashboard
+get_event_location :: "code":"42501" "message":"permission denied for function get_event_location
+get_report :: "code":"42501" "message":"permission denied for function get_report
+log_report_export :: "code":"42501" "message":"permission denied for function log_report_export
+record_attendance :: "code":"42501" "message":"permission denied for function record_attendance
+retire_office :: "code":"42501" "message":"permission denied for function retire_office
+service_import_province_boundary :: "code":"42501" "message":"permission denied for function service_import_province_boundary
+service_provision_profile :: "code":"42501" "message":"permission denied for function service_provision_profile
+submit_correction_request :: "code":"42501" "message":"permission denied for function submit_correction_request

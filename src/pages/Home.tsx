@@ -120,6 +120,7 @@ export function Home() {
       <section className="card" aria-labelledby="hello">
         <h1 id="hello">สวัสดี คุณ{status.profile.first_name} {status.profile.last_name}</h1>
         <div className="muted">{status.profile.position ?? ''}{status.profile.work_group ? ` · ${status.profile.work_group}` : ''}</div>
+        <div className="muted" data-testid="org-name">{status.organization.name_th}</div>
         <div className="row" style={{ marginTop: 8 }}>
           <div>
             <div>{thaiDateLong(serverNow)}</div>
@@ -136,10 +137,22 @@ export function Home() {
               <dt>เวลาเข้า</dt><dd data-testid="today-in">{checkIn ? `${thaiTimeShort(checkIn.effective_time)} · ${checkIn.reference_no}` : 'ยังไม่ลงเวลา'}</dd>
               <dt>เวลาออก</dt><dd data-testid="today-out">{checkOut ? `${thaiTimeShort(checkOut.effective_time)} · ${checkOut.reference_no}` : '–'}</dd>
               <dt>ประเภทงาน</dt><dd>{WORK_TYPE_LABEL[status.summary?.work_type ?? ''] ?? '–'}</dd>
+              {checkIn && <><dt>พื้นที่ขณะลงเวลาเข้า</dt><dd><StatusBadge kind="location" value={checkIn.location_status} />
+                <div className="hint">{checkIn.distance_from_office != null ? `ห่างสำนักงาน ${Math.round(checkIn.distance_from_office).toLocaleString('th-TH-u-nu-latn')} ม. · ` : ''}
+                  {checkIn.accuracy_meters != null ? `ความแม่นยำ ±${Math.round(checkIn.accuracy_meters)} ม.` : ''}</div></dd></>}
             </dl>
+            <Link to="/history" className="hint">ดูประวัติการลงเวลา</Link>
           </div>
         </div>
       </section>
+
+      {status.office_setup && (!status.office_setup.confirmed || !status.office_setup.boundary) && (
+        <div className="alert warn" data-testid="setup-warning">
+          {!status.office_setup.confirmed && <div>ยังไม่มีพิกัดสำนักงานที่ผู้อำนวยการยืนยัน — ระบบจะบันทึกเวลาได้ แต่จะแสดง "ยืนยันพื้นที่ไม่ได้แน่ชัด" และส่งให้ผู้มีอำนาจพิจารณา
+            {status.roles.includes('DIRECTOR') && status.office_setup.pending > 0 && <> · <Link to="/admin">ไปยืนยันพิกัดสำนักงาน</Link></>}</div>}
+          {!status.office_setup.boundary && <div>ยังไม่ได้นำเข้าขอบเขตจังหวัด — ระบบจะไม่แสดงว่าอยู่ในหรือนอกจังหวัด</div>}
+        </div>
+      )}
 
       {!status.privacy_acknowledged && (
         <div className="alert warn">ก่อนลงเวลาครั้งแรก กรุณาอ่านและรับทราบ <Link to="/privacy">ประกาศความเป็นส่วนตัว</Link></div>

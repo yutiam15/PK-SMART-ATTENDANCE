@@ -1,0 +1,25 @@
+== หลักฐานการทดสอบซ้ำช่องโหว่บน v1.0.0 (ฐานข้อมูลทดสอบในเครื่อง ข้อมูลสมมติ) ==
+-- SEC-001: พนักงาน (staff1) เรียก get_report INDIVIDUAL โดยส่ง p_user_id = NULL
+BEGIN
+SET
+  ok  | rows_returned | distinct_people 
+------+---------------+-----------------
+ true |            42 |               6
+(1 row)
+
+ROLLBACK
+-- SEC-005: ระงับบัญชี staff3 แล้วใช้ JWT เดิมเรียก get_my_status
+UPDATE 1
+BEGIN
+SET
+  ok  |  status   | returns_attendance | returns_org 
+------+-----------+--------------------+-------------
+ true | SUSPENDED | t                  | t
+(1 row)
+
+ own_profile_rows_visible 
+--------------------------
+                        1
+(1 row)
+
+ROLLBACK

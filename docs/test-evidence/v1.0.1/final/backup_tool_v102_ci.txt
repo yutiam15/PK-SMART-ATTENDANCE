@@ -1,0 +1,47 @@
+PKSA-Backup 1.0.2 · หลักฐาน CI (คำสั่งที่ 028/2569 ข้อ 2–4) · ข้อมูลจำลองเท่านั้น ไม่ใช่หลักฐาน G-3/G-4
+PR #5 head 425e282998a6bce28203ba219d12a0eb8de2a0c0
+Backup tool run 48192055884: linux-supabase-pg17 success · windows success · defender-scan success
+CI and Deploy run 48192055847: test / pg17-compat / build success (deploy, smoke skipped)
+SHA-256 tools/backup/PKSA-Backup.cmd = 35492B0CD3C5D9625D731FCC5AB62A3AB21C6907A78365E17AD0C01F32DA01BD
+
+== windows (PowerShell 5.1 · ดิสก์ไม่เข้ารหัสจริง) ==
+    PKSA Backup Tool 1.0.2 · โหมด selftest · C:\PKSA-Backup
+  ✔ ข้อความใน log ไม่มีข้อมูลบุคลากร รหัสผ่าน Token หรือ Connection string (11 กรณี)
+  ✔ นโยบายการเข้ารหัส: ไดรฟ์เข้ารหัส
+  ✔ นโยบายการเข้ารหัส: ไม่เข้ารหัส ไม่มีมาตรการทดแทน → หยุด
+  ✔ นโยบายการเข้ารหัส: ตรวจไม่ได้ → หยุด
+  ✔ นโยบายการเข้ารหัส: มีมาตรการทดแทนที่ยังไม่หมดอายุ
+  ✔ นโยบายการเข้ารหัส: มาตรการทดแทนหมดอายุ → หยุด
+  ✔ นโยบายการเข้ารหัส: มาตรการทดแทนของเครื่องอื่น → หยุด
+  ✔ นโยบายการเข้ารหัส: มาตรการทดแทนอายุเกินกำหนด → หยุด
+  ✔ นโยบายการเข้ารหัส: มาตรการทดแทนไม่ครบ → หยุด
+  ✔ อ่านสถานะการเข้ารหัสไดรฟ์ของเครื่องนี้ได้: off
+  ✔ selftest ผ่านทั้งหมด
+2026-12-09 00:02:11 [FAIL] STOP: หยุดสำรองข้อมูลเพื่อความปลอดภัย: ไดรฟ์ยังไม่ได้เข้ารหัส — ไฟล์สำรองมีข้อมูลส่วนบุคคล · วิธีแก้: เปิด Settings → Privacy & security → Device encryption (หรือ BitLocker) แล้วลองใหม่ · ถ้าเปิดไม่ได้ ให้เจ้าของโครงการบันทึกมาตรการทดแทนที่เมนู 7
+PASS 1/3 ดิสก์ไม่เข้ารหัส + ไม่มีมาตรการทดแทน → หยุด ไม่สร้างไฟล์สำรอง
+2026-12-09 00:02:13 [FAIL] STOP: หยุดสำรองข้อมูลเพื่อความปลอดภัย: ไดรฟ์ยังไม่ได้เข้ารหัส · มาตรการทดแทนหมดอายุแล้ว (2026-11-29T00:02:12) — ไฟล์สำรองมีข้อมูลส่วนบุคคล · วิธีแก้: เปิด Settings → Privacy & security → Device encryption (หรือ BitLocker) แล้วลองใหม่ · ถ้าเปิดไม่ได้ ให้เจ้าของโครงการบันทึกมาตรการทดแทนที่เมนู 7
+PASS 2/3 มาตรการทดแทนหมดอายุ → หยุด
+PASS 3/3 บันทึกมาตรการทดแทน (ขั้นถัดไปต้องสำรองได้)
+  ⚠ ไดรฟ์ยังไม่ได้เข้ารหัส · ใช้มาตรการทดแทนที่ CI ทดสอบอัตโนมัติ อนุมัติ (หมดอายุ 2027-01-08T00:02:13)
+ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
+ไม่พบรหัสผ่านในไฟล์
+ไม่พบ Connection string หรืออีเมลใน log และรายงาน
+log บันทึกการใช้มาตรการทดแทนแล้ว
+
+== linux-supabase-pg17 (PowerShell 7 · Supabase Postgres 17.12) ==
+  ✔ selftest ผ่านทั้งหมด
+ผลรวม: PASS — กู้คืนได้ครบถ้วนตรงกับสำเนา
+ไม่พบรหัสผ่าน / Connection string / อีเมลบุคลากร ใน log และรายงาน (7 log · 1 รายงาน)
+ไม่พบรหัสผ่านในไฟล์สำรอง/บันทึก
+
+== defender-scan ==
+AntivirusSignatureVersion     : 1.465.8.0
+EICAR control exit=2 (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)
+zip SHA256 A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C (ค่าที่ตรึงในเครื่องมือ A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C)
+Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd found no threats.
+Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1 found no threats.
+Scanning D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip found no threats.
+Scanning D:\a\_temp\scan\edb\pgsql\bin found no threats.
+pg_dump.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+pg_restore.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+psql.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US

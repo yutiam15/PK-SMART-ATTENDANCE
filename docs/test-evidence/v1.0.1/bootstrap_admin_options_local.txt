@@ -1,0 +1,5 @@
+# Bootstrap SYSTEM_ADMIN options — ทดสอบบนฐานข้อมูลภายในเครื่อง (pksa_boot สำเนาจาก pksa_dev, 2026-12-04T21:50:53Z)
+ทางเลือก A: DIR001 → roles = DIRECTOR,EMPLOYEE,SYSTEM_ADMIN · audit ROLE_GRANTED (option A) — PASS
+ทางเลือก B: สร้าง ADM001 ในหน่วยงานเดียวกับ DIR001 → roles = EMPLOYEE,SYSTEM_ADMIN · granted_by = DIR001 — PASS (ทดสอบซ้ำหลังแก้ให้ใช้หน่วยงานของ DIR001)
+ย้อนกลับ: ถอน SYSTEM_ADMIN ของ DIR001 → roles = DIRECTOR,EMPLOYEE · audit ROLE_REVOKED — PASS
+ไม่ได้รันบน Production

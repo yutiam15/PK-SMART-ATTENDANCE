@@ -6,10 +6,25 @@ import { ATTENDANCE_STATUS, LOCATION_STATUS, WORK_TYPE_LABEL } from '../lib/labe
 import { StatusBadge } from '../components/StatusBadge';
 import { MapView } from '../components/MapView';
 
-const KPIS: [string, string][] = [
-  ['total', 'บุคลากรทั้งหมด'], ['checked_in', 'ลงเวลาแล้ว'], ['not_checked_in', 'ยังไม่ลงเวลา'], ['late', 'ลงเวลาหลังกำหนด'],
-  ['at_office', 'ในสำนักงาน'], ['inside_province', 'ในจังหวัด (นอกสำนักงาน)'], ['outside_province', 'นอกจังหวัด'],
-  ['on_leave', 'ลาราชการ'], ['pending_approval', 'รออนุมัติ'], ['location_unverified', 'ยืนยันพิกัดไม่ได้'],
+const OFFSITE = ['AUDIT_FIELD', 'EXTERNAL_MEETING', 'OFFSITE', 'WFH', 'OTHER'];
+const UNVERIFIED = ['LOCATION_UNCERTAIN', 'LOCATION_UNAVAILABLE'];
+/** KPI → เงื่อนไขกรองรายชื่อ (หลักเกณฑ์เดียวกับ get_dashboard ฝั่งฐานข้อมูล) · null = ไม่มีรายชื่อ (ตัวเลขสะสม) */
+const KPIS: [string, string, ((r: any) => boolean) | null][] = [
+  ['total', 'บุคลากรทั้งหมด', () => true],
+  ['checked_in', 'ลงเวลาแล้ว', (r) => Boolean(r.check_in_at)],
+  ['not_checked_in', 'ยังไม่ลงเวลา', (r) => r.attendance_status === 'NOT_CHECKED_IN'],
+  ['late', 'มาหลังเวลาที่กำหนด', (r) => ['LATE', 'LATE_AND_EARLY_LEAVE'].includes(r.attendance_status)],
+  ['early_leave', 'ออกก่อนเวลา', (r) => ['EARLY_LEAVE', 'LATE_AND_EARLY_LEAVE'].includes(r.attendance_status)],
+  ['at_office', 'ในสำนักงาน', (r) => r.location_status_in === 'OFFICE'],
+  ['inside_province', 'ในจังหวัด (นอกสำนักงาน)', (r) => r.location_status_in === 'INSIDE_PROVINCE'],
+  ['outside_province', 'นอกจังหวัด', (r) => r.location_status_in === 'OUTSIDE_PROVINCE'],
+  ['on_leave', 'ลาราชการ', (r) => r.attendance_status === 'ON_LEAVE'],
+  ['offsite', 'ปฏิบัติราชการนอกสถานที่', (r) => Boolean(r.check_in_at) && OFFSITE.includes(r.work_type)],
+  ['official_duty', 'เดินทางไปราชการ', (r) => r.attendance_status === 'OFFICIAL_DUTY'],
+  ['pending_today', 'รออนุมัติ (วันที่เลือก)', (r) => Number(r.pending_items) > 0],
+  ['pending_total', 'รออนุมัติสะสมทั้งหมด', null],
+  ['not_approved', 'ไม่ได้รับอนุมัติ', (r) => r.attendance_status === 'NOT_APPROVED'],
+  ['location_unverified', 'ยืนยันพื้นที่ไม่ได้', (r) => UNVERIFIED.includes(r.location_status_in) || UNVERIFIED.includes(r.location_status_out)],
 ];
 
 export function Dashboard() {
@@ -18,6 +33,7 @@ export function Dashboard() {
   const [statusF, setStatusF] = useState('');
   const [locF, setLocF] = useState('');
   const [q, setQ] = useState('');
+  const [kpi, setKpi] = useState('total');
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -30,9 +46,10 @@ export function Dashboard() {
       .then((r) => (r.ok ? setD(r) : setErr(r.message ?? 'ไม่มีสิทธิ์'))).catch((e) => setErr(e.message));
   }, [date, group]);
 
-  const rows = useMemo(() => (d?.rows ?? []).filter((r: any) =>
+  const kpiFilter = KPIS.find(([k]) => k === kpi)?.[2] ?? (() => true);
+  const rows = useMemo(() => (d?.rows ?? []).filter((r: any) => kpiFilter(r) &&
     (!statusF || r.attendance_status === statusF) && (!locF || r.location_status_in === locF) &&
-    (!q || `${r.first_name} ${r.last_name} ${r.employee_code}`.includes(q.trim()))), [d, statusF, locF, q]);
+    (!q || `${r.first_name} ${r.last_name} ${r.employee_code}`.includes(q.trim()))), [d, statusF, locF, q, kpi]);
 
   async function openMap(id: string) {
     const r = await rpc<any>('get_event_location', { p_event_id: id });
@@ -50,10 +67,16 @@ export function Dashboard() {
         </div>
         <p className="muted">{workDateThaiLong(date)} {d && !d.is_working_day && '· ไม่ใช่วันทำงาน'}</p>
         {err && <div className="alert error">{err}</div>}
-        {d && <div className="grid grid-kpi">{KPIS.map(([k, t]) => <div className="kpi" key={k} data-kpi={k}><b>{d.counts[k]}</b><span>{t}</span></div>)}</div>}
+        {d && <div className="grid grid-kpi">{KPIS.map(([k, t, f]) => f
+          ? <button type="button" className={`kpi kpi-btn${kpi === k ? ' active' : ''}`} key={k} data-kpi={k} aria-pressed={kpi === k}
+              onClick={() => setKpi(k)}><b>{d.counts[k] ?? 0}</b><span>{t}</span></button>
+          : <div className="kpi" key={k} data-kpi={k}><b>{d.counts[k] ?? 0}</b><span>{t}</span>
+              {k === 'pending_total' && <a className="hint" href="#/approvals">ดูรายการ</a>}</div>)}</div>}
+        <p className="hint">แตะตัวเลขเพื่อแสดงรายชื่อด้านล่าง</p>
         <p className="hint">"ยังไม่ลงเวลา" ไม่ได้หมายถึงขาดราชการ — ต้องตรวจสอบการลา การไปราชการ และเหตุจำเป็นก่อน · ระบบไม่มีการติดตามตำแหน่งแบบ Live Tracking</p>
       </section>
       <section className="card">
+        <h2 data-testid="dash-list-title">รายชื่อ: {KPIS.find(([k]) => k === kpi)?.[1]} ({rows.length} คน)</h2>
         <div className="grid grid-2">
           <div><label htmlFor="d-st">สถานะการลงเวลา</label><select id="d-st" value={statusF} onChange={(e) => setStatusF(e.target.value)}>
             <option value="">ทั้งหมด</option>{Object.entries(ATTENDANCE_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></div>
@@ -73,7 +96,7 @@ export function Dashboard() {
                 <td>{WORK_TYPE_LABEL[r.work_type] ?? '–'}</td>
                 <td><StatusBadge kind="location" value={r.location_status_in} />{r.location_status_out && r.location_status_out !== r.location_status_in && <div style={{ marginTop: 4 }}><StatusBadge kind="location" value={r.location_status_out} /></div>}</td>
                 <td><StatusBadge kind="attendance" value={r.attendance_status} /></td>
-                <td><StatusBadge kind="approval" value={r.approval_status} /></td>
+                <td><StatusBadge kind="approval" value={r.approval_status} />{Number(r.pending_items) > 0 && <div className="hint">รอพิจารณา {r.pending_items} รายการ</div>}</td>
               </tr>
             ))}
           </tbody>

@@ -1,0 +1,4 @@
+# Production read-only probe 2026-12-08T11:20:00Z
+auth/v1/settings: disable_signup=true mailer_autoconfirm=false email=true anonymous_users=false
+functions/v1/admin-invite-user POST (no auth): 404 (404 = not deployed)
+site version.json: {"version":"1.0.0","build":"8a8c5df"}
