@@ -6,6 +6,7 @@ import { useOnline } from '../lib/useOnline';
 import { appEnv } from '../lib/supabase';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, onUpdateAvailable } from '../lib/pwa';
+import { InstallBar } from './InstallApp';
 
 export function Header() {
   const { status } = useAuth();
@@ -50,6 +51,7 @@ function Banners() {
           <button className="btn small gold" onClick={() => applyUpdate(reg)}>อัปเดตตอนนี้</button>
         </div>
       )}
+      {!reg && <InstallBar />}
     </>
   );
 }
