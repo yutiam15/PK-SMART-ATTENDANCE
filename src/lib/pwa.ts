@@ -50,3 +50,37 @@ export async function fetchServerVersion(): Promise<string | null> {
     return `${j.version}+${j.build}`;
   } catch { return null; }
 }
+
+// ---------- ติดตั้งเป็นแอป (Add to Home Screen / Install app) ----------
+type InstallEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
+let deferred: InstallEvent | null = null;
+const installListeners = new Set<() => void>();
+const emitInstall = () => installListeners.forEach((l) => l());
+if (typeof window !== 'undefined') {
+  // ต้องดักตั้งแต่โหลดโมดูล — เบราว์เซอร์อาจส่งเหตุการณ์ก่อน React แสดงผล
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e as InstallEvent; emitInstall(); });
+  window.addEventListener('appinstalled', () => { deferred = null; emitInstall(); });
+}
+export const onInstallChange = (fn: () => void) => { installListeners.add(fn); return () => { installListeners.delete(fn); }; };
+export const canPromptInstall = () => deferred !== null;
+
+/** เปิดอยู่ในโหมดแอปที่ติดตั้งแล้ว (ไม่ใช่แท็บเบราว์เซอร์) */
+export function isStandalone(): boolean {
+  return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+}
+
+export type InstallPlatform = 'ios' | 'android' | 'desktop';
+export function installPlatform(ua = navigator.userAgent, touchPoints = navigator.maxTouchPoints ?? 0): InstallPlatform {
+  // iPadOS 13+ รายงานตัวเองเป็น Macintosh — แยกด้วยจอสัมผัส
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && touchPoints > 1)) return 'ios';
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+}
+
+/** แสดงหน้าต่างติดตั้งของเบราว์เซอร์ (Chrome/Edge/Android) — คืน true เมื่อผู้ใช้กดติดตั้ง */
+export async function promptInstall(): Promise<boolean> {
+  const e = deferred; if (!e) return false;
+  deferred = null; emitInstall();
+  await e.prompt();
+  return (await e.userChoice).outcome === 'accepted';
+}

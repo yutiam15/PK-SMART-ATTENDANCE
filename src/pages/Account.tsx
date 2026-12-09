@@ -5,6 +5,7 @@ import { useAuth } from '../lib/session';
 import { ROLE_LABEL } from '../lib/labels';
 import { validatePassword } from './SetPassword';
 import { fetchServerVersion } from '../lib/pwa';
+import { InstallCard } from '../components/InstallApp';
 
 export function Account() {
   const { status, signOut, hasRole, session } = useAuth();
@@ -97,6 +98,7 @@ export function Account() {
           <button className="btn gold" onClick={() => window.location.reload()}>โหลดเวอร์ชันใหม่</button>
         )}
       </section>
+      <InstallCard />
     </>
   );
 }
