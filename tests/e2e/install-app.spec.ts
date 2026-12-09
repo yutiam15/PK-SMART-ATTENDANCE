@@ -22,3 +22,15 @@ test.describe('iPhone (Safari ไม่มีปุ่มติดตั้ง�
     await expect(page.getByRole('button', { name: 'ไว้ทีหลัง' })).toHaveCount(0);
   });
 });
+
+test.describe('เปิดจากในแอป LINE (Android)', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 14; SM-S928B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36 Line/14.20.0' });
+  test('แจ้งให้เปิดใน Chrome พร้อมลิงก์ openExternalBrowser และวิธีติดตั้ง Android', async ({ page }) => {
+    await installMock(page);
+    await login(page, 'admin@demo.pksa.invalid');
+    await expect(page.getByText(/ติดตั้งเป็นแอปจากในแอป LINE ไม่ได้/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'เปิดใน Chrome' })).toHaveAttribute('href', /openExternalBrowser=1/);
+    await page.getByRole('button', { name: 'วิธีติดตั้ง' }).click();
+    await expect(page.getByText(/เพิ่มลงในหน้าจอหลัก/).first()).toBeVisible();
+  });
+});
