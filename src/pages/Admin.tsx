@@ -5,6 +5,7 @@ import { useAuth } from '../lib/session';
 import { thaiDateTime, workDateThai, bangkokDateISO } from '../lib/thaiDate';
 import { ROLE_LABEL } from '../lib/labels';
 import { MapView, type MapOffice } from '../components/MapView';
+import { parseStaffTable, type StaffRow } from '../lib/bulkInvite';
 
 const ROLES = ['EMPLOYEE', 'HR_OFFICER', 'DIRECTOR', 'SYSTEM_ADMIN'];
 const DAYS = [[1, 'จ.'], [2, 'อ.'], [3, 'พ.'], [4, 'พฤ.'], [5, 'ศ.'], [6, 'ส.'], [7, 'อา.']] as const;
@@ -24,6 +25,11 @@ export function Admin() {
   const [groups, setGroups] = useState<any[]>([]);
   const [audit, setAudit] = useState<any[]>([]);
   const [invite, setInvite] = useState({ email: '', code: '', first: '', last: '', position: '', group: '', role: 'EMPLOYEE' });
+  const [bulkText, setBulkText] = useState('');
+  const [bulk, setBulk] = useState<(StaffRow & { result?: string; done?: boolean })[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteMsg, setInviteMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [newGroup, setNewGroup] = useState('');
 
   const report = (r: { ok: boolean; message?: string; code?: string }, ok = 'บันทึกแล้ว') => setMsg({ ok: r.ok, t: r.ok ? (r.message ?? ok) : (r.message ?? r.code ?? 'ไม่สำเร็จ') });
@@ -53,11 +59,39 @@ export function Admin() {
       p_radius_m: Number(office.radius), p_boundary_geojson: boundary, p_effective_from: office.from, p_reason: office.reason || null }));
     load();
   }
-  async function inviteUser() {
-    const { data, error } = await sb().functions.invoke('admin-invite-user', { body: { action: 'invite', email: invite.email, employee_code: invite.code, first_name: invite.first,
-      last_name: invite.last, position: invite.position, work_group_id: invite.group || null, roles: Array.from(new Set(['EMPLOYEE', invite.role])),
+  async function sendInvite(v: { email: string; code: string; first: string; last: string; position: string; group: string; role: string }) {
+    const { data, error } = await sb().functions.invoke('admin-invite-user', { body: { action: 'invite', email: v.email, employee_code: v.code, first_name: v.first,
+      last_name: v.last, position: v.position, work_group_id: v.group || null, roles: Array.from(new Set(['EMPLOYEE', v.role])),
       redirect_to: `${window.location.origin}${import.meta.env.BASE_URL}#/set-password` } });
-    setMsg(error ? { ok: false, t: `เชิญไม่สำเร็จ: ${error.message}` } : { ok: Boolean(data?.ok), t: data?.message ?? 'ส่งคำเชิญแล้ว' });
+    let detail = '';
+    if (error) { try { detail = (await (error as { context?: { json?: () => Promise<{ message?: string }> } }).context?.json?.())?.message ?? ''; } catch { /* ไม่มีรายละเอียด */ } }
+    return error ? { ok: false, t: `เชิญไม่สำเร็จ: ${detail || error.message}` } : { ok: Boolean(data?.ok), t: data?.message ?? 'ส่งคำเชิญแล้ว' };
+  }
+  async function inviteUser() {
+    setInviteBusy(true); setInviteMsg(null);
+    const r = await sendInvite({ ...invite, email: invite.email.trim().toLowerCase(), code: invite.code.trim(), first: invite.first.trim(), last: invite.last.trim() });
+    setInviteBusy(false); setInviteMsg(r); setMsg(r);
+    if (r.ok) setInvite({ ...invite, email: '', code: '', first: '', last: '', position: '' });
+    load();
+  }
+  function checkBulk() {
+    setBulk(parseStaffTable(bulkText, { emails: users.map((u) => u.email ?? ''), codes: users.map((u) => u.employee_code ?? '') }));
+  }
+  async function inviteBulk() {
+    setBulkBusy(true);
+    const rows = [...bulk];
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].problem || rows[i].done) continue;
+      const r = await sendInvite({ ...rows[i], group: '', role: 'EMPLOYEE' });
+      rows[i] = { ...rows[i], done: r.ok, result: r.t };
+      setBulk([...rows]);
+      if (!r.ok && /rate limit|too many|429/i.test(r.t)) {
+        setMsg({ ok: false, t: 'ระบบอีเมลจำกัดจำนวนการส่งต่อชั่วโมง — หยุดไว้ก่อน รอแล้วกด “เชิญ” อีกครั้ง ระบบจะส่งเฉพาะคนที่ยังไม่สำเร็จ' });
+        break;
+      }
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+    setBulkBusy(false);
     load();
   }
   async function setStatus(userId: string, st: string) {
@@ -183,7 +217,26 @@ export function Admin() {
             <select value={invite.group} onChange={(e) => setInvite({ ...invite, group: e.target.value })}><option value="">— กลุ่ม —</option>{groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}</select>
             <select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}>{ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select>
           </div>
-          <button className="btn" style={{ marginTop: 8 }} disabled={!invite.email || !invite.code || !invite.first || !invite.last} onClick={inviteUser}>ส่งคำเชิญ</button>
+          <button className="btn" style={{ marginTop: 8 }} disabled={inviteBusy || !invite.email || !invite.code || !invite.first || !invite.last} onClick={inviteUser}>{inviteBusy ? 'กำลังส่ง…' : 'ส่งคำเชิญ'}</button>
+          {inviteMsg && <div className={`alert ${inviteMsg.ok ? 'ok' : 'error'}`} role="status" style={{ marginTop: 8 }}>{inviteMsg.t}</div>}
+          <h3 style={{ marginTop: 16 }}>เชิญหลายคนพร้อมกัน (วางตารางจาก Excel)</h3>
+          <p className="hint">ใน Excel ลากเลือกตั้งแต่แถวหัวตาราง (ลำดับ · รหัส · ชื่อ · นามสกุล · ตำแหน่ง · เบอร์โทร · E-mail) ถึงคนสุดท้าย → Ctrl+C → คลิกช่องด้านล่าง → Ctrl+V → กด “ตรวจรายการ” · ระบบใช้เฉพาะรหัส ชื่อ นามสกุล ตำแหน่ง และอีเมล ไม่เก็บเบอร์โทร · ทุกคนได้บทบาทเจ้าหน้าที่ (ปรับบทบาทภายหลังในตารางด้านบน)</p>
+          <textarea rows={5} style={{ width: '100%' }} value={bulkText} onChange={(e) => { setBulkText(e.target.value); setBulk([]); }} placeholder="วางตารางจาก Excel ที่นี่" />
+          <button className="btn secondary" style={{ marginTop: 8 }} disabled={!bulkText.trim() || bulkBusy} onClick={checkBulk}>ตรวจรายการ</button>
+          {bulk.length > 0 && (<>
+            <div className="table-wrap" style={{ marginTop: 8 }}><table><thead><tr><th>แถว</th><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>อีเมล</th><th>สถานะ</th></tr></thead><tbody>
+              {bulk.map((r) => (
+                <tr key={r.line}>
+                  <td>{r.line}</td><td>{r.code}</td><td>{r.first} {r.last}</td><td>{r.position}</td><td>{r.email}</td>
+                  <td>{r.problem ? <span className="badge tone-warning" style={{ whiteSpace: 'normal' }}>ข้าม: {r.problem}</span>
+                    : r.result ? <span className={`badge ${r.done ? 'tone-success' : 'tone-warning'}`} style={{ whiteSpace: 'normal' }}>{r.result}</span>
+                    : <span className="badge tone-neutral" style={{ whiteSpace: 'normal' }}>พร้อมเชิญ{r.note ? ` · ${r.note}` : ''}</span>}</td>
+                </tr>
+              ))}
+            </tbody></table></div>
+            <button className="btn" style={{ marginTop: 8 }} disabled={bulkBusy || !bulk.some((r) => !r.problem && !r.done)} onClick={inviteBulk}>
+              {bulkBusy ? 'กำลังเชิญ…' : `เชิญ ${bulk.filter((r) => !r.problem && !r.done).length} คนที่พร้อม`}</button>
+          </>)}
           <h3 style={{ marginTop: 12 }}>กลุ่มตรวจสอบ</h3>
           <div className="row"><input placeholder="ชื่อกลุ่มใหม่" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
             <button className="btn" disabled={!newGroup} onClick={async () => { const { error } = await sb().from('work_groups').insert({ organization_id: status?.organization.id, name: newGroup });
