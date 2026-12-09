@@ -46,9 +46,9 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: latest }
       - name: ตั้ง ALLOWED_ORIGIN / ALLOWED_REDIRECT_PREFIX ของ Edge Function
-        run: supabase secrets set ALLOWED_ORIGIN="$SITE_ORIGIN" ALLOWED_REDIRECT_PREFIX="$SITE_ORIGIN/${{ github.event.repository.name }}/" --project-ref "$PROJECT_REF"
+        run: supabase secrets set --yes ALLOWED_ORIGIN="$SITE_ORIGIN" ALLOWED_REDIRECT_PREFIX="$SITE_ORIGIN/${{ github.event.repository.name }}/" --project-ref "$PROJECT_REF"
       - name: Deploy
-        run: supabase functions deploy admin-invite-user --project-ref "$PROJECT_REF"
+        run: supabase functions deploy admin-invite-user --yes --project-ref "$PROJECT_REF"
       - name: Smoke test (ต้องปฏิเสธคำขอที่ไม่มี JWT และ origin อื่น)
         run: |
           U="https://$PROJECT_REF.supabase.co/functions/v1/admin-invite-user"
