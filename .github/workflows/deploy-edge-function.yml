@@ -8,6 +8,10 @@ on:
       confirm:
         description: 'พิมพ์ DEPLOY เพื่อยืนยัน'
         required: true
+      set_secrets:
+        description: 'ตั้ง ALLOWED_ORIGIN/ALLOWED_REDIRECT_PREFIX ผ่าน CLI (no = ตั้งเองใน Dashboard แล้ว เพราะกุญแจไม่มีสิทธิ์ edge_functions_secrets_write)'
+        required: false
+        default: 'yes'
 permissions:
   contents: read
 concurrency:
@@ -46,6 +50,7 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: latest }
       - name: ตั้ง ALLOWED_ORIGIN / ALLOWED_REDIRECT_PREFIX ของ Edge Function
+        if: inputs.set_secrets != 'no'
         run: supabase secrets set --yes ALLOWED_ORIGIN="$SITE_ORIGIN" ALLOWED_REDIRECT_PREFIX="$SITE_ORIGIN/${{ github.event.repository.name }}/" --project-ref "$PROJECT_REF"
       - name: Deploy
         run: supabase functions deploy admin-invite-user --yes --project-ref "$PROJECT_REF"
