@@ -52,7 +52,7 @@ test.describe('Service Worker และ Cache หลังเข้าสู่�
       expect(e.url.startsWith(`${origin}/PK-SMART-ATTENDANCE/`), e.url).toBe(true);
       expect(e.url, e.url).not.toMatch(/supabase|\/rest\/v1|\/auth\/v1|\/functions\/v1|version\.json|sw\.js|tile\.openstreetmap/);
       const path = new URL(e.url).pathname;
-      expect(path, path).toMatch(/(\/|index\.html|\.(js|css|woff2?|ttf|png|svg|ico|webmanifest))$/);
+      expect(path, path).toMatch(/(\/|index\.html|\.(js|css|woff2?|ttf|png|svg|webp|ico|webmanifest))$/);
     }
     // เนื้อหา HTML ที่ cache ไว้ไม่มีข้อมูลบุคลากร/พิกัด
     const html = await page.evaluate(async () => { const r = await caches.match('index.html'); return r ? r.text() : ''; });

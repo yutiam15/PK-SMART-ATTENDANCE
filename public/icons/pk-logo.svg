@@ -1,9 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="PK Smart Attendance">
-  <!-- โลโก้ชั่วคราว (placeholder) — แทนที่ด้วยไฟล์โลโก้ที่ผู้พัฒนาจัดเตรียม: public/icons/pk-logo.svg -->
-  <rect width="512" height="512" rx="112" fill="#142E49"/>
-  <circle cx="256" cy="232" r="150" fill="none" stroke="#C5A05C" stroke-width="18"/>
-  <path d="M256 102v26M256 336v26M126 232h26M360 232h26" stroke="#C5A05C" stroke-width="14" stroke-linecap="round"/>
-  <text x="256" y="262" text-anchor="middle" font-family="Sarabun, Arial, sans-serif" font-size="112" font-weight="700" fill="#FFFFFF">PK</text>
-  <path d="M256 470c-40-52-62-84-62-108a62 62 0 0 1 124 0c0 24-22 56-62 108z" fill="#C5A05C" transform="translate(0 -28) scale(1) "/>
-  <circle cx="256" cy="334" r="22" fill="#142E49"/>
-</svg>

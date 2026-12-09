@@ -7,5 +7,5 @@ export const BRAND = {
   developer: 'นายประยุทธ เอี่ยมสร้อย ผตจ.สิงห์บุรี',
   /** ตราสำนักงานการตรวจเงินแผ่นดิน: ใส่ path (เช่น 'branding/sao-emblem.png' ใน public/) เฉพาะเมื่อได้รับไฟล์และได้รับอนุญาตแล้ว */
   emblemSrc: null as string | null,
-  logoSrc: 'icons/pk-logo.svg',
+  logoSrc: 'icons/pk-logo.webp',
 };

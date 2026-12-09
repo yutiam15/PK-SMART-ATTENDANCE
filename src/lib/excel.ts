@@ -27,7 +27,7 @@ export async function buildReportWorkbook(kind: ReportKind, data: { organization
   def.columns.forEach((col, i) => {
     const c = headerRow.getCell(i + 1);
     c.value = col.header; c.font = { ...font, bold: true, color: { argb: 'FFFFFFFF' } };
-    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF142E49' } };
+    c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF8B1E24' } };
     c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     ws.getColumn(i + 1).width = col.width ?? 16;
   });

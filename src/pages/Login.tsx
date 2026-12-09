@@ -32,7 +32,7 @@ export function Login() {
   return (
     <div className="card" style={{ maxWidth: 440, margin: '24px auto' }}>
       <div className="center">
-        <img src={`${import.meta.env.BASE_URL}${BRAND.logoSrc}`} alt="" width={84} height={84} style={{ borderRadius: 18 }} />
+        <img src={`${import.meta.env.BASE_URL}${BRAND.logoSrc}`} alt="" width={112} height={112} style={{ borderRadius: 24, background: '#fff', border: '2px solid var(--gold)', objectFit: 'contain' }} />
         <h1 style={{ marginTop: 8 }}>{BRAND.appName}</h1>
         <p className="muted" style={{ marginTop: 0 }}>ระบบลงเวลาปฏิบัติราชการและยืนยันพื้นที่<br />{BRAND.organization}</p>
       </div>
