@@ -166,7 +166,8 @@ jobs:
           echo ไม่พบรหัสผ่านในไฟล์
           findstr /s /m /i /c:"postgresql://" /c:"@demo.invalid" D:\pksa-win\logs\* D:\pksa-win\reports\* && (echo พบ Connection string หรืออีเมลใน log/รายงาน & exit /b 1)
           echo ไม่พบ Connection string หรืออีเมลใน log และรายงาน
-          findstr /c:"มาตรการทดแทน" D:\pksa-win\logs\*-backup.log >nul || (echo log ไม่บันทึกการใช้มาตรการทดแทน & exit /b 1)
+          powershell -NoProfile -Command "if (-not (Select-String -Path D:\pksa-win\logs\*-backup.log -Encoding UTF8 -Quiet -Pattern '\u0e21\u0e32\u0e15\u0e23\u0e01\u0e32\u0e23\u0e17\u0e14\u0e41\u0e17\u0e19')) { exit 1 }" || (echo log ไม่บันทึกการใช้มาตรการทดแทน & exit /b 1)
+          echo log บันทึกการใช้มาตรการทดแทนแล้ว
           dir /s D:\pksa-win\backups
       - name: ข้อมูลภาษาไทย/เครื่องหมายพิเศษกลับมาครบ และสิทธิ์ anon ไม่เกิน
         shell: powershell
