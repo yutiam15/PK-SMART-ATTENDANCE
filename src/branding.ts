@@ -5,7 +5,7 @@ export const BRAND = {
   organization: 'สำนักตรวจเงินแผ่นดินจังหวัดสิงห์บุรี',
   concept: 'SAO Digital Audit & Good Governance',
   developer: 'นายประยุทธ เอี่ยมสร้อย ผตจ.สิงห์บุรี',
-  /** ตราสำนักงานการตรวจเงินแผ่นดิน: ใส่ path (เช่น 'branding/sao-emblem.png' ใน public/) เฉพาะเมื่อได้รับไฟล์และได้รับอนุญาตแล้ว */
-  emblemSrc: null as string | null,
+  /** ตราสำนักงานการตรวจเงินแผ่นดิน (public/branding/) — ใส่ตามที่หัวหน้าหน่วยงาน (ผตจ.สิงห์บุรี) ส่งไฟล์และสั่งการ 9 ธ.ค. 2569 · ตั้งเป็น null เพื่อซ่อน */
+  emblemSrc: 'branding/sao-emblem.webp' as string | null,
   logoSrc: 'icons/pk-logo.webp',
 };

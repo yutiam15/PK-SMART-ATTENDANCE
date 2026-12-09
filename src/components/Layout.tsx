@@ -18,8 +18,8 @@ export function Header() {
         <b>{BRAND.appName}</b>
         <small>{status?.organization.name_th ?? BRAND.organization}</small>
       </div>
-      <div className="emblem-slot" title="ตำแหน่งตราสำนักงานการตรวจเงินแผ่นดิน">
-        {BRAND.emblemSrc ? <img src={`${base}${BRAND.emblemSrc}`} alt="ตราสำนักงาน" /> : <span>ตรา<br />สตง.</span>}
+      <div className={`emblem-slot${BRAND.emblemSrc ? ' has-img' : ''}`} title="สำนักงานการตรวจเงินแผ่นดิน">
+        {BRAND.emblemSrc ? <img src={`${base}${BRAND.emblemSrc}`} alt="ตราสำนักงานการตรวจเงินแผ่นดิน" width={50} height={50} /> : <span>ตรา<br />สตง.</span>}
       </div>
     </header>
   );
