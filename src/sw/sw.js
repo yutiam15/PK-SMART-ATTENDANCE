@@ -4,7 +4,7 @@
 const VERSION = '__PKSA_VERSION__';
 const CACHE = `pksa-static-${VERSION}`;
 const SCOPE = self.registration.scope;
-const STATIC_RE = /\.(?:js|css|woff2?|ttf|png|svg|ico|webmanifest)$/i;
+const STATIC_RE = /\.(?:js|css|woff2?|ttf|png|svg|webp|ico|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {
   // cache: 'reload' = ข้าม HTTP cache ของเบราว์เซอร์ (GitHub Pages ตั้ง max-age=600) ไม่ให้เก็บ index.html ของรุ่นก่อนไว้เป็นหน้าออฟไลน์

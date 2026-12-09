@@ -1,12 +1,14 @@
 /* PK Smart Attendance — CSS Design System (Mobile First)
- * ชุดสีสำรองตามข้อกำหนด (ไม่สามารถเข้าถึง Repository ของ PK Check App / PF Check App ได้) */
+ * ชุดสี "ตระกูล PK" ใช้ร่วมกับ PF Check App (Factor F) และ PK Check App (ค่า K):
+ * แดงเลือดหมู #8B1E24 · ทอง #C5A059 · งาช้าง #F8F5ED · กรมท่า #26364A */
 @font-face { font-family: 'Sarabun'; src: url('./assets/fonts/Sarabun-Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
 @font-face { font-family: 'Sarabun'; src: url('./assets/fonts/Sarabun-Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
 
 :root {
-  --navy: #142E49; --blue: #3876B7; --gold: #C5A05C; --green: #278761; --amber: #BD932D; --red: #B64B4B;
-  --bg: #F5F7FA; --surface: #FFFFFF; --text: #1B2430; --muted: #5B6675; --line: #DDE3EA;
-  --radius: 14px; --shadow: 0 2px 10px rgba(20, 46, 73, .08);
+  --primary: #8B1E24; --primary-dark: #64151A; --primary-soft: #F7E9E8; --gold-soft: #F4ECDA; --hero-mute: #F0DCD5;
+  --navy: #26364A; --blue: var(--primary); --gold: #C5A059; --green: #15803D; --amber: #B7791F; --red: #DC2626;
+  --bg: #F8F5ED; --surface: #FFFFFF; --text: #26364A; --muted: #64748B; --line: #E4DCC9;
+  --radius: 14px; --shadow: 0 1px 2px rgba(38, 54, 74, .05), 0 6px 18px -12px rgba(38, 54, 74, .25);
   --tap: 48px;
   font-family: 'Sarabun', 'Noto Sans Thai', 'Leelawadee UI', Tahoma, sans-serif;
   font-size: 17px; line-height: 1.55; color: var(--text); background: var(--bg);
@@ -21,13 +23,13 @@ h1 { font-size: 1.4rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1.05rem; }
 
 .app { min-height: 100vh; display: flex; flex-direction: column; }
 .header {
-  background: var(--navy); color: #fff; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px;
+  background: var(--primary); color: #fff; padding: calc(env(safe-area-inset-top) + 10px) 16px 10px; border-bottom: 3px solid var(--gold);
   display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 1000; box-shadow: var(--shadow);
 }
-.header .logo { width: 42px; height: 42px; border-radius: 10px; flex: none; }
+.header .logo { width: 44px; height: 44px; border-radius: 12px; flex: none; background: #fff; border: 2px solid var(--gold); object-fit: contain; }
 .header .title { flex: 1; min-width: 0; }
 .header .title b { display: block; font-size: 1.05rem; letter-spacing: .2px; }
-.header .title small { display: block; color: #C9D5E3; font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.header .title small { display: block; color: var(--hero-mute); font-size: .8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .emblem-slot {
   width: 44px; height: 44px; border-radius: 50%; border: 2px dashed var(--gold); color: var(--gold);
   display: grid; place-items: center; font-size: .55rem; text-align: center; line-height: 1.1; flex: none;
@@ -35,11 +37,11 @@ h1 { font-size: 1.4rem; } h2 { font-size: 1.2rem; } h3 { font-size: 1.05rem; }
 .emblem-slot img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; }
 .demo-ribbon { background: var(--amber); color: #fff; text-align: center; font-size: .85rem; padding: 4px 8px; font-weight: 700; }
 .offline-bar { background: var(--red); color: #fff; text-align: center; padding: 6px 10px; font-size: .9rem; }
-.update-bar { background: var(--blue); color: #fff; display: flex; gap: 10px; justify-content: center; align-items: center; padding: 6px 10px; flex-wrap: wrap; }
+.update-bar { background: var(--navy); color: #fff; display: flex; gap: 10px; justify-content: center; align-items: center; padding: 6px 10px; flex-wrap: wrap; }
 
 .nav { display: flex; gap: 4px; overflow-x: auto; background: #fff; border-bottom: 1px solid var(--line); padding: 0 8px; scrollbar-width: none; }
 .nav a { padding: 12px 12px; text-decoration: none; color: var(--muted); white-space: nowrap; border-bottom: 3px solid transparent; font-weight: 700; font-size: .92rem; }
-.nav a.active { color: var(--navy); border-bottom-color: var(--gold); }
+.nav a.active { color: var(--primary); border-bottom-color: var(--gold); }
 
 main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px; }
 .footer { text-align: center; color: var(--muted); font-size: .78rem; padding: 16px 12px calc(env(safe-area-inset-bottom) + 16px); border-top: 1px solid var(--line); background: #fff; }
@@ -58,7 +60,7 @@ main { flex: 1; width: 100%; max-width: 1180px; margin: 0 auto; padding: 16px; }
 }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
 .btn.secondary { background: #fff; color: var(--navy); border: 1.5px solid var(--line); }
-.btn.gold { background: var(--gold); color: var(--navy); }
+.btn.gold { background: var(--gold); color: #2A0F12; }
 .btn.danger { background: var(--red); }
 .btn.success { background: var(--green); }
 .btn.small { min-height: 38px; padding: 6px 12px; font-size: .9rem; }
@@ -105,8 +107,8 @@ textarea { min-height: 90px; }
 .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 table { border-collapse: collapse; width: 100%; font-size: .9rem; }
 th, td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
-th { background: #F0F3F7; color: var(--navy); position: sticky; top: 0; white-space: nowrap; }
-tr:hover td { background: #FAFBFD; }
+th { background: var(--gold-soft); color: var(--navy); position: sticky; top: 0; white-space: nowrap; }
+tr:hover td { background: #FCFAF5; }
 
 .map { height: 320px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
 @media (min-width: 700px) { .map { height: 420px; } }
