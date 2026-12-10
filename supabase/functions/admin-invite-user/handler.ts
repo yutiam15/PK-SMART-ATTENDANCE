@@ -108,17 +108,23 @@ export function makeHandler({ env, createClient }: HandlerDeps) {
       const email = String(body.email ?? '').trim().toLowerCase();
       if (!EMAIL_RE.test(email) || email.length > 254) return reply(400, { ok: false, message: 'อีเมลไม่ถูกต้อง' });
       if (email === String(target.email).toLowerCase()) return reply(400, { ok: false, message: 'อีเมลเหมือนเดิม' });
+      const oldEmail = String(target.email);
+      const { data: dup } = await admin.from('profiles').select('id').eq('email', email).maybeSingle();
+      if (dup && dup.id !== target.id) return reply(409, { ok: false, message: 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' });
       const { error: upErr } = await admin.auth.admin.updateUserById(target.id, { email, email_confirm: true });
       if (upErr) {
         const taken = /already|exists|registered/i.test(upErr.message);
         return reply(taken ? 409 : 400, { ok: false, message: taken ? 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' : `แก้อีเมลไม่สำเร็จ: ${upErr.message}` });
       }
-      const { data: r, error: rpcErr } = await admin.rpc('service_update_profile_email', { p_actor: actor.id, p_user: target.id, p_org: actor.organization_id, p_email: email });
-      if (rpcErr || (r && (r as { ok?: boolean }).ok === false)) {
-        await admin.auth.admin.updateUserById(target.id, { email: target.email, email_confirm: true }); // คืนอีเมลเดิมใน Auth ให้ตรงกับข้อมูลบุคลากร
-        const inUse = /EMAIL_IN_USE|23505/.test(rpcErr?.message ?? '');
-        return reply(inUse ? 409 : 400, { ok: false, message: inUse ? 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' : `บันทึกอีเมลในข้อมูลบุคลากรไม่สำเร็จ: ${rpcErr?.message ?? ''}` });
+      // service_role มีสิทธิ์ UPDATE เฉพาะคอลัมน์ email ของ profiles (migration 20261210000100)
+      const { error: pErr } = await admin.from('profiles').update({ email }).eq('id', target.id).eq('organization_id', actor.organization_id);
+      if (pErr) {
+        await admin.auth.admin.updateUserById(target.id, { email: oldEmail, email_confirm: true }); // คืนอีเมลเดิมใน Auth ให้ตรงกับข้อมูลบุคลากร
+        const inUse = /23505|duplicate|unique/i.test(pErr.message ?? '');
+        return reply(inUse ? 409 : 400, { ok: false, message: inUse ? 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' : `บันทึกอีเมลในข้อมูลบุคลากรไม่สำเร็จ: ${pErr.message ?? ''}` });
       }
+      const dom = (e: string) => e.split('@')[1] ?? '';
+      await admin.from('audit_logs').insert({ organization_id: actor.organization_id, actor_id: actor.id, action: 'USER_EMAIL_CHANGED', entity_type: 'profiles', entity_id: target.id, details: { old_domain: dom(oldEmail), new_domain: dom(email) } });
       if (body.send_link === false || target.status !== 'ACTIVE') return reply(200, { ok: true, message: `แก้อีเมลเป็น ${email} แล้ว` });
       const err = await sendLink(email);
       return reply(200, { ok: true, message: err ? `แก้อีเมลเป็น ${email} แล้ว แต่ส่งลิงก์ตั้งรหัสผ่านไม่สำเร็จ (${err.message}) — กด “ส่งลิงก์ตั้งรหัสผ่าน” ภายหลัง` : `แก้อีเมลเป็น ${email} และส่งลิงก์ตั้งรหัสผ่านแล้ว` });

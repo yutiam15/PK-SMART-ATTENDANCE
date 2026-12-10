@@ -30,6 +30,8 @@ function query(table: string) {
     eq: (k: string, v: unknown) => { filters.push([k, v]); return q; },
     single: async () => { const r = pick(); return r.length === 1 ? { data: r[0], error: null } : { data: null, error: { message: 'not single' } }; },
     maybeSingle: async () => ({ data: pick()[0] ?? null, error: null }),
+    update: (row: Row) => { const u = { eq: (k: string, v: unknown) => { filters.push([k, v]); return u; },
+      then: (res: (x: unknown) => void) => { if (!provisionError) pick().forEach((r) => Object.assign(r, row)); calls.push({ op: `update:${table}`, args: [row, [...filters]] }); res({ error: provisionError }); } }; return u; },
     insert: async (row: Row) => { (db[table] ??= []).push(row); calls.push({ op: `insert:${table}`, args: [row] }); return { error: null }; },
   };
   return q;
@@ -176,7 +178,8 @@ describe('Edge Function admin-invite-user', () => {
       const r = await json(await call({ action: 'update_email', user_id: STAFF, email: ' New.Mail@Gmail.com ', organization_id: ORG2, redirect_to }));
       expect(r).toMatchObject({ status: 200, ok: true });
       expect(calls.find((c) => c.op === 'updateUserById')!.args).toEqual([STAFF, { email: 'new.mail@gmail.com', email_confirm: true }]);
-      expect(calls.find((c) => c.op === 'rpc:service_update_profile_email')!.args[0]).toEqual({ p_actor: ADMIN, p_user: STAFF, p_org: ORG, p_email: 'new.mail@gmail.com' });
+      expect(calls.find((c) => c.op === 'update:profiles')!.args).toEqual([{ email: 'new.mail@gmail.com' }, [['id', STAFF], ['organization_id', ORG]]]);
+      expect(calls.find((c) => c.op === 'insert:audit_logs')!.args[0]).toMatchObject({ action: 'USER_EMAIL_CHANGED', actor_id: ADMIN, details: { old_domain: 'example.test', new_domain: 'gmail.com' } });
       expect(calls.find((c) => c.op === 'reset')!.args).toEqual(['new.mail@gmail.com', { redirectTo: undefined }]);
     });
     it('send_link=false ไม่ส่งลิงก์ · บัญชีถูกระงับไม่ส่งลิงก์', async () => {
@@ -189,10 +192,10 @@ describe('Edge Function admin-invite-user', () => {
       authError = { message: 'A user with this email address has already been registered' };
       const r = await json(await call({ action: 'update_email', user_id: STAFF, email: 'taken@gmail.com' }));
       expect(r).toMatchObject({ status: 409, ok: false });
-      expect(calls.some((c) => c.op.startsWith('rpc:'))).toBe(false);
+      expect(calls.some((c) => c.op.startsWith('update:'))).toBe(false);
     });
     it('บันทึกข้อมูลบุคลากรไม่สำเร็จ → คืนอีเมลเดิมใน Auth', async () => {
-      provisionError = { message: 'EMAIL_IN_USE' };
+      provisionError = { message: 'duplicate key value violates unique constraint (23505)' };
       const r = await json(await call({ action: 'update_email', user_id: STAFF, email: 'n@gmail.com' }));
       expect(r).toMatchObject({ status: 409, ok: false });
       const ups = calls.filter((c) => c.op === 'updateUserById');
