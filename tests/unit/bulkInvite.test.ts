@@ -60,3 +60,29 @@ describe('bulk invite parser', () => {
     expect(stripPrefix('สมนาย')).toBe('สมนาย');
   });
 });
+
+import { parseEmailUpdates } from '../../src/lib/bulkInvite';
+describe('parseEmailUpdates (ข้อมูลจำลอง)', () => {
+  const users = [
+    { id: 'u1', employee_code: '20001', first_name: 'สมมุติ', last_name: 'หนึ่ง', email: 'one@agency.invalid' },
+    { id: 'u2', employee_code: 'S101', first_name: 'ลูกจ้าง', last_name: 'สอง', email: 'two@agency.invalid' },
+    { id: 'u3', employee_code: '30003', first_name: 'มี', last_name: 'แล้ว', email: 'three@example.invalid' },
+  ];
+  it('จับคู่ด้วยรหัส (รวมรหัสอักษรไทย) เลือกอีเมลใหม่แม้วางทั้งคอลัมน์เดิมและใหม่ · ข้ามหัวตาราง', () => {
+    const rows = parseEmailUpdates([
+      'รายชื่อแก้อีเมล', 'ลำดับ\tรหัส\tชื่อ\tอีเมลเดิม\tอีเมลใหม่',
+      '1\t20001\tนายสมมุติ หนึ่ง\tone@agency.invalid\tOne.New@Example.invalid',
+      '2\tส 101\tลูกจ้าง สอง\ttwo@agency.invalid\ttwo.new@example.invalid',
+    ].join('\n'), users);
+    expect(rows.map((r) => [r.userId, r.email, r.problem])).toEqual([['u1', 'one.new@example.invalid', undefined], ['u2', 'two.new@example.invalid', undefined]]);
+    expect(rows[0]).toMatchObject({ code: '20001', name: 'สมมุติ หนึ่ง', oldEmail: 'one@agency.invalid' });
+  });
+  it('แจ้งปัญหา: ไม่พบรหัส · ไม่มีอีเมล · อีเมลผิด · เหมือนเดิม · ซ้ำบัญชีอื่น · ซ้ำในตาราง', () => {
+    const rows = parseEmailUpdates(['99999\tx@example.invalid', '20001', '20001\tbad@', '30003\tthree@example.invalid',
+      'S101\tthree@example.invalid', '20001\tdup@example.invalid', 'S101\tdup@example.invalid'].join('\n'), users);
+    expect(rows.map((r) => r.problem)).toEqual(['ไม่พบรหัสนี้ในระบบ', 'ไม่มีอีเมลใหม่', 'อีเมลไม่ถูกต้อง', 'อีเมลเหมือนเดิม', 'อีเมลซ้ำกับบัญชีอื่น', undefined, 'อีเมลซ้ำกับแถว 6']);
+  });
+  it('อีเมลราชการ oag.go.th ได้หมายเหตุเตือน', () => {
+    expect(parseEmailUpdates('20001\tnew@oag.go.th', users)[0].note).toMatch(/อีเมลราชการ/);
+  });
+});
