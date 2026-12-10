@@ -1,5 +1,5 @@
 // P01/P01b และชุดวินิจฉัย diag_p01_functions.sql
-// - ฐานตรงกับ Repository → ตรงทุกไบต์ 48 ตัว ความปลอดภัย "ตรง" ทุกแถว
+// - ฐานตรงกับ Repository → ตรงทุกไบต์ 49 ตัว ความปลอดภัย "ตรง" ทุกแถว
 // - จำลองสาเหตุที่พบบน Production: source ถูกแปลงเป็น CRLF ระหว่างคัดลอก → P01 PASS (ระบุจำนวนที่ต่างเฉพาะขึ้นบรรทัด)
 // - ความเข้มงวดไม่ลดลง: แก้ตรรกะ / เพิ่มช่องว่างท้ายบรรทัด → P01 FAIL · เปลี่ยน search_path / ให้ anon EXECUTE → P01b FAIL
 import { execFileSync } from 'node:child_process';
@@ -22,12 +22,12 @@ beforeAll(async () => { createDb(DBNAME); db = pool(DBNAME); }, 120_000);
 afterAll(async () => { await db?.end(); });
 
 describe('P01 / P01b / ชุดวินิจฉัย', () => {
-  it('ฐานตรงกับ Repository: ตรงทุกไบต์ 48/48 · ความปลอดภัยตรงทุกแถว · P01 และ P01b PASS', () => {
+  it('ฐานตรงกับ Repository: ตรงทุกไบต์ 49/49 · ความปลอดภัยตรงทุกแถว · P01 และ P01b PASS', () => {
     const d = diag();
-    expect(d).toHaveLength(48);
+    expect(d).toHaveLength(49);
     for (const r of d) { expect(r[2], r[1]).toBe('ตรงทุกไบต์'); expect(r[9], r[1]).toBe('ตรง'); expect(r[3]).toBe(r[4]); }
     const p = post();
-    expect(p.find((x) => x[0] === 'P01')).toEqual(expect.arrayContaining(['PASS', 'ครบ · ตรงทุกไบต์ 48/48']));
+    expect(p.find((x) => x[0] === 'P01')).toEqual(expect.arrayContaining(['PASS', 'ครบ · ตรงทุกไบต์ 49/49']));
     expect(p.find((x) => x[0] === 'P01b')?.[2]).toBe('PASS');
   });
 
@@ -36,7 +36,7 @@ describe('P01 / P01b / ชุดวินิจฉัย', () => {
     await rewrite('public', 'get_my_status', `replace(d, E'\\n', E'\\r\\n')`);
     const p01 = post().find((x) => x[0] === 'P01')!;
     expect(p01[2]).toBe('PASS');
-    expect(p01[3]).toBe('ครบ · ตรงทุกไบต์ 46/48 · ต่างเฉพาะขึ้นบรรทัด (CRLF) 2 ตัว — ตรรกะเหมือนเดิม');
+    expect(p01[3]).toBe('ครบ · ตรงทุกไบต์ 47/49 · ต่างเฉพาะขึ้นบรรทัด (CRLF) 2 ตัว — ตรรกะเหมือนเดิม');
     const crlf = diag().filter((r) => r[2] === 'ต่างเฉพาะขึ้นบรรทัด (CRLF)');
     expect(crlf.map((r) => r[1]).sort()).toEqual(['app.is_staff_viewer()', 'public.get_my_status()']);
     for (const r of crlf) { expect(r[0]).toBe('2'); expect(Number(r[6])).toBeGreaterThan(0); expect(r[9]).toBe('ตรง'); }

@@ -61,6 +61,7 @@ with exp_v101(sig, md5) as (values
     ('public.retire_office(p_id uuid, p_effective_to date)','03cbe094d3b595c41a094d855a7f272f'),
     ('public.service_import_province_boundary(p_code text, p_name_th text, p_name_en text, p_geojson jsonb, p_version text, p_source text, p_source_url text, p_license text, p_source_updated date, p_activate boolean)','ff30d9e16e095f61516a3e8d3fcb1afb'),
     ('public.service_provision_profile(p_actor uuid, p_user uuid, p_org uuid, p_employee_code text, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid, p_email text, p_roles text[])','dea536d62695bf5df7f82a38ae802d32'),
+    ('public.service_update_profile_email(p_actor uuid, p_user uuid, p_org uuid, p_email text)','88f92bab7e5a2162abf98c30af5928c3'),
     ('public.submit_correction_request(p_work_date date, p_request_type text, p_requested_event_type text, p_requested_time timestamp with time zone, p_requested_work_type text, p_requested_work_detail text, p_reason text, p_evidence_note text, p_target_event_id uuid)','9fa14c0232337c3df976f76c32d1b513')
 ), exp_sec(sig, sec) as (values
     ('app.audit(p_org uuid, p_action text, p_entity_type text, p_entity_id text, p_details jsonb)','secdef=true; config=search_path=""; vol=v; lang=sql; owner=postgres; execute='),
@@ -110,6 +111,7 @@ with exp_v101(sig, md5) as (values
     ('public.retire_office(p_id uuid, p_effective_to date)','secdef=true; config=search_path=""; vol=v; lang=plpgsql; owner=postgres; execute=authenticated'),
     ('public.service_import_province_boundary(p_code text, p_name_th text, p_name_en text, p_geojson jsonb, p_version text, p_source text, p_source_url text, p_license text, p_source_updated date, p_activate boolean)','secdef=true; config=search_path=""; vol=v; lang=plpgsql; owner=postgres; execute='),
     ('public.service_provision_profile(p_actor uuid, p_user uuid, p_org uuid, p_employee_code text, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid, p_email text, p_roles text[])','secdef=true; config=search_path=""; vol=v; lang=plpgsql; owner=postgres; execute='),
+    ('public.service_update_profile_email(p_actor uuid, p_user uuid, p_org uuid, p_email text)','secdef=true; config=search_path=""; vol=v; lang=plpgsql; owner=postgres; execute='),
     ('public.submit_correction_request(p_work_date date, p_request_type text, p_requested_event_type text, p_requested_time timestamp with time zone, p_requested_work_type text, p_requested_work_detail text, p_reason text, p_evidence_note text, p_target_event_id uuid)','secdef=true; config=search_path=""; vol=v; lang=plpgsql; owner=postgres; execute=authenticated')
 ), live as (
   -- md5 = source หลังปรับรูปแบบขึ้นบรรทัดเป็น LF (CRLF/CR จากการคัดลอกข้อความ ไม่เปลี่ยนตรรกะ: ตัวแยกคำของ PostgreSQL ถือ CR เป็นช่องว่าง)
@@ -142,7 +144,7 @@ with exp_v101(sig, md5) as (values
                         where a.attrelid = to_regclass('backup_v100.' || quote_ident(pk.relname)) and a.attnum > 0 and not a.attisdropped)), false, true, '')))[1]::text::bigint n
   from pk where pk.relname in ('attendance_events','approval_records','audit_logs','attendance_attempts','privacy_notice_acknowledgements')
 ), chk(no, item, ok, detail) as (
-  select 'P01', 'ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (48)',
+  select 'P01', 'ฟังก์ชันตรงกับ v1.0.1 ทุกตัว (49)',
          not exists (select 1 from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5),
          coalesce('ไม่ตรง: ' || (select string_agg(e.sig, ', ') from exp_v101 e left join live l on l.sig = e.sig where l.md5 is distinct from e.md5),
                   (select 'ครบ · ตรงทุกไบต์ ' || count(*) filter (where l.md5_raw = e.md5) || '/' || count(*)

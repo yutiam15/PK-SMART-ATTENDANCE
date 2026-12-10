@@ -4,7 +4,7 @@
 -- ส่วนที่ 1 สำรอง: คัดลอกทุกตาราง public + นิยามฟังก์ชัน/Policy ไปไว้ใน schema backup_v100 (ไม่แตะข้อมูลเดิม)
 --   ถ้ามี backup_v100 อยู่แล้ว จะข้าม (ไม่เขียนทับ) · สำเนาไม่เปิดผ่าน API (ตัดสิทธิ์ anon/authenticated)
 -- ส่วนที่ 2 ตรวจ: อ่านอย่างเดียว · ไม่แสดงชื่อ/อีเมล/พิกัดลงเวลาของบุคลากร
--- ผลที่ต้องได้: แถว 00 "ไม่ตรง 0" · แถว 07 = MISSING=9 · UNCHANGED=19 · V1_0_0=22 · แถว 08 "(ไม่มี — ตรงกับ Repository)"
+-- ผลที่ต้องได้: แถว 00 "ไม่ตรง 0" · แถว 07 = MISSING=10 · UNCHANGED=19 · V1_0_0=22 · แถว 08 "(ไม่มี — ตรงกับ Repository)"
 -- หยุดถ้า: มี Error สีแดง · แถว 00 ขึ้น "ไม่พบสำเนา" หรือ "ไม่ตรง" มากกว่า 0 · แถว 08 มีรายการ DIFFERENT
 -- =====================================================================
 -- ไฟล์นี้สร้างอัตโนมัติด้วย scripts/build-ops-sets.py — ห้ามแก้ด้วยมือ (แก้ที่ supabase/ops/_src แล้วสร้างใหม่)
@@ -133,6 +133,7 @@ with exp_v100(sig, md5) as (values
     ('public.retire_office(p_id uuid, p_effective_to date)','03cbe094d3b595c41a094d855a7f272f'),
     ('public.service_import_province_boundary(p_code text, p_name_th text, p_name_en text, p_geojson jsonb, p_version text, p_source text, p_source_url text, p_license text, p_source_updated date, p_activate boolean)','ff30d9e16e095f61516a3e8d3fcb1afb'),
     ('public.service_provision_profile(p_actor uuid, p_user uuid, p_org uuid, p_employee_code text, p_first_name text, p_last_name text, p_position text, p_work_group_id uuid, p_email text, p_roles text[])','dea536d62695bf5df7f82a38ae802d32'),
+    ('public.service_update_profile_email(p_actor uuid, p_user uuid, p_org uuid, p_email text)','88f92bab7e5a2162abf98c30af5928c3'),
     ('public.submit_correction_request(p_work_date date, p_request_type text, p_requested_event_type text, p_requested_time timestamp with time zone, p_requested_work_type text, p_requested_work_detail text, p_reason text, p_evidence_note text, p_target_event_id uuid)','9fa14c0232337c3df976f76c32d1b513')
 ), live as (
   select n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')' as sig, md5(regexp_replace(p.prosrc, E'\r\n?', E'\n', 'g')) as md5, p.oid  -- ปรับขึ้นบรรทัดเป็น LF (ดู P01 ในชุดที่ 3)
@@ -168,7 +169,7 @@ union all select '05', 'โครงสร้าง', 'จำนวน RLS Polic
 union all select '06', 'โครงสร้าง', 'ประวัติ migration (supabase_migrations)',
        case when to_regclass('supabase_migrations.schema_migrations') is null then 'ไม่มีตารางประวัติ (นำเข้าผ่าน SQL Editor)'
             else (select string_agg(x::text, ', ') from unnest(xpath('//version/text()', query_to_xml('select version from supabase_migrations.schema_migrations order by 1', false, false, ''))) x) end
-union all select '07', 'ฟังก์ชัน', 'สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: MISSING=9 · UNCHANGED=19 · V1_0_0=22)',
+union all select '07', 'ฟังก์ชัน', 'สรุปเทียบกับ Repository (ถ้าเป็น v1.0.0 ตรง: MISSING=10 · UNCHANGED=19 · V1_0_0=22)',
        (select string_agg(st || '=' || n, ' · ' order by st) from (select st, count(*) n from fn group by st) t)
 union all select '08', 'ฟังก์ชัน', 'ฟังก์ชันที่ต่างจาก Repository (DIFFERENT) / ขาด (MISSING) / มีเพิ่ม (EXTRA)',
        coalesce((select string_agg(st||': '||sig, E'\n' order by st, sig) from fn
