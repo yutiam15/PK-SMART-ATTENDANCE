@@ -18,6 +18,7 @@ export interface MockState {
   officeSetup?: { confirmed: boolean; pending: number; boundary: boolean };
   recordCalls: any[];
   inviteCalls: any[];
+  profiles?: any[];
   privacyAck: boolean;
 }
 
@@ -98,8 +99,16 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       const body = req.postDataJSON();
       st.inviteCalls.push(body);
       if (String(body.email).startsWith('limit')) return json(429, { ok: false, message: 'email rate limit exceeded' });
+      if (body.action === 'update_email') {
+        const u = (st.profiles ?? []).find((x) => x.id === body.user_id);
+        if (String(body.email).startsWith('taken')) return json(409, { ok: false, message: 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' });
+        if (u) u.email = String(body.email).toLowerCase();
+        return json(200, { ok: true, message: `แก้อีเมลเป็น ${body.email} และส่งลิงก์ตั้งรหัสผ่านแล้ว` });
+      }
+      if (body.action === 'send_reset') return json(200, { ok: true, message: 'ส่งลิงก์ตั้งรหัสผ่านแล้ว' });
       return json(200, { ok: true, message: `ส่งคำเชิญถึง ${body.email} แล้ว` });
     }
+    if (p === '/rest/v1/profiles' && st.profiles) return json(200, st.profiles);
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});
   });

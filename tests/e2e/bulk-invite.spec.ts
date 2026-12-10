@@ -17,7 +17,7 @@ test.describe('เชิญหลายคนพร้อมกัน', () => {
     await login(page, 'admin@demo.pksa.invalid');
     await page.getByRole('link', { name: 'ตั้งค่าระบบ' }).click();
     await page.getByPlaceholder('วางตารางจาก Excel ที่นี่').fill(table);
-    await page.getByRole('button', { name: 'ตรวจรายการ' }).click();
+    await page.getByRole('button', { name: 'ตรวจรายการ', exact: true }).click();
     await expect(page.getByText('แปลงรหัส "ส 101" เป็น "S101"')).toBeVisible();
     await expect(page.getByText('ข้าม: ไม่มีอีเมล · ไม่มีรหัส')).toBeVisible();
     await page.getByRole('button', { name: 'เชิญ 2 คนที่พร้อม' }).click();
@@ -38,7 +38,7 @@ test.describe('เชิญหลายคนพร้อมกัน', () => {
       ['2', '30002', 'นายข', 'ข', '', '', 'limit@example.invalid'].join(T),
       ['3', '30003', 'นายค', 'ค', '', '', 'later@example.invalid'].join(T),
     ].join('\n'));
-    await page.getByRole('button', { name: 'ตรวจรายการ' }).click();
+    await page.getByRole('button', { name: 'ตรวจรายการ', exact: true }).click();
     await page.getByRole('button', { name: 'เชิญ 3 คนที่พร้อม' }).click();
     await expect(page.getByText(/จำกัดจำนวนการส่งต่อชั่วโมง/)).toBeVisible({ timeout: 10_000 });
     expect(st.inviteCalls.map((b) => b.email)).toEqual(['ok@example.invalid', 'limit@example.invalid']);

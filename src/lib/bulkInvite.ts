@@ -77,3 +77,45 @@ export function parseStaffTable(text: string, existing: { emails?: string[]; cod
   });
   return out;
 }
+
+// ---------- แก้อีเมลหลายคน (วางตารางที่มีรหัสบุคลากรและอีเมลใหม่) ----------
+export type EmailUpdateRow = {
+  line: number; code: string; userId?: string; name?: string; oldEmail?: string; email: string; problem?: string; note?: string;
+};
+type ExistingUser = { id: string; employee_code?: string | null; first_name?: string | null; last_name?: string | null; email?: string | null };
+
+/** จับคู่แต่ละแถวกับบุคลากรในระบบด้วยรหัส (แปลงรหัสอักษรไทยเหมือนตอนเชิญ) แล้วหยิบอีเมลที่ต่างจากอีเมลเดิม
+ *  ข้ามแถวหัวตาราง/ชื่อเรื่อง (ไม่มีทั้งอีเมลและรหัสที่ตรงกับระบบ) โดยไม่แจ้งปัญหา */
+export function parseEmailUpdates(text: string, users: ExistingUser[]): EmailUpdateRow[] {
+  const byCode = new Map(users.filter((u) => u.employee_code).map((u) => [String(u.employee_code).toUpperCase(), u]));
+  const owner = new Map(users.filter((u) => u.email).map((u) => [String(u.email).toLowerCase(), u.id]));
+  const out: EmailUpdateRow[] = [];
+  text.split(/\r?\n/).forEach((raw, i) => {
+    if (!raw.trim()) return;
+    const cells = (raw.includes('\t') ? raw.split('\t') : raw.trim().split(/\s{2,}|,|;/)).map((c) => c.trim()).filter(Boolean);
+    const user = cells.map((c) => byCode.get(normalizeCode(c).toUpperCase())).find(Boolean);
+    const emails = cells.filter((c) => c.includes('@')).map((c) => c.toLowerCase().replace(/^mailto:/, ''));
+    if (!user && emails.length === 0) return;
+    const cur = String(user?.email ?? '').toLowerCase();
+    const email = emails.filter((e) => e !== cur).at(-1) ?? emails.at(-1) ?? '';
+    const row: EmailUpdateRow = {
+      line: i + 1, code: user ? String(user.employee_code) : cells.find((c) => !c.includes('@')) ?? '', userId: user?.id,
+      name: user ? `${user.first_name ?? ''} ${user.last_name ?? ''}`.trim() : undefined, oldEmail: user?.email ?? undefined, email,
+    };
+    if (!user) row.problem = 'ไม่พบรหัสนี้ในระบบ';
+    else if (!email) row.problem = 'ไม่มีอีเมลใหม่';
+    else if (!EMAIL_RE.test(email) || email.length > 254) row.problem = 'อีเมลไม่ถูกต้อง';
+    else if (email === cur) row.problem = 'อีเมลเหมือนเดิม';
+    else if (owner.has(email) && owner.get(email) !== user.id) row.problem = 'อีเมลซ้ำกับบัญชีอื่น';
+    if (!row.problem && /@oag\.go\.th$/i.test(email)) row.note = 'อีเมลราชการอาจรับลิงก์จากภายนอกไม่ได้';
+    out.push(row);
+  });
+  const seenE = new Map<string, number>(); const seenU = new Map<string, number>();
+  for (const r of out) {
+    if (r.problem) continue;
+    if (seenU.has(r.userId!)) r.problem = `รหัสซ้ำกับแถว ${seenU.get(r.userId!)}`;
+    else if (seenE.has(r.email)) r.problem = `อีเมลซ้ำกับแถว ${seenE.get(r.email)}`;
+    seenU.set(r.userId!, r.line); seenE.set(r.email, r.line);
+  }
+  return out;
+}

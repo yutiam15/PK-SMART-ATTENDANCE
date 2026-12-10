@@ -7,7 +7,7 @@ export interface HandlerDeps {
 }
 interface InviteBody {
   action?: unknown; user_id?: unknown; email?: unknown; employee_code?: unknown; first_name?: unknown; last_name?: unknown;
-  position?: unknown; work_group_id?: unknown; roles?: unknown; redirect_to?: unknown;
+  position?: unknown; work_group_id?: unknown; roles?: unknown; redirect_to?: unknown; send_link?: unknown;
 }
 
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -91,7 +91,40 @@ export function makeHandler({ env, createClient }: HandlerDeps) {
       return reply(200, { ok: true });
     }
 
-    // 3) เชิญบุคลากรใหม่ (ไม่มีการสมัครเอง)
+    // 3) แก้อีเมลเข้าสู่ระบบ / ส่งลิงก์ตั้งรหัสผ่านซ้ำ (เช่น อีเมลราชการรับอีเมลจากภายนอกไม่ได้)
+    if (body.action === 'update_email' || body.action === 'send_reset') {
+      if (typeof body.user_id !== 'string' || !UUID_RE.test(body.user_id)) return reply(400, { ok: false, message: 'รหัสผู้ใช้ไม่ถูกต้อง' });
+      const { data: target } = await admin.from('profiles').select('id, organization_id, status, email').eq('id', body.user_id).single();
+      if (!target || target.organization_id !== actor.organization_id) return reply(404, { ok: false, message: 'ไม่พบผู้ใช้' });
+      const redirectTo = safeRedirect(body.redirect_to);
+      const sendLink = async (to: string) => (await admin.auth.resetPasswordForEmail(to, { redirectTo })).error as { message: string } | null;
+      if (body.action === 'send_reset') {
+        if (target.status !== 'ACTIVE') return reply(409, { ok: false, message: 'บัญชีนี้ไม่อยู่ในสถานะใช้งาน' });
+        const err = await sendLink(target.email);
+        if (err) return reply(400, { ok: false, message: `ส่งลิงก์ไม่สำเร็จ: ${err.message}` });
+        await admin.from('audit_logs').insert({ organization_id: actor.organization_id, actor_id: actor.id, action: 'AUTH_RESET_LINK_SENT', entity_type: 'auth.users', entity_id: target.id });
+        return reply(200, { ok: true, message: `ส่งลิงก์ตั้งรหัสผ่านไปที่ ${target.email} แล้ว` });
+      }
+      const email = String(body.email ?? '').trim().toLowerCase();
+      if (!EMAIL_RE.test(email) || email.length > 254) return reply(400, { ok: false, message: 'อีเมลไม่ถูกต้อง' });
+      if (email === String(target.email).toLowerCase()) return reply(400, { ok: false, message: 'อีเมลเหมือนเดิม' });
+      const { error: upErr } = await admin.auth.admin.updateUserById(target.id, { email, email_confirm: true });
+      if (upErr) {
+        const taken = /already|exists|registered/i.test(upErr.message);
+        return reply(taken ? 409 : 400, { ok: false, message: taken ? 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' : `แก้อีเมลไม่สำเร็จ: ${upErr.message}` });
+      }
+      const { data: r, error: rpcErr } = await admin.rpc('service_update_profile_email', { p_actor: actor.id, p_user: target.id, p_org: actor.organization_id, p_email: email });
+      if (rpcErr || (r && (r as { ok?: boolean }).ok === false)) {
+        await admin.auth.admin.updateUserById(target.id, { email: target.email, email_confirm: true }); // คืนอีเมลเดิมใน Auth ให้ตรงกับข้อมูลบุคลากร
+        const inUse = /EMAIL_IN_USE|23505/.test(rpcErr?.message ?? '');
+        return reply(inUse ? 409 : 400, { ok: false, message: inUse ? 'อีเมลนี้มีบัญชีอื่นใช้อยู่แล้ว' : `บันทึกอีเมลในข้อมูลบุคลากรไม่สำเร็จ: ${rpcErr?.message ?? ''}` });
+      }
+      if (body.send_link === false || target.status !== 'ACTIVE') return reply(200, { ok: true, message: `แก้อีเมลเป็น ${email} แล้ว` });
+      const err = await sendLink(email);
+      return reply(200, { ok: true, message: err ? `แก้อีเมลเป็น ${email} แล้ว แต่ส่งลิงก์ตั้งรหัสผ่านไม่สำเร็จ (${err.message}) — กด “ส่งลิงก์ตั้งรหัสผ่าน” ภายหลัง` : `แก้อีเมลเป็น ${email} และส่งลิงก์ตั้งรหัสผ่านแล้ว` });
+    }
+
+    // 4) เชิญบุคลากรใหม่ (ไม่มีการสมัครเอง)
     if (body.action !== 'invite') return reply(400, { ok: false, message: 'unknown action' });
     const email = String(body.email ?? '').trim().toLowerCase();
     const roles: string[] = Array.from(new Set(['EMPLOYEE', ...(Array.isArray(body.roles) ? body.roles.map(String) : [])]));

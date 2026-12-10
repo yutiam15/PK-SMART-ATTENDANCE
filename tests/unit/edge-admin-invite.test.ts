@@ -19,6 +19,8 @@ type Row = Record<string, unknown>;
 let db: Record<string, Row[]>;
 let calls: { op: string; args: unknown[] }[];
 let provisionError: { message: string } | null;
+let authError: { message: string } | null;
+let resetError: { message: string } | null;
 
 function query(table: string) {
   const filters: [string, unknown][] = [];
@@ -42,9 +44,14 @@ function createClient(_url: string, key: string) {
   if (key !== 'service') throw new Error('unexpected key');
   return {
     from: (t: string) => query(t),
-    rpc: async (fn: string, args: Row) => { calls.push({ op: `rpc:${fn}`, args: [args] }); return { error: provisionError }; },
-    auth: { admin: {
-      updateUserById: async (id: string, attrs: Row) => { calls.push({ op: 'updateUserById', args: [id, attrs] }); return { error: null }; },
+    rpc: async (fn: string, args: Row) => { calls.push({ op: `rpc:${fn}`, args: [args] }); return { data: provisionError ? null : { ok: true }, error: provisionError }; },
+    auth: {
+      resetPasswordForEmail: async (email: string, o: Row) => { calls.push({ op: 'reset', args: [email, o] }); return { error: resetError }; },
+      admin: {
+      updateUserById: async (id: string, attrs: Row) => {
+        calls.push({ op: 'updateUserById', args: [id, attrs] });
+        return { error: 'email' in attrs && attrs.email !== 'staff@example.test' ? authError : null };
+      },
       inviteUserByEmail: async (email: string, o: Row) => { calls.push({ op: 'invite', args: [email, o] }); return { data: { user: { id: 'new-user-id' } }, error: null }; },
       deleteUser: async (id: string) => { calls.push({ op: 'deleteUser', args: [id] }); return { error: null }; },
     } },
@@ -65,10 +72,10 @@ const call = (body: unknown, o: { jwt?: string | null; origin?: string | null; m
 const json = async (r: Response) => ({ status: r.status, ...(await r.json()) });
 
 beforeEach(() => {
-  calls = []; provisionError = null;
+  calls = []; provisionError = null; authError = null; resetError = null;
   db = {
     profiles: [
-      { id: ADMIN, organization_id: ORG, status: 'ACTIVE' }, { id: STAFF, organization_id: ORG, status: 'ACTIVE' },
+      { id: ADMIN, organization_id: ORG, status: 'ACTIVE' }, { id: STAFF, organization_id: ORG, status: 'ACTIVE', email: 'staff@example.test' },
       { id: SUSP, organization_id: ORG, status: 'SUSPENDED' }, { id: OTHER, organization_id: ORG2, status: 'SUSPENDED' },
       { id: ADMIN2, organization_id: ORG2, status: 'ACTIVE' },
     ],
@@ -153,5 +160,53 @@ describe('Edge Function admin-invite-user', () => {
     const r = await call({ action: 'invite', email: 'a@example.test', employee_code: 'T-02', first_name: 'ก', last_name: 'ข' });
     expect(r.status).toBe(400);
     expect(calls.find((c) => c.op === 'deleteUser')?.args).toEqual(['new-user-id']);
+  });
+
+  describe('แก้อีเมล / ส่งลิงก์ตั้งรหัสผ่าน', () => {
+    const redirect_to = 'https://evil.example/x';
+    it('ไม่ใช่ SYSTEM_ADMIN → 403 · UUID ผิด 400 · ต่างหน่วยงาน 404 · อีเมลผิด/เหมือนเดิม 400', async () => {
+      expect((await call({ action: 'update_email', user_id: STAFF, email: 'a@b.co' }, { jwt: jwtFor(STAFF) })).status).toBe(403);
+      expect((await call({ action: 'update_email', user_id: 'x', email: 'a@b.co' })).status).toBe(400);
+      expect((await call({ action: 'update_email', user_id: OTHER, email: 'a@b.co' })).status).toBe(404);
+      expect((await call({ action: 'update_email', user_id: STAFF, email: 'bad' })).status).toBe(400);
+      expect((await call({ action: 'update_email', user_id: STAFF, email: ' STAFF@example.test ' })).status).toBe(400);
+      expect(calls.some((c) => c.op === 'updateUserById')).toBe(false);
+    });
+    it('สำเร็จ: แก้ใน Auth (ยืนยันอีเมล) → แก้ข้อมูลบุคลากรด้วยผู้เรียก/หน่วยงานจาก JWT → ส่งลิงก์ตั้งรหัสผ่านไปอีเมลใหม่', async () => {
+      const r = await json(await call({ action: 'update_email', user_id: STAFF, email: ' New.Mail@Gmail.com ', organization_id: ORG2, redirect_to }));
+      expect(r).toMatchObject({ status: 200, ok: true });
+      expect(calls.find((c) => c.op === 'updateUserById')!.args).toEqual([STAFF, { email: 'new.mail@gmail.com', email_confirm: true }]);
+      expect(calls.find((c) => c.op === 'rpc:service_update_profile_email')!.args[0]).toEqual({ p_actor: ADMIN, p_user: STAFF, p_org: ORG, p_email: 'new.mail@gmail.com' });
+      expect(calls.find((c) => c.op === 'reset')!.args).toEqual(['new.mail@gmail.com', { redirectTo: undefined }]);
+    });
+    it('send_link=false ไม่ส่งลิงก์ · บัญชีถูกระงับไม่ส่งลิงก์', async () => {
+      await call({ action: 'update_email', user_id: STAFF, email: 'x@hotmail.com', send_link: false });
+      (db.profiles[2] as Row).email = 'susp@example.test';
+      await call({ action: 'update_email', user_id: SUSP, email: 'y@yahoo.com' });
+      expect(calls.some((c) => c.op === 'reset')).toBe(false);
+    });
+    it('อีเมลซ้ำใน Auth → 409 ไม่แตะข้อมูลบุคลากร', async () => {
+      authError = { message: 'A user with this email address has already been registered' };
+      const r = await json(await call({ action: 'update_email', user_id: STAFF, email: 'taken@gmail.com' }));
+      expect(r).toMatchObject({ status: 409, ok: false });
+      expect(calls.some((c) => c.op.startsWith('rpc:'))).toBe(false);
+    });
+    it('บันทึกข้อมูลบุคลากรไม่สำเร็จ → คืนอีเมลเดิมใน Auth', async () => {
+      provisionError = { message: 'EMAIL_IN_USE' };
+      const r = await json(await call({ action: 'update_email', user_id: STAFF, email: 'n@gmail.com' }));
+      expect(r).toMatchObject({ status: 409, ok: false });
+      const ups = calls.filter((c) => c.op === 'updateUserById');
+      expect(ups[1].args).toEqual([STAFF, { email: 'staff@example.test', email_confirm: true }]);
+      expect(calls.some((c) => c.op === 'reset')).toBe(false);
+    });
+    it('ส่งลิงก์ตั้งรหัสผ่านซ้ำ: ไปที่อีเมลในระบบ + audit · บัญชีระงับ 409 · ส่งไม่สำเร็จ 400', async () => {
+      const r = await json(await call({ action: 'send_reset', user_id: STAFF, email: 'attacker@evil.example' }));
+      expect(r).toMatchObject({ status: 200, ok: true });
+      expect(calls.find((c) => c.op === 'reset')!.args[0]).toBe('staff@example.test');
+      expect(db.audit_logs.at(-1)).toMatchObject({ action: 'AUTH_RESET_LINK_SENT', actor_id: ADMIN, entity_id: STAFF });
+      expect((await call({ action: 'send_reset', user_id: SUSP })).status).toBe(409);
+      resetError = { message: 'rate limit' };
+      expect((await call({ action: 'send_reset', user_id: STAFF })).status).toBe(400);
+    });
   });
 });

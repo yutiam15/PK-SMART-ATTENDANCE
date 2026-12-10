@@ -5,7 +5,7 @@ import { useAuth } from '../lib/session';
 import { thaiDateTime, workDateThai, bangkokDateISO } from '../lib/thaiDate';
 import { ROLE_LABEL } from '../lib/labels';
 import { MapView, type MapOffice } from '../components/MapView';
-import { parseStaffTable, type StaffRow } from '../lib/bulkInvite';
+import { parseEmailUpdates, parseStaffTable, type EmailUpdateRow, type StaffRow } from '../lib/bulkInvite';
 
 const ROLES = ['EMPLOYEE', 'HR_OFFICER', 'DIRECTOR', 'SYSTEM_ADMIN'];
 const DAYS = [[1, 'จ.'], [2, 'อ.'], [3, 'พ.'], [4, 'พฤ.'], [5, 'ศ.'], [6, 'ส.'], [7, 'อา.']] as const;
@@ -29,6 +29,10 @@ export function Admin() {
   const [bulk, setBulk] = useState<(StaffRow & { result?: string; done?: boolean })[]>([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [inviteBusy, setInviteBusy] = useState(false);
+  const [emailText, setEmailText] = useState('');
+  const [emailRows, setEmailRows] = useState<(EmailUpdateRow & { result?: string; done?: boolean })[]>([]);
+  const [emailBusy, setEmailBusy] = useState(false);
+  const [rowMsg, setRowMsg] = useState<Record<string, { ok: boolean; t: string }>>({});
   const [inviteMsg, setInviteMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [newGroup, setNewGroup] = useState('');
 
@@ -59,13 +63,47 @@ export function Admin() {
       p_radius_m: Number(office.radius), p_boundary_geojson: boundary, p_effective_from: office.from, p_reason: office.reason || null }));
     load();
   }
-  async function sendInvite(v: { email: string; code: string; first: string; last: string; position: string; group: string; role: string }) {
-    const { data, error } = await sb().functions.invoke('admin-invite-user', { body: { action: 'invite', email: v.email, employee_code: v.code, first_name: v.first,
-      last_name: v.last, position: v.position, work_group_id: v.group || null, roles: Array.from(new Set(['EMPLOYEE', v.role])),
-      redirect_to: `${window.location.origin}${import.meta.env.BASE_URL}#/set-password` } });
+  const redirectTo = () => `${window.location.origin}${import.meta.env.BASE_URL}#/set-password`;
+  /** เรียก Edge Function admin-invite-user แล้วคืนข้อความผล (ดึงสาเหตุจริงจาก Edge Function เมื่อไม่สำเร็จ) */
+  async function callAdmin(body: Record<string, unknown>, failPrefix: string, okText: string) {
+    const { data, error } = await sb().functions.invoke('admin-invite-user', { body: { ...body, redirect_to: redirectTo() } });
     let detail = '';
     if (error) { try { detail = (await (error as { context?: { json?: () => Promise<{ message?: string }> } }).context?.json?.())?.message ?? ''; } catch { /* ไม่มีรายละเอียด */ } }
-    return error ? { ok: false, t: `เชิญไม่สำเร็จ: ${detail || error.message}` } : { ok: Boolean(data?.ok), t: data?.message ?? 'ส่งคำเชิญแล้ว' };
+    return error ? { ok: false, t: `${failPrefix}: ${detail || error.message}` } : { ok: Boolean(data?.ok), t: data?.message ?? okText };
+  }
+  async function sendInvite(v: { email: string; code: string; first: string; last: string; position: string; group: string; role: string }) {
+    return callAdmin({ action: 'invite', email: v.email, employee_code: v.code, first_name: v.first, last_name: v.last, position: v.position,
+      work_group_id: v.group || null, roles: Array.from(new Set(['EMPLOYEE', v.role])) }, 'เชิญไม่สำเร็จ', 'ส่งคำเชิญแล้ว');
+  }
+  const updateEmail = (userId: string, email: string) => callAdmin({ action: 'update_email', user_id: userId, email }, 'แก้อีเมลไม่สำเร็จ', 'แก้อีเมลแล้ว');
+  async function editEmail(u: { id: string; email?: string | null; first_name?: string; last_name?: string }) {
+    const v = window.prompt(`อีเมลใหม่ของ ${u.first_name ?? ''} ${u.last_name ?? ''}\n(ใช้เข้าสู่ระบบ — ระบบจะส่งลิงก์ตั้งรหัสผ่านไปที่อีเมลใหม่)`, u.email ?? '');
+    if (v == null || !v.trim() || v.trim().toLowerCase() === (u.email ?? '').toLowerCase()) return;
+    setRowMsg((m) => ({ ...m, [u.id]: { ok: true, t: 'กำลังบันทึก…' } }));
+    const r = await updateEmail(u.id, v.trim());
+    setRowMsg((m) => ({ ...m, [u.id]: r })); setMsg(r); load();
+  }
+  async function resendLink(u: { id: string; email?: string | null }) {
+    if (!window.confirm(`ส่งลิงก์ตั้งรหัสผ่านไปที่ ${u.email} ?`)) return;
+    const r = await callAdmin({ action: 'send_reset', user_id: u.id }, 'ส่งลิงก์ไม่สำเร็จ', 'ส่งลิงก์แล้ว');
+    setRowMsg((m) => ({ ...m, [u.id]: r })); setMsg(r);
+  }
+  async function updateEmailsBulk() {
+    setEmailBusy(true);
+    const rows = [...emailRows];
+    for (let i = 0; i < rows.length; i++) {
+      if (rows[i].problem || rows[i].done) continue;
+      const r = await updateEmail(rows[i].userId!, rows[i].email);
+      rows[i] = { ...rows[i], done: r.ok, result: r.t };
+      setEmailRows([...rows]);
+      if (/rate limit|too many|429/i.test(r.t)) {
+        setMsg({ ok: false, t: 'ระบบอีเมลจำกัดจำนวนการส่งต่อชั่วโมง — หยุดไว้ก่อน รอแล้วกดอีกครั้ง ระบบจะทำเฉพาะคนที่ยังไม่สำเร็จ' });
+        break;
+      }
+      await new Promise((ok) => setTimeout(ok, 1500));
+    }
+    setEmailBusy(false);
+    load();
   }
   async function inviteUser() {
     setInviteBusy(true); setInviteMsg(null);
@@ -195,7 +233,11 @@ export function Admin() {
           <div className="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>กลุ่ม</th><th>บทบาท</th><th>สถานะ</th></tr></thead><tbody>
             {users.map((u) => (
               <tr key={u.id}>
-                <td>{u.employee_code}</td><td>{u.first_name} {u.last_name}<div className="hint">{u.email}</div></td>
+                <td>{u.employee_code}</td><td>{u.first_name} {u.last_name}<div className="hint">{u.email}</div>
+                  {isAdmin && <div className="row" style={{ gap: 6, marginTop: 4 }}>
+                    <button className="btn small secondary" onClick={() => editEmail(u)}>แก้อีเมล</button>
+                    {u.status === 'ACTIVE' && <button className="btn small secondary" onClick={() => resendLink(u)}>ส่งลิงก์ตั้งรหัสผ่าน</button>}</div>}
+                  {rowMsg[u.id] && <div className={`hint`} role="status" style={{ color: rowMsg[u.id].ok ? 'var(--green)' : 'var(--red)' }}>{rowMsg[u.id].t}</div>}</td>
                 <td>{groups.find((g) => g.id === u.work_group_id)?.name ?? '–'}</td>
                 <td>{ROLES.map((r) => {
                   const has = roles.some((x) => x.user_id === u.id && x.role === r);
@@ -236,6 +278,24 @@ export function Admin() {
             </tbody></table></div>
             <button className="btn" style={{ marginTop: 8 }} disabled={bulkBusy || !bulk.some((r) => !r.problem && !r.done)} onClick={inviteBulk}>
               {bulkBusy ? 'กำลังเชิญ…' : `เชิญ ${bulk.filter((r) => !r.problem && !r.done).length} คนที่พร้อม`}</button>
+          </>)}
+          <h3 style={{ marginTop: 16 }}>แก้อีเมลหลายคน (วางตารางจาก Excel)</h3>
+          <p className="hint">ใช้เมื่อบุคลากรรับอีเมลจากระบบไม่ได้ (เช่น อีเมลราชการกันอีเมลภายนอก) · ใน Excel ให้มีคอลัมน์ <b>รหัส</b> และ <b>อีเมลใหม่</b> (Gmail / Hotmail / Yahoo ฯลฯ) → ลากเลือก → Ctrl+C → วางด้านล่าง → “ตรวจรายการอีเมล” · ระบบเปลี่ยนอีเมลเข้าสู่ระบบและส่งลิงก์ตั้งรหัสผ่านไปที่อีเมลใหม่ทีละคน</p>
+          <textarea rows={4} style={{ width: '100%' }} value={emailText} onChange={(e) => { setEmailText(e.target.value); setEmailRows([]); }} placeholder="วางตาราง รหัส + อีเมลใหม่ ที่นี่" />
+          <button className="btn secondary" style={{ marginTop: 8 }} disabled={!emailText.trim() || emailBusy} onClick={() => setEmailRows(parseEmailUpdates(emailText, users))}>ตรวจรายการอีเมล</button>
+          {emailRows.length > 0 && (<>
+            <div className="table-wrap" style={{ marginTop: 8 }}><table><thead><tr><th>แถว</th><th>รหัส</th><th>ชื่อ</th><th>อีเมลเดิม</th><th>อีเมลใหม่</th><th>สถานะ</th></tr></thead><tbody>
+              {emailRows.map((r) => (
+                <tr key={r.line}>
+                  <td>{r.line}</td><td>{r.code}</td><td>{r.name ?? '–'}</td><td>{r.oldEmail ?? '–'}</td><td>{r.email || '–'}</td>
+                  <td>{r.problem ? <span className="badge tone-warning" style={{ whiteSpace: 'normal' }}>ข้าม: {r.problem}</span>
+                    : r.result ? <span className={`badge ${r.done ? 'tone-success' : 'tone-warning'}`} style={{ whiteSpace: 'normal' }}>{r.result}</span>
+                    : <span className="badge tone-neutral" style={{ whiteSpace: 'normal' }}>พร้อมแก้{r.note ? ` · ${r.note}` : ''}</span>}</td>
+                </tr>
+              ))}
+            </tbody></table></div>
+            <button className="btn" style={{ marginTop: 8 }} disabled={emailBusy || !emailRows.some((r) => !r.problem && !r.done)} onClick={updateEmailsBulk}>
+              {emailBusy ? 'กำลังแก้อีเมล…' : `แก้อีเมลและส่งลิงก์ ${emailRows.filter((r) => !r.problem && !r.done).length} คน`}</button>
           </>)}
           <h3 style={{ marginTop: 12 }}>กลุ่มตรวจสอบ</h3>
           <div className="row"><input placeholder="ชื่อกลุ่มใหม่" value={newGroup} onChange={(e) => setNewGroup(e.target.value)} />
