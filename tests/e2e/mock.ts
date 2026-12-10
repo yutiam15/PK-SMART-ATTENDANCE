@@ -21,6 +21,8 @@ export interface MockState {
   inviteCalls: any[];
   profiles?: any[];
   leaves: any[];
+  groups?: any[];
+  profileCalls: any[];
   privacyAck: boolean;
 }
 
@@ -35,7 +37,7 @@ export function eventFor(body: any, over: Record<string, any> = {}) {
 }
 
 export async function installMock(page: Page, opts: Partial<MockState> = {}) {
-  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], privacyAck: true, ...opts };
+  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], profileCalls: [], privacyAck: true, ...opts };
   await page.route('https://*.tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://e2e-mock.supabase.co/**', async (route) => {
@@ -111,6 +113,12 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       return json(200, { ok: true, message: `ส่งคำเชิญถึง ${body.email} แล้ว` });
     }
     if (p === '/rest/v1/profiles' && st.profiles) return json(200, st.profiles);
+    if (p === '/rest/v1/work_groups' && st.groups) return json(200, st.groups);
+    if (p === '/rest/v1/rpc/admin_update_profile') {
+      const body = req.postDataJSON(); st.profileCalls.push(body);
+      if (body.p_work_group_id === 'g-off') return json(200, { ok: false, code: 'INVALID_INPUT', message: 'กลุ่มงานไม่ถูกต้อง' });
+      return json(200, { ok: true });
+    }
     if (p === '/rest/v1/leave_records') {
       const k = (r: any) => `${r.user_id}|${r.leave_type}|${r.start_date}|${r.end_date}`;
       if (req.method() === 'POST') {

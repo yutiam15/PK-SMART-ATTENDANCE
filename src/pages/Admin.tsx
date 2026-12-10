@@ -37,7 +37,14 @@ export function Admin() {
   const [newGroup, setNewGroup] = useState('');
 
   const report = (r: { ok: boolean; message?: string; code?: string }, ok = 'บันทึกแล้ว') => setMsg({ ok: r.ok, t: r.ok ? (r.message ?? ok) : (r.message ?? r.code ?? 'ไม่สำเร็จ') });
-  const load = () => {
+
+  /** กำหนด/เปลี่ยนกลุ่มงานของบุคลากร (ใช้ admin_update_profile เดิม · คงชื่อและตำแหน่งเดิม) */
+  async function setGroup(u: any, groupId: string) {
+    const r = await rpc<any>('admin_update_profile', { p_user: u.id, p_first_name: u.first_name, p_last_name: u.last_name, p_position: u.position ?? null, p_work_group_id: groupId || null });
+    const g = groups.find((x) => x.id === groupId)?.name;
+    setRowMsg((m) => ({ ...m, [u.id]: { ok: r.ok, t: r.ok ? (g ? `กำหนดกลุ่ม “${g}” แล้ว` : 'ยกเลิกกลุ่มแล้ว') : `กำหนดกลุ่มไม่สำเร็จ: ${r.message ?? r.code ?? ''}` } }));
+    if (r.ok) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, work_group_id: groupId || null } : x)));
+  }  const load = () => {
     sb().from('system_settings').select('*').single().then(({ data }) => setSettings(data));
     rpc<any>('get_map_layers').then((r) => r.ok && setLayers({ province: r.province, offices: r.offices }));
     sb().from('work_groups').select('*').order('name').then(({ data }) => setGroups(data ?? []));
@@ -238,7 +245,11 @@ export function Admin() {
                     <button className="btn small secondary" onClick={() => editEmail(u)}>แก้อีเมล</button>
                     {u.status === 'ACTIVE' && <button className="btn small secondary" onClick={() => resendLink(u)}>ส่งลิงก์ตั้งรหัสผ่าน</button>}</div>}
                   {rowMsg[u.id] && <div className={`hint`} role="status" style={{ color: rowMsg[u.id].ok ? 'var(--green)' : 'var(--red)' }}>{rowMsg[u.id].t}</div>}</td>
-                <td>{groups.find((g) => g.id === u.work_group_id)?.name ?? '–'}</td>
+                <td><select value={u.work_group_id ?? ''} aria-label={`กลุ่มของ ${u.first_name} ${u.last_name}`} onChange={(e) => setGroup(u, e.target.value)}
+                  style={{ minWidth: 150, borderColor: u.work_group_id ? undefined : 'var(--gold, #C5A059)' }}>
+                  <option value="">— ยังไม่กำหนดกลุ่ม —</option>
+                  {groups.filter((g) => g.is_active !== false || g.id === u.work_group_id).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                </select></td>
                 <td>{ROLES.map((r) => {
                   const has = roles.some((x) => x.user_id === u.id && x.role === r);
                   return <label key={r} style={{ fontWeight: 400, display: 'block', margin: 0 }}><input type="checkbox" style={{ width: 18, minHeight: 18 }} checked={has} disabled={u.id === status?.profile.id}
