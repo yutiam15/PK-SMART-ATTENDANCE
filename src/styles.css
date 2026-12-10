@@ -136,3 +136,8 @@ dl.kv dt { color: var(--muted); } dl.kv dd { margin: 0; font-weight: 700; }
   tr { page-break-inside: avoid; }
   thead { display: table-header-group; }
 }
+
+/* การลา: ผลตรวจนำเข้า · แถวที่เลือก */
+.ok-text { color: #1f7a3a; }
+.error-text { color: #b42318; }
+tr.selected td { background: rgba(197, 160, 89, 0.15); }

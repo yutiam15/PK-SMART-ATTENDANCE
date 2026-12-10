@@ -1,29 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { sb } from '../lib/supabase';
 import { useAuth } from '../lib/session';
 import { workDateThai } from '../lib/thaiDate';
 import { WORK_TYPES, WORK_TYPE_LABEL } from '../lib/labels';
+import { LeaveHr } from '../components/LeavePanel';
 
-const LEAVE_TYPES: Record<string, string> = { SICK: 'ลาป่วย', PERSONAL: 'ลากิจส่วนตัว', VACATION: 'ลาพักผ่อน', MATERNITY: 'ลาคลอดบุตร', ORDINATION: 'ลาอุปสมบท', OTHER: 'ลาอื่น ๆ' };
 
 export function Hr() {
   const { status, hasRole } = useAuth();
   const org = status?.organization.id;
   const isHr = hasRole('HR_OFFICER');
   const [holidays, setHolidays] = useState<any[]>([]);
-  const [leaves, setLeaves] = useState<any[]>([]);
   const [assigns, setAssigns] = useState<any[]>([]);
   const [people, setPeople] = useState<any[]>([]);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [h, setH] = useState({ date: '', name: '', kind: 'PUBLIC' });
-  const [l, setL] = useState({ user: '', type: 'SICK', start: '', end: '', note: '' });
   const [a, setA] = useState({ user: '', type: 'AUDIT_FIELD', title: '', loc: '', ref: '', start: '', end: '', approve: true });
+  const holidaySet = useMemo(() => new Set<string>(holidays.map((x) => x.holiday_date)), [holidays]);
   const name = (id: string) => { const p = people.find((x) => x.id === id); return p ? `${p.first_name} ${p.last_name}` : id; };
 
   const load = () => {
-    sb().from('holidays').select('*').order('holiday_date', { ascending: false }).limit(100).then(({ data }) => setHolidays(data ?? []));
+    sb().from('holidays').select('*').order('holiday_date', { ascending: false }).limit(400).then(({ data }) => setHolidays(data ?? []));
     if (isHr) {
-      sb().from('leave_records').select('*').order('start_date', { ascending: false }).limit(100).then(({ data }) => setLeaves(data ?? []));
       sb().from('work_assignments').select('*').order('start_date', { ascending: false }).limit(100).then(({ data }) => setAssigns(data ?? []));
       sb().from('profiles').select('id, first_name, last_name, employee_code').eq('status', 'ACTIVE').order('first_name').then(({ data }) => setPeople(data ?? []));
     }
@@ -52,24 +50,7 @@ export function Hr() {
         </tbody></table></div>
       </section>
       {isHr && (<>
-        <section className="card">
-          <h2>บันทึกการลาราชการ</h2>
-          <div className="grid grid-2">
-            <select value={l.user} onChange={(e) => setL({ ...l, user: e.target.value })} aria-label="บุคลากร"><option value="">— เลือกบุคลากร —</option>{people.filter((p) => p.id !== status?.profile.id).map((p) => <option key={p.id} value={p.id}>{p.first_name} {p.last_name}</option>)}</select>
-            <select value={l.type} onChange={(e) => setL({ ...l, type: e.target.value })} aria-label="ประเภทการลา">{Object.entries(LEAVE_TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-            <input type="date" value={l.start} onChange={(e) => setL({ ...l, start: e.target.value, end: l.end || e.target.value })} aria-label="ตั้งแต่" />
-            <input type="date" value={l.end} onChange={(e) => setL({ ...l, end: e.target.value })} aria-label="ถึง" />
-          </div>
-          <input placeholder="หมายเหตุ (ไม่ต้องระบุอาการป่วยหรือข้อมูลอ่อนไหว)" value={l.note} onChange={(e) => setL({ ...l, note: e.target.value })} style={{ marginTop: 8 }} />
-          <button className="btn" style={{ marginTop: 8 }} disabled={!l.user || !l.start || !l.end} onClick={async () => {
-            const { error } = await sb().from('leave_records').insert({ organization_id: org, user_id: l.user, leave_type: l.type, start_date: l.start, end_date: l.end, note: l.note || null });
-            done(error, 'บันทึกการลาแล้ว');
-          }}>บันทึกการลา</button>
-          <div className="table-wrap"><table><thead><tr><th>บุคลากร</th><th>ประเภท</th><th>ช่วงวันที่</th><th>หมายเหตุ</th><th></th></tr></thead><tbody>
-            {leaves.map((x) => <tr key={x.id}><td>{name(x.user_id)}</td><td>{LEAVE_TYPES[x.leave_type]}</td><td>{workDateThai(x.start_date)} – {workDateThai(x.end_date)}</td><td>{x.note}</td>
-              <td><button className="btn small secondary" onClick={async () => { const { error } = await sb().from('leave_records').delete().eq('id', x.id); done(error, 'ลบแล้ว'); }}>ลบ</button></td></tr>)}
-          </tbody></table></div>
-        </section>
+        <LeaveHr org={org} selfId={status?.profile.id} people={people} holidays={holidaySet} onMsg={(ok, t) => setMsg({ ok, t })} />
         <section className="card">
           <h2>ภารกิจ / คำสั่งไปราชการ</h2>
           <p className="hint">เมื่อมีภารกิจที่อนุมัติแล้ว การลงเวลานอกสำนักงานตามประเภทงานนี้จะไม่ต้องรออนุมัติรายครั้ง</p>
