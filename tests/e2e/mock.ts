@@ -8,6 +8,7 @@ export const USERS: Record<string, { id: string; password: string; roles: string
   'staff1@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000004', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'สมชาย' },
   'director@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000002', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'DIRECTOR'], first: 'ผู้อำนวยการ' },
   'admin@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000008', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'SYSTEM_ADMIN'], first: 'ผู้ดูแล' },
+  'hr@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000003', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'HR_OFFICER'], first: 'เจ้าหน้าที่' },
   'suspended@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000006', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'มานะ', status: 'SUSPENDED' },
 };
 
@@ -19,6 +20,7 @@ export interface MockState {
   recordCalls: any[];
   inviteCalls: any[];
   profiles?: any[];
+  leaves: any[];
   privacyAck: boolean;
 }
 
@@ -33,7 +35,7 @@ export function eventFor(body: any, over: Record<string, any> = {}) {
 }
 
 export async function installMock(page: Page, opts: Partial<MockState> = {}) {
-  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], privacyAck: true, ...opts };
+  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], privacyAck: true, ...opts };
   await page.route('https://*.tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://e2e-mock.supabase.co/**', async (route) => {
@@ -109,6 +111,20 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       return json(200, { ok: true, message: `ส่งคำเชิญถึง ${body.email} แล้ว` });
     }
     if (p === '/rest/v1/profiles' && st.profiles) return json(200, st.profiles);
+    if (p === '/rest/v1/leave_records') {
+      const k = (r: any) => `${r.user_id}|${r.leave_type}|${r.start_date}|${r.end_date}`;
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        const rows = (Array.isArray(body) ? body : [body]).map((r: any, i: number) => ({ id: `lv${st.leaves.length + i + 1}`, source: 'MANUAL', ...r }));
+        const keys = new Set(st.leaves.map(k));
+        if (rows.some((r) => keys.has(k(r)))) return json(409, { code: '23505', message: 'duplicate key value violates unique constraint "leave_records_unique_period"' });
+        st.leaves.push(...rows);
+        return route.fulfill({ status: 201 });
+      }
+      if (req.method() === 'DELETE') { const id = url.searchParams.get('id')?.replace(/^eq\./, ''); st.leaves = st.leaves.filter((r) => r.id !== id); return route.fulfill({ status: 204 }); }
+      const uid = url.searchParams.get('user_id')?.replace(/^eq\./, '');
+      return json(200, uid ? st.leaves.filter((r) => r.user_id === uid) : st.leaves);
+    }
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});
   });

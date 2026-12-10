@@ -6,6 +6,7 @@ import { EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPE_LABEL } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapView } from '../components/MapView';
 import { rpc, type AttendanceEvent } from '../lib/api';
+import { MyLeave } from '../components/LeavePanel';
 
 export function History() {
   const { status } = useAuth();
@@ -61,6 +62,7 @@ export function History() {
           <MapView points={[{ lat: sel.latitude, lng: sel.longitude, accuracy: sel.accuracy_meters, label: sel.reference_no }]} offices={sel.office ? [sel.office] : []} />
         </section>
       )}
+      {status && <MyLeave userId={status.profile.id} />}
     </>
   );
 }
