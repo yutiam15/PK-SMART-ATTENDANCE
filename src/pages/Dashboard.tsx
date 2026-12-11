@@ -4,7 +4,7 @@ import { rpc } from '../lib/api';
 import { bangkokDateISO, thaiTimeShort, workDateThaiLong } from '../lib/thaiDate';
 import { ATTENDANCE_STATUS, LOCATION_STATUS, WORK_TYPE_LABEL } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
-import { MapView } from '../components/MapView';
+import { MapDialog, mapError, type MapDialogState } from '../components/MapDialog';
 
 const OFFSITE = ['AUDIT_FIELD', 'EXTERNAL_MEETING', 'OFFSITE', 'WFH', 'OTHER'];
 const UNVERIFIED = ['LOCATION_UNCERTAIN', 'LOCATION_UNAVAILABLE'];
@@ -37,7 +37,7 @@ export function Dashboard() {
   const [groups, setGroups] = useState<{ id: string; name: string }[]>([]);
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [mapEv, setMapEv] = useState<any>(null);
+  const [mapEv, setMapEv] = useState<MapDialogState>(null);
 
   useEffect(() => { sb().from('work_groups').select('id,name').eq('is_active', true).order('name').then(({ data }) => setGroups(data ?? [])); }, []);
   useEffect(() => {
@@ -52,8 +52,9 @@ export function Dashboard() {
     (!q || `${r.first_name} ${r.last_name} ${r.employee_code}`.includes(q.trim()))), [d, statusF, locF, q, kpi]);
 
   async function openMap(id: string) {
+    setMapEv({ loading: true });
     const r = await rpc<any>('get_event_location', { p_event_id: id });
-    if (r.ok) setMapEv(r.event);
+    setMapEv(r.ok ? { ev: r.event } : { error: mapError(r) });
   }
 
   return (
@@ -102,12 +103,7 @@ export function Dashboard() {
           </tbody>
         </table></div>
       </section>
-      {mapEv && (
-        <section className="card">
-          <h2>{mapEv.user_name} · {mapEv.reference_no}</h2>
-          <MapView points={[{ lat: mapEv.latitude, lng: mapEv.longitude, accuracy: mapEv.accuracy_meters, label: `${mapEv.reference_no}` }]} offices={mapEv.office ? [mapEv.office] : []} />
-        </section>
-      )}
+      <MapDialog state={mapEv} onClose={() => setMapEv(null)} />
     </>
   );
 }
