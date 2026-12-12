@@ -1,6 +1,6 @@
 // Mock ของ Supabase HTTP API สำหรับ E2E (ทดสอบพฤติกรรมหน้าจอ) — ตรรกะ Backend ทดสอบจริงใน tests/integration
 import type { Page, Route } from '@playwright/test';
-import { makeHandler } from '../../supabase/functions/device-auth/handler.ts';
+import { makeHandler, makeKioskHandler } from '../../supabase/functions/device-auth/handler.ts';
 import { consumePass, memoryStore, type MemState } from '../support/deviceAuth.ts';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -124,6 +124,11 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
     if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: [] });
     if (p === '/functions/v1/device-auth' && st.device) {
       const h = makeHandler({ env: (k) => (k === 'ALLOWED_ORIGIN' ? DEVICE_ORIGIN : undefined), verifyJwt: async () => st.user?.id ?? null, store: memoryStore(st.device) });
+      const res = await h(new Request(req.url(), { method: req.method(), headers: { ...req.headers(), origin: req.headers().origin ?? DEVICE_ORIGIN }, body: req.method() === 'POST' ? req.postData() : undefined }));
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: await res.text() });
+    }
+    if (p === '/functions/v1/kiosk' && st.device) {
+      const h = makeKioskHandler({ env: (k) => (k === 'ALLOWED_ORIGIN' ? DEVICE_ORIGIN : undefined), store: memoryStore(st.device) });
       const res = await h(new Request(req.url(), { method: req.method(), headers: { ...req.headers(), origin: req.headers().origin ?? DEVICE_ORIGIN }, body: req.method() === 'POST' ? req.postData() : undefined }));
       return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: await res.text() });
     }

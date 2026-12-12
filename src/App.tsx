@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './lib/session';
 import { isConfigured, secretKeyRejected } from './lib/supabase';
@@ -15,6 +15,7 @@ import { Reports } from './pages/Reports';
 import { Hr } from './pages/Hr';
 import { Leave } from './pages/Leave';
 import { Devices } from './pages/Devices';
+import { Kiosk } from './pages/Kiosk';
 import { Admin } from './pages/Admin';
 import { Account } from './pages/Account';
 import { Privacy, PrivacyNoticeText } from './pages/Privacy';
@@ -38,6 +39,9 @@ function Guard({ when, children }: { when: boolean; children: ReactNode }) {
 
 function Routed() {
   const { session, loading, status, statusError, recovery, hasRole, signOut, mfaRequired } = useAuth();
+  const location = useLocation();
+  // จุดลงเวลาเครื่องกลาง: ไม่ต้องเข้าสู่ระบบ (ยืนยันด้วยกุญแจเครื่องกลาง + รหัสบุคลากร + PIN ที่ Server)
+  if (location.pathname === '/kiosk') return <Layout nav={false}><Kiosk /></Layout>;
   if (loading) return <Layout nav={false}><p className="center muted">กำลังโหลด…</p></Layout>;
   if (recovery) return <Layout nav={false}><SetPassword /></Layout>;
   if (!session) {

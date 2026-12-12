@@ -8,6 +8,8 @@ import { sb } from './supabase';
 const DB_NAME = 'pksa-device';
 const STORE = 'keys';
 const KEY = 'device-key-v1';
+/** กุญแจของจุดลงเวลาเครื่องกลาง (แยกจากกุญแจโทรศัพท์ส่วนตัว) */
+export const KIOSK_KEY = 'kiosk-key-v1';
 interface StoredKey { privateKey: CryptoKey; spki: string; created: string }
 
 export const b64u = (b: ArrayBuffer | Uint8Array) => {
@@ -16,8 +18,10 @@ export const b64u = (b: ArrayBuffer | Uint8Array) => {
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 };
 export const fromB64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
-export const deviceMessage = (purpose: 'REGISTER' | 'CHECK', challenge: string, userId: string, eventType = '') =>
+export const deviceMessage = (purpose: 'REGISTER' | 'CHECK' | 'KIOSK_REGISTER', challenge: string, userId: string, eventType = '') =>
   new TextEncoder().encode(`PKSA-DEVICE|v1|${purpose}|${challenge}|${userId}|${eventType}`);
+export const kioskMessage = (challenge: string, employeeCode: string, eventType: string, idempotencyKey: string) =>
+  new TextEncoder().encode(`PKSA-KIOSK|v1|PUNCH|${challenge}|${employeeCode}|${eventType}|${idempotencyKey}`);
 
 export function deviceSupport(): { ok: boolean; reason?: string } {
   if (typeof window === 'undefined' || !window.isSecureContext) return { ok: false, reason: 'ต้องเปิดผ่าน https' };
@@ -42,21 +46,21 @@ function idb<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<
 }
 
 /** กุญแจประจำเครื่องนี้ (สร้างครั้งแรกเมื่อเรียก) */
-export async function deviceKey(): Promise<{ spki: string; sign: (m: Uint8Array) => Promise<string> }> {
-  let k = await idb<StoredKey | undefined>('readonly', (s) => s.get(KEY));
+export async function deviceKey(name = KEY): Promise<{ spki: string; sign: (m: Uint8Array) => Promise<string> }> {
+  let k = await idb<StoredKey | undefined>('readonly', (s) => s.get(name));
   if (!k) {
     const pair = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']) as CryptoKeyPair;
     k = { privateKey: pair.privateKey, spki: b64u(await crypto.subtle.exportKey('spki', pair.publicKey)), created: new Date().toISOString() };
-    await idb('readwrite', (s) => s.put(k, KEY));
+    await idb('readwrite', (s) => s.put(k, name));
   }
   const pk = k.privateKey;
   return { spki: k.spki, sign: async (m) => b64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, pk, m as Uint8Array<ArrayBuffer>)) };
 }
 /** มีกุญแจประจำเครื่องอยู่แล้วหรือไม่ (ไม่สร้างใหม่) */
-export async function existingDeviceKey(): Promise<string | null> {
-  try { return (await idb<StoredKey | undefined>('readonly', (s) => s.get(KEY)))?.spki ?? null; } catch { return null; }
+export async function existingDeviceKey(name = KEY): Promise<string | null> {
+  try { return (await idb<StoredKey | undefined>('readonly', (s) => s.get(name)))?.spki ?? null; } catch { return null; }
 }
-export const resetDeviceKey = () => idb('readwrite', (s) => s.delete(KEY));
+export const resetDeviceKey = (name = KEY) => idb('readwrite', (s) => s.delete(name));
 
 export interface DeviceResult { ok: boolean; code?: string; message?: string; [k: string]: unknown }
 export async function deviceApi<T extends DeviceResult = DeviceResult>(action: string, body: Record<string, unknown> = {}): Promise<T> {
@@ -69,10 +73,47 @@ export async function deviceApi<T extends DeviceResult = DeviceResult>(action: s
 
 export interface DeviceStatus extends DeviceResult {
   mode?: 'OFF' | 'MONITOR' | 'ENFORCE'; this_device?: string; approver?: boolean; pending_approvals?: number;
+  kiosk_pin?: { set: boolean; locked: boolean; updated_at?: string }; this_kiosk?: string | null;
   devices?: { id: string; status: string; label: string | null; device_ref: string; requested_at: string; backup_eligible: boolean; replaces_device_id: string | null }[];
 }
 export async function deviceStatus(): Promise<DeviceStatus> {
-  return deviceApi<DeviceStatus>('status', { device_public_key: (await existingDeviceKey()) ?? undefined });
+  return deviceApi<DeviceStatus>('status', { device_public_key: (await existingDeviceKey()) ?? undefined, kiosk_public_key: (await existingDeviceKey(KIOSK_KEY)) ?? undefined });
+}
+
+// ---------------- จุดลงเวลาเครื่องกลาง ----------------
+/** ผู้อำนวยการ/ผู้ดูแลระบบตั้งเบราว์เซอร์นี้ (เครื่องของสำนักงาน) เป็นจุดลงเวลา */
+export async function registerThisKiosk(userId: string, label: string): Promise<DeviceResult> {
+  const sup = deviceSupport(); if (!sup.ok) return { ok: false, code: 'UNSUPPORTED', message: sup.reason };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const k = await deviceKey(KIOSK_KEY);
+    const o = await deviceApi<DeviceResult & { challenge_id: string; challenge: string }>('kiosk-register-options');
+    if (!o.ok) return o;
+    const r = await deviceApi('kiosk-register', { challenge_id: o.challenge_id, kiosk_public_key: k.spki, signature: await k.sign(deviceMessage('KIOSK_REGISTER', o.challenge, userId)), label: label.slice(0, 80) });
+    if (r.code === 'KIOSK_KEY_RETIRED' && attempt === 0) { await resetDeviceKey(KIOSK_KEY); continue; }
+    return r;
+  }
+  return { ok: false, code: 'KIOSK_KEY_RETIRED', message: 'ตั้งเครื่องกลางไม่สำเร็จ' };
+}
+export async function kioskApi<T extends DeviceResult = DeviceResult>(action: string, body: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await sb().functions.invoke('kiosk', { body: { action, ...body } });
+  if (!error) return data as T;
+  const ctx = (error as { context?: Response }).context;
+  if (ctx && typeof ctx.json === 'function') { try { return (await ctx.json()) as T; } catch { /* ไม่ใช่ JSON */ } }
+  return { ok: false, code: 'KIOSK_SERVICE_UNAVAILABLE', message: 'ติดต่อระบบจุดลงเวลาไม่ได้ — ตรวจการเชื่อมต่ออินเทอร์เน็ต' } as T;
+}
+export interface KioskPosition { latitude: number; longitude: number; accuracy: number; timestamp: string }
+/** ลงเวลาที่เครื่องกลาง: ขอ challenge → ลงนามด้วยกุญแจเครื่องกลาง (ผูกรหัสบุคลากร/ประเภท/รหัสอ้างอิง) → ส่งพร้อม PIN */
+export async function kioskPunch(employeeCode: string, pin: string, eventType: 'CHECK_IN' | 'CHECK_OUT', position: KioskPosition): Promise<DeviceResult> {
+  const spki = await existingDeviceKey(KIOSK_KEY);
+  if (!spki) return { ok: false, code: 'KIOSK_NOT_REGISTERED', message: 'เครื่องนี้ยังไม่ได้ตั้งเป็นจุดลงเวลา' };
+  const k = await deviceKey(KIOSK_KEY);
+  const o = await kioskApi<DeviceResult & { challenge_id: string; challenge: string }>('options', { kiosk_public_key: spki });
+  if (!o.ok) return o;
+  const idem = b64u(crypto.getRandomValues(new Uint8Array(18)));
+  return kioskApi('punch', {
+    kiosk_public_key: spki, challenge_id: o.challenge_id, signature: await k.sign(kioskMessage(o.challenge, employeeCode, eventType, idem)),
+    employee_code: employeeCode, pin, event_type: eventType, idempotency_key: idem, position, client_time: new Date().toISOString(),
+  });
 }
 
 const platformName = () => {

@@ -166,8 +166,11 @@ export async function verifyAssertion(input: AssertionInput, key: CredentialKey,
 
 // ---------- กุญแจประจำเครื่อง (ECDSA P-256 ลายมือชื่อแบบ P1363 จาก Web Crypto) ----------
 export const deviceKeyId = async (spkiB64u: string) => b64uEncode(await sha256(b64uDecode(spkiB64u)));
-export const deviceMessage = (purpose: 'REGISTER' | 'CHECK', challenge: string, userId: string, eventType = '') =>
+export const deviceMessage = (purpose: 'REGISTER' | 'CHECK' | 'KIOSK_REGISTER', challenge: string, userId: string, eventType = '') =>
   enc.encode(`PKSA-DEVICE|v1|${purpose}|${challenge}|${userId}|${eventType}`);
+/** ข้อความที่เครื่องกลางลงนามต่อการลงเวลา 1 ครั้ง (ผูก challenge + รหัสบุคลากร + ประเภท + รหัสอ้างอิงคำขอ) */
+export const kioskMessage = (challenge: string, employeeCode: string, eventType: string, idempotencyKey: string) =>
+  enc.encode(`PKSA-KIOSK|v1|PUNCH|${challenge}|${employeeCode}|${eventType}|${idempotencyKey}`);
 export async function verifyDeviceSignature(spkiB64u: string, message: Uint8Array, sigB64u: string): Promise<boolean> {
   try {
     const k = await crypto.subtle.importKey('spki', buf(b64uDecode(spkiB64u)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
