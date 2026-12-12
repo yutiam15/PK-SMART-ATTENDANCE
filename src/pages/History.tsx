@@ -4,14 +4,14 @@ import { useAuth } from '../lib/session';
 import { thaiDateTime, workDateThai, bangkokDateISO } from '../lib/thaiDate';
 import { EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPE_LABEL } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
-import { MapView } from '../components/MapView';
+import { MapDialog, mapError, type MapDialogState } from '../components/MapDialog';
 import { rpc, type AttendanceEvent } from '../lib/api';
 import { MyLeave } from '../components/LeavePanel';
 
 export function History() {
   const { status } = useAuth();
   const [rows, setRows] = useState<(AttendanceEvent & { effective: string })[]>([]);
-  const [sel, setSel] = useState<any>(null);
+  const [sel, setSel] = useState<MapDialogState>(null);
   const [err, setErr] = useState<string | null>(null);
   const [from, setFrom] = useState(() => bangkokDateISO(Date.now() - 31 * 86400_000));
 
@@ -24,8 +24,9 @@ export function History() {
   }, [status?.profile.id, from]);
 
   async function open(id: string) {
+    setSel({ loading: true });
     const r = await rpc<any>('get_event_location', { p_event_id: id });
-    setSel(r.ok ? r.event : null);
+    setSel(r.ok ? { ev: r.event } : { error: mapError(r) });
   }
 
   return (
@@ -56,12 +57,7 @@ export function History() {
         </div>
         <p className="hint">สถานะการอนุมัติในตารางนี้เป็นค่าเริ่มต้น ณ เวลาบันทึก ผลการพิจารณาล่าสุดดูได้ที่ปุ่ม "แผนที่" หรือรายงานรายบุคคล</p>
       </section>
-      {sel && (
-        <section className="card">
-          <h2>{EVENT_TYPE_LABEL[sel.event_type]} · {thaiDateTime(sel.server_timestamp)} <StatusBadge kind="approval" value={sel.approval_status} /></h2>
-          <MapView points={[{ lat: sel.latitude, lng: sel.longitude, accuracy: sel.accuracy_meters, label: sel.reference_no }]} offices={sel.office ? [sel.office] : []} />
-        </section>
-      )}
+      <MapDialog state={sel} onClose={() => setSel(null)} />
       {status && <MyLeave userId={status.profile.id} />}
     </>
   );

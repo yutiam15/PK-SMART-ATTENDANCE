@@ -88,15 +88,22 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         position: 'ผู้ตรวจสอบ (สมมติ)', group_name: 'กลุ่มตรวจสอบที่ 1 (สมมติ)', check_in_at: null, check_out_at: null, work_type: null,
         location_status_in: null, location_status_out: null, approval_status: null, attendance_status: 'NOT_CHECKED_IN', pending_items: 0, ...extra });
       const rows = [
-        row('d-001', 'สมชาย', { check_in_at: '2026-12-07T01:20:00Z', work_type: 'OFFICE', location_status_in: 'OFFICE', approval_status: 'NOT_REQUIRED', attendance_status: 'ON_TIME' }),
+        row('d-001', 'สมชาย', { check_in_event_id: 'ev-1', check_in_at: '2026-12-07T01:20:00Z', work_type: 'OFFICE', location_status_in: 'OFFICE', approval_status: 'NOT_REQUIRED', attendance_status: 'ON_TIME' }),
         row('d-002', 'สมหญิง', { check_in_at: '2026-12-07T01:45:00Z', work_type: 'OFFICE', location_status_in: 'OFFICE', approval_status: 'NOT_REQUIRED', attendance_status: 'LATE' }),
-        row('d-003', 'มานะ', { check_in_at: '2026-12-07T01:10:00Z', work_type: 'AUDIT_FIELD', location_status_in: 'OUTSIDE_PROVINCE', approval_status: 'PENDING', attendance_status: 'PENDING_REVIEW', pending_items: 1 }),
+        row('d-003', 'มานะ', { check_in_event_id: 'ev-missing', check_in_at: '2026-12-07T01:10:00Z', work_type: 'AUDIT_FIELD', location_status_in: 'OUTSIDE_PROVINCE', approval_status: 'PENDING', attendance_status: 'PENDING_REVIEW', pending_items: 1 }),
         row('d-004', 'มานี', { attendance_status: 'ON_LEAVE' }),
         row('d-005', 'ปิติ', {}),
       ];
       return json(200, { ok: true, date: '2026-12-07', is_working_day: true, rows, counts: { total: 5, checked_in: 3, not_checked_in: 1, late: 1, early_leave: 0,
         at_office: 2, inside_province: 0, outside_province: 1, on_leave: 1, offsite: 1, official_duty: 0, pending_approval: 1, pending_today: 1, pending_total: 4,
         not_approved: 0, location_unverified: 0 } });
+    }
+    if (p === '/rest/v1/rpc/get_event_location') {
+      const id = req.postDataJSON().p_event_id;
+      if (id !== 'ev-1') return json(200, { ok: false, code: 'NOT_FOUND' });
+      return json(200, { ok: true, event: { id, reference_no: 'PKSA-20261207-000001', event_type: 'CHECK_IN', user_name: 'สมชาย สาธิต', server_timestamp: '2026-12-07T01:20:00Z',
+        effective_time: '2026-12-07T01:20:00Z', latitude: 14.8906, longitude: 100.4024, accuracy_meters: 15, distance_from_office: 12.3, location_status: 'OFFICE',
+        work_type: 'OFFICE', approval_status: 'NOT_REQUIRED', office: { name: 'สำนักงานสาธิต (สมมติ)', latitude: 14.8907, longitude: 100.4025, radius_m: 150 } } });
     }
     if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: [] });
     if (p === '/functions/v1/admin-invite-user') {
