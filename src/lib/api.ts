@@ -21,6 +21,7 @@ export async function rpc<T = RpcResult>(fn: string, args: Record<string, unknow
 }
 
 export function friendlyDbError(msg: string): string {
+  if (/DEVICE_NOT_VERIFIED/.test(msg)) return 'DEVICE_NOT_VERIFIED: ระบบไม่บันทึกเวลา เพราะยังไม่ได้ยืนยันโทรศัพท์ที่ลงทะเบียนไว้ — ลงทะเบียน/ยืนยันที่เมนู "อุปกรณ์" หรือยื่นคำขอลงเวลาด้วยเหตุจำเป็น';
   if (/JWT|not authenticated|permission denied/i.test(msg)) return 'ไม่มีสิทธิ์ หรือหมดเวลาเข้าสู่ระบบ กรุณาเข้าสู่ระบบใหม่';
   if (/row-level security/i.test(msg)) return 'ไม่มีสิทธิ์ดำเนินการกับข้อมูลนี้';
   return msg;

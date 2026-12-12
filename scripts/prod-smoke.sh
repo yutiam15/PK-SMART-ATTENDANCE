@@ -38,7 +38,7 @@ printf '%s' "$st" | grep -q '"disable_signup":true' && ok A02 "Auth: ปิด�
 printf '%s' "$st" | grep -q '"anonymous_users":false' && ok A03 "Auth: ปิดผู้ใช้นิรนาม" || bad A03 "Auth: เปิดผู้ใช้นิรนาม"
 
 # 3) ผู้ไม่ได้เข้าสู่ระบบ (anon) ต้องถูกปฏิเสธทุกตารางและทุก RPC
-tables="profiles user_roles attendance_events attendance_attempts attendance_daily_summary correction_requests approval_records audit_logs office_locations province_boundaries system_settings organizations leave_records leave_requests holidays work_groups work_assignments privacy_notice_acknowledgements"
+tables="profiles user_roles attendance_events attendance_attempts attendance_daily_summary correction_requests approval_records audit_logs office_locations province_boundaries system_settings organizations leave_records leave_requests holidays work_groups work_assignments privacy_notice_acknowledgements device_binding_settings user_devices device_challenges device_passes device_security_events"
 open=""; for t in $tables; do
   r=$(get -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/$t?select=*&limit=1" || true)
   printf '%s' "$r" | grep -q '"code":"42501"' || open="$open $t"

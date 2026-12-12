@@ -1,10 +1,15 @@
-# Deploy Edge Function admin-invite-user ไปยัง Supabase (กดรันเองเท่านั้น — ไม่รันอัตโนมัติ)
+# Deploy Edge Function (admin-invite-user / device-auth) ไปยัง Supabase (กดรันเองเท่านั้น — ไม่รันอัตโนมัติ)
 # ต้องตั้ง Repository secret: SUPABASE_ACCESS_TOKEN (Personal access token จาก supabase.com/dashboard/account/tokens)
 # ลำดับ: ฐานข้อมูล v1.0.1 (ชุด SQL 1–4) → merge PR → workflow นี้ (ปุ่ม Run workflow ปรากฏเมื่อไฟล์อยู่ใน main แล้ว)
 name: Deploy Edge Function
 on:
   workflow_dispatch:
     inputs:
+      function:
+        description: 'Edge Function ที่จะ Deploy'
+        type: choice
+        options: [admin-invite-user, device-auth]
+        default: admin-invite-user
       confirm:
         description: 'พิมพ์ DEPLOY เพื่อยืนยัน'
         required: true
@@ -27,12 +32,13 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - name: ทดสอบตรรกะ Edge Function
-        run: npx vitest run tests/unit/edge-admin-invite.test.ts
+        run: npx vitest run tests/unit/edge-admin-invite.test.ts tests/unit/edge-device-auth.test.ts
       - uses: denoland/setup-deno@v2
         with: { deno-version: v2.x }
       - name: Type check (Deno)
-        working-directory: supabase/functions/admin-invite-user
-        run: deno check --no-lock index.ts
+        run: |
+          (cd supabase/functions/admin-invite-user && deno check --no-lock index.ts)
+          (cd supabase/functions/device-auth && deno check --no-lock index.ts)
 
   deploy:
     needs: check
@@ -53,12 +59,12 @@ jobs:
         if: inputs.set_secrets != 'no'
         run: supabase secrets set --yes ALLOWED_ORIGIN="$SITE_ORIGIN" ALLOWED_REDIRECT_PREFIX="$SITE_ORIGIN/${{ github.event.repository.name }}/" --project-ref "$PROJECT_REF"
       - name: Deploy
-        run: supabase functions deploy admin-invite-user --yes --project-ref "$PROJECT_REF"
+        run: supabase functions deploy "${{ inputs.function }}" --yes --project-ref "$PROJECT_REF"
       - name: Smoke test (ต้องปฏิเสธคำขอที่ไม่มี JWT และ origin อื่น)
         run: |
-          U="https://$PROJECT_REF.supabase.co/functions/v1/admin-invite-user"
+          U="https://$PROJECT_REF.supabase.co/functions/v1/${{ inputs.function }}"
           a=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "origin: $SITE_ORIGIN" "$U")
           b=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "origin: https://evil.example" "$U")
           echo "ไม่มี JWT → $a (คาด 401) · origin อื่น → $b (คาด 401/403)"
-          { echo "### Edge Function"; echo "- ไม่มี JWT → HTTP $a (คาด 401)"; echo "- origin อื่น → HTTP $b (คาด 401/403)"; } >> "$GITHUB_STEP_SUMMARY"
+          { echo "### Edge Function ${{ inputs.function }}"; echo "- ไม่มี JWT → HTTP $a (คาด 401)"; echo "- origin อื่น → HTTP $b (คาด 401/403)"; } >> "$GITHUB_STEP_SUMMARY"
           [ "$a" = "401" ] && { [ "$b" = "401" ] || [ "$b" = "403" ]; }

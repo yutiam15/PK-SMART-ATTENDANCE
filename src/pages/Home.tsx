@@ -9,10 +9,15 @@ import { thaiDateLong, thaiTime, thaiTimeShort } from '../lib/thaiDate';
 import { EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPES, WORK_TYPE_LABEL } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapView, type MapOffice } from '../components/MapView';
+import { deviceStatus, verifyForAttendance } from '../lib/device';
 
 type Phase = 'idle' | 'locating' | 'sending' | 'done' | 'error' | 'unknown';
 type EventType = 'CHECK_IN' | 'CHECK_OUT';
 const NEEDS_FORM = new Set(['WORK_TYPE_REQUIRED', 'WORK_DETAIL_REQUIRED', 'OUTSIDE_REASON_REQUIRED']);
+// รหัสปฏิเสธจากการตรวจอุปกรณ์ (คำสั่ง 029/2569) → แสดงทางเลือก: จัดการอุปกรณ์ / ยื่นคำขอลงเวลาด้วยเหตุจำเป็น
+const DEVICE_CODES = new Set(['DEVICE_NOT_VERIFIED', 'NO_ACTIVE_DEVICE', 'UNREGISTERED_DEVICE', 'DEVICE_OWNED_BY_OTHER', 'DEVICE_PENDING', 'DEVICE_REVOKED',
+  'DEVICE_REJECTED', 'DEVICE_SIGNATURE_INVALID', 'CREDENTIAL_MISMATCH', 'USER_NOT_VERIFIED', 'WEBAUTHN_CANCELLED', 'SERVER_ERROR', 'DEVICE_SERVICE_UNAVAILABLE',
+  'CHALLENGE_INVALID', 'SIGN_COUNT_REPLAY', 'UNSUPPORTED_DEVICE']);
 
 export function Home() {
   const { status, refresh } = useAuth();
@@ -31,6 +36,9 @@ export function Home() {
   const [placeName, setPlaceName] = useState<string | null>(null);
   const [now, setNow] = useState(Date.now());
   const pending = useRef<{ key: string; type: EventType; reading: Reading } | null>(null);
+  const [deviceMode, setDeviceMode] = useState<string>('UNKNOWN');
+  const verifiedKey = useRef<string | null>(null);
+  useEffect(() => { deviceStatus().then((r) => setDeviceMode(r.ok && r.mode ? r.mode : 'UNKNOWN')).catch(() => setDeviceMode('UNKNOWN')); }, []);
 
   // นาฬิกาอ้างอิงเวลาเซิร์ฟเวอร์ (แสดงผลเท่านั้น — เวลาทางการกำหนดโดย Backend)
   const offset = useMemo(() => (status ? new Date(status.server_time).getTime() - Date.now() : 0), [status?.server_time]);
@@ -50,6 +58,17 @@ export function Home() {
   const needsDetail = WORK_TYPES.find((w) => w.value === workType)?.needsDetail;
 
   async function send(type: EventType, reading: Reading, key: string) {
+    // ยืนยันโทรศัพท์ที่ลงทะเบียน + ปลดล็อกเครื่อง → Server ออกบัตรผ่านใช้ครั้งเดียว (ฐานข้อมูลตรวจบัตรผ่านเองเมื่อโหมด ENFORCE)
+    if (deviceMode !== 'OFF' && verifiedKey.current !== key && status) {
+      setPhase('sending'); setProgress('กำลังยืนยันโทรศัพท์และตัวตน — กรุณาปลดล็อกเครื่อง (ลายนิ้วมือ/ใบหน้า/รหัสเครื่อง)…');
+      const v = await verifyForAttendance(status.profile.id, type).catch((e) => ({ ok: false, code: 'DEVICE_SERVICE_UNAVAILABLE', message: e instanceof Error ? e.message : String(e) }));
+      if (v.ok) verifiedKey.current = key;
+      else if (deviceMode === 'ENFORCE') {
+        pending.current = null;
+        setPhase('error'); setMessage({ kind: 'error', code: v.code === 'UNSUPPORTED' ? 'UNSUPPORTED_DEVICE' : v.code, text: `ยืนยันโทรศัพท์ไม่ผ่าน: ${v.message ?? v.code}` });
+        return;
+      } // โหมดเฝ้าระวัง/ไม่ทราบโหมด: ส่งต่อ — ฐานข้อมูลตัดสินและบันทึกเหตุการณ์เอง
+    }
     setPhase('sending'); setProgress('กำลังส่งข้อมูลไปยังเซิร์ฟเวอร์เพื่อตรวจสอบและบันทึก…');
     try {
       const r = await recordAttendance({
@@ -80,7 +99,8 @@ export function Home() {
         setMessage({ kind: 'warn', text: 'เครือข่ายขัดข้องระหว่างบันทึก — ยังไม่ทราบผลการบันทึก กรุณากด "ส่งอีกครั้ง" (ระบบจะไม่บันทึกซ้ำ) หรือตรวจสอบในประวัติ' });
       } else {
         pending.current = null;
-        setPhase('error'); setMessage({ kind: 'error', text: e instanceof Error ? e.message : String(e) });
+        const text = e instanceof Error ? e.message : String(e);
+        setPhase('error'); setMessage({ kind: 'error', text, code: /DEVICE_NOT_VERIFIED/.test(text) ? 'DEVICE_NOT_VERIFIED' : undefined });
       }
     }
   }
@@ -197,6 +217,10 @@ export function Home() {
               {message.code && ['ACCURACY_TOO_LOW', 'TIMEOUT', 'POSITION_UNAVAILABLE', 'PERMISSION_DENIED', 'UNSUPPORTED', 'STALE', 'POSITION_STALE', 'LOCATION_UNAVAILABLE'].includes(message.code) && (
                 <Link className="btn small secondary" to="/corrections?type=GPS_UNAVAILABLE">ยื่นคำขอลงเวลาด้วยเหตุจำเป็น</Link>
               )}
+              {message.code && DEVICE_CODES.has(message.code) && <>
+                <Link className="btn small" to="/devices">อุปกรณ์ของฉัน</Link>
+                <Link className="btn small secondary" to="/corrections">ยื่นคำขอลงเวลาด้วยเหตุจำเป็น</Link>
+              </>}
             </div>
           </div>
         )}
