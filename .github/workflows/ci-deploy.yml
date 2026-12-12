@@ -145,3 +145,4 @@ jobs:
           for i in $(seq 30); do curl -s "$SITE/version.json?n=$i" | grep -q "\"version\":\"$EXPECT_VERSION\"" && break; sleep 20; done
           bash scripts/prod-smoke.sh | tee smoke.txt
           { echo '### Production smoke test'; echo '```'; cat smoke.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          grep -q '· FAIL 0$' smoke.txt || { echo "::error::Production smoke test มีรายการ FAIL"; exit 1; }
