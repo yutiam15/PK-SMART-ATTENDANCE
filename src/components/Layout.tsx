@@ -8,6 +8,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, onUpdateAvailable } from '../lib/pwa';
 import { InstallBar } from './InstallApp';
 import { sb } from '../lib/supabase';
+import { deviceStatus } from '../lib/device';
 
 export function Header() {
   const { status } = useAuth();
@@ -69,6 +70,12 @@ export function Nav() {
     sb().from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'PENDING').neq('user_id', me)
       .then(({ count }) => setPendingLeave(count ?? 0));
   }, [director, me, loc.pathname]);
+  const approver = director || hasRole('SYSTEM_ADMIN');
+  const [pendingDevices, setPendingDevices] = useState(0);
+  useEffect(() => {
+    if (!approver || !me) return;
+    deviceStatus().then((r) => setPendingDevices(r.ok ? r.pending_approvals ?? 0 : 0)).catch(() => setPendingDevices(0));
+  }, [approver, me, loc.pathname === '/devices']);
   const items: [string, string, boolean][] = [
     ['/', 'ลงเวลา', true],
     ['/history', 'ประวัติของฉัน', true],
@@ -79,6 +86,7 @@ export function Nav() {
     ['/reports', 'รายงาน', true],
     ['/hr', 'วันหยุด/ลา/ภารกิจ', hasRole('HR_OFFICER') || hasRole('SYSTEM_ADMIN')],
     ['/admin', 'ตั้งค่าระบบ', hasRole('SYSTEM_ADMIN') || hasRole('DIRECTOR')],
+    ['/devices', 'อุปกรณ์', true],
     ['/account', 'บัญชีของฉัน', true],
   ];
   return (
@@ -86,6 +94,7 @@ export function Nav() {
       {items.filter((i) => i[2]).map(([to, text]) => (
         <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
           {text}{to === '/leave' && pendingLeave > 0 && <span className="nav-count" aria-label={`รอพิจารณา ${pendingLeave} ใบ`}>{pendingLeave}</span>}
+          {to === '/devices' && pendingDevices > 0 && <span className="nav-count" aria-label={`อุปกรณ์รออนุมัติ ${pendingDevices}`}>{pendingDevices}</span>}
         </NavLink>
       ))}
     </nav>

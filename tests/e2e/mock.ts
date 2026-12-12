@@ -1,5 +1,7 @@
 // Mock ของ Supabase HTTP API สำหรับ E2E (ทดสอบพฤติกรรมหน้าจอ) — ตรรกะ Backend ทดสอบจริงใน tests/integration
 import type { Page, Route } from '@playwright/test';
+import { makeHandler } from '../../supabase/functions/device-auth/handler.ts';
+import { consumePass, memoryStore, type MemState } from '../support/deviceAuth.ts';
 
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
 export const fakeJwt = (sub: string) => `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, role: 'authenticated', aal: 'aal1', exp: Math.floor(Date.now() / 1000) + 3600 })}.sig`;
@@ -8,9 +10,12 @@ export const USERS: Record<string, { id: string; password: string; roles: string
   'staff1@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000004', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'สมชาย' },
   'director@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000002', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'DIRECTOR'], first: 'ผู้อำนวยการ' },
   'admin@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000008', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'SYSTEM_ADMIN'], first: 'ผู้ดูแล' },
+  'staff2@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000005', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'สมหญิง' },
   'hr@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000003', password: 'Demo-Pass-2026', roles: ['EMPLOYEE', 'HR_OFFICER'], first: 'เจ้าหน้าที่' },
   'suspended@demo.pksa.invalid': { id: '00000000-0000-4000-a000-000000000006', password: 'Demo-Pass-2026', roles: ['EMPLOYEE'], first: 'มานะ', status: 'SUSPENDED' },
 };
+
+export const DEVICE_ORIGIN = 'http://localhost:4173';
 
 export interface MockState {
   user?: (typeof USERS)[string] & { email: string };
@@ -25,6 +30,8 @@ export interface MockState {
   groups?: any[];
   profileCalls: any[];
   privacyAck: boolean;
+  /** สถานะ device-auth ร่วมกันระหว่างหลายเบราว์เซอร์/หลายเครื่องในการทดสอบเดียว (handler จริง + ที่เก็บในหน่วยความจำ) */
+  device?: MemState;
 }
 
 export function eventFor(body: any, over: Record<string, any> = {}) {
@@ -79,6 +86,14 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       const body = req.postDataJSON();
       st.recordCalls.push(body);
       if (st.recordHandler) return st.recordHandler(body, route);
+      if (st.device) { // จำลอง Trigger device_guard.require_device_pass
+        const org = st.device.profiles[0]?.organization_id ?? '';
+        const mode = st.device.mode[org] ?? 'OFF';
+        if (mode !== 'OFF' && !consumePass(st.device, st.user!.id, body.p_event_type)) {
+          if (mode === 'ENFORCE') return json(403, { code: '42501', message: 'DEVICE_NOT_VERIFIED: ต้องยืนยันอุปกรณ์ที่ลงทะเบียนไว้ก่อนลงเวลา', details: null, hint: null });
+          st.device.events.push({ organization_id: org, user_id: st.user!.id, event_type: 'NO_DEVICE_PASS', result: 'INFO' });
+        }
+      }
       const ev = eventFor(body);
       st.today = [...st.today, ev];
       return json(200, { ok: true, code: 'RECORDED', message: 'บันทึกเวลาเรียบร้อย', event: ev });
@@ -107,6 +122,11 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         work_type: 'OFFICE', approval_status: 'NOT_REQUIRED', office: { name: 'สำนักงานสาธิต (สมมติ)', latitude: 14.8907, longitude: 100.4025, radius_m: 150 } } });
     }
     if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: [] });
+    if (p === '/functions/v1/device-auth' && st.device) {
+      const h = makeHandler({ env: (k) => (k === 'ALLOWED_ORIGIN' ? DEVICE_ORIGIN : undefined), verifyJwt: async () => st.user?.id ?? null, store: memoryStore(st.device) });
+      const res = await h(new Request(req.url(), { method: req.method(), headers: { ...req.headers(), origin: req.headers().origin ?? DEVICE_ORIGIN }, body: req.method() === 'POST' ? req.postData() : undefined }));
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: await res.text() });
+    }
     if (p === '/functions/v1/admin-invite-user') {
       const body = req.postDataJSON();
       st.inviteCalls.push(body);

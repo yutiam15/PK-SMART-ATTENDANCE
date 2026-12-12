@@ -60,7 +60,16 @@ test.describe('Service Worker และ Cache หลังเข้าสู่�
     // ที่เก็บในเบราว์เซอร์: มีเฉพาะ session ของ Supabase Auth — ไม่มีพิกัด/เลขอ้างอิง/รายชื่อ
     const stored = JSON.stringify([snap.ls, snap.ss]);
     expect(stored).not.toMatch(/14\.9213|100\.3529|PKSA-2026|สมหญิง|มานะ|ปิติ/);
-    expect(snap.idb).toEqual([]);
+    // คำสั่ง 029: อนุญาตเฉพาะ IndexedDB 'pksa-device' ที่เก็บกุญแจประจำเครื่องชนิดคัดลอกออกไม่ได้ (ไม่มีข้อมูลบุคคล/พิกัด)
+    expect(snap.idb.filter((n: string) => n !== 'pksa-device')).toEqual([]);
+    if (snap.idb.includes('pksa-device')) {
+      const content = await page.evaluate(() => new Promise<unknown>((ok) => {
+        const r = indexedDB.open('pksa-device', 1);
+        r.onsuccess = () => { const all = r.result.transaction('keys').objectStore('keys').getAll(); all.onsuccess = () => ok((all.result as { privateKey?: CryptoKey }[]).map((v) => ({ fields: Object.keys(v).sort(), privExtractable: v.privateKey?.extractable }))); };
+        r.onerror = () => ok('ERR');
+      }));
+      expect(Array.isArray(content) ? content.every((c: { fields: string[]; privExtractable: boolean }) => c.fields.every((f) => ['privateKey', 'spki', 'created'].includes(f)) && c.privExtractable === false) : false).toBe(true);
+    }
     test.info().attach('cache-entries.json', { body: JSON.stringify(snap.entries, null, 2), contentType: 'application/json' });
     test.info().attach('storage-keys.json', { body: JSON.stringify({ localStorage: snap.ls.map(([k]) => k), sessionStorage: snap.ss.map(([k]) => k), indexedDB: snap.idb }), contentType: 'application/json' });
   });

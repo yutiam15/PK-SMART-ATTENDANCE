@@ -1,0 +1,167 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useAuth } from '../lib/session';
+import { deviceApi, deviceStatus, deviceSupport, registerThisDevice, type DeviceResult, type DeviceStatus } from '../lib/device';
+import { thaiDateTime } from '../lib/thaiDate';
+
+const MODE_TEXT: Record<string, [string, string]> = {
+  OFF: ['ปิด', 'ยังไม่ตรวจอุปกรณ์ — ลงเวลาได้ตามเดิม'],
+  MONITOR: ['เฝ้าระวัง', 'ตรวจอุปกรณ์และบันทึกความผิดปกติ แต่ยังไม่ปฏิเสธการลงเวลา (ใช้ช่วงลงทะเบียนเครื่อง)'],
+  ENFORCE: ['บังคับใช้', 'ลงเวลาได้เฉพาะจากโทรศัพท์ที่อนุมัติแล้ว + ปลดล็อกเครื่องยืนยันตัวตน'],
+};
+const STATUS_TEXT: Record<string, [string, string]> = {
+  ACTIVE: ['ใช้งานได้', 'success'], PENDING: ['รออนุมัติ', 'warning'], REJECTED: ['ไม่อนุมัติ', 'danger'], REVOKED: ['ยกเลิก/ระงับแล้ว', 'neutral'],
+};
+const EVENT_TEXT: Record<string, string> = {
+  ACCOUNT_SWITCH_BLOCKED: 'สลับบัญชีบนเครื่องของผู้อื่น (ปฏิเสธ)', ACCOUNT_SWITCH_SEEN: 'เข้าสู่ระบบบนเครื่องของผู้อื่น',
+  DEVICE_OWNED_BY_OTHER: 'ลงทะเบียนเครื่องของผู้อื่น (ปฏิเสธ)', UNREGISTERED_DEVICE: 'ลงเวลาจากเครื่อง/เบราว์เซอร์ที่ไม่ได้ลงทะเบียน',
+  DEVICE_SIGNATURE_INVALID: 'ลายมือชื่อเครื่องไม่ถูกต้อง (อาจคัดลอกข้อมูล)', CHECK_SIGN_COUNT_REPLAY: 'Passkey อาจถูกโคลน',
+  CHALLENGE_INVALID: 'ส่งคำขอยืนยันซ้ำ/หมดอายุ', NO_DEVICE_PASS: 'ลงเวลาโดยไม่ผ่านการตรวจ (โหมดเฝ้าระวัง)',
+  DEVICE_CHECK_PASSED: 'ยืนยันอุปกรณ์ผ่าน', DEVICE_REGISTER_REQUESTED: 'ขอลงทะเบียนเครื่อง', DEVICE_CHANGE_REQUESTED: 'ขอเปลี่ยนเครื่อง',
+  DEVICE_APPROVED: 'อนุมัติเครื่อง', DEVICE_CHANGE_APPROVED: 'อนุมัติเปลี่ยนเครื่อง', DEVICE_REJECTED: 'ไม่อนุมัติเครื่อง',
+  DEVICE_REVOKED: 'ระงับเครื่อง', DEVICE_REPORTED_LOST: 'แจ้งเครื่องสูญหาย', MODE_CHANGED: 'เปลี่ยนโหมด', NO_ACTIVE_DEVICE: 'ไม่มีเครื่องที่อนุมัติ',
+  DEVICE_PENDING: 'ใช้เครื่องที่รออนุมัติ', DEVICE_REVOKED_USE: 'ใช้เครื่องที่ถูกระงับ', CREDENTIAL_MISMATCH: 'Passkey ไม่ตรง',
+};
+const SUSPICIOUS = new Set(['ACCOUNT_SWITCH_BLOCKED', 'ACCOUNT_SWITCH_SEEN', 'DEVICE_OWNED_BY_OTHER', 'UNREGISTERED_DEVICE', 'DEVICE_SIGNATURE_INVALID',
+  'CHECK_SIGN_COUNT_REPLAY', 'CHALLENGE_INVALID', 'NO_DEVICE_PASS', 'CREDENTIAL_MISMATCH', 'DEVICE_REVOKED', 'DEVICE_PENDING']);
+const Badge = ({ s }: { s: string }) => <span className={`badge tone-${STATUS_TEXT[s]?.[1] ?? 'neutral'}`}>{STATUS_TEXT[s]?.[0] ?? s}</span>;
+
+export function Devices() {
+  const { status } = useAuth();
+  const me = status?.profile.id ?? '';
+  const [st, setSt] = useState<DeviceStatus | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [label, setLabel] = useState('');
+  const [tick, setTick] = useState(0);
+  const support = deviceSupport();
+
+  useEffect(() => { deviceStatus().then(setSt); }, [tick]);
+  const show = (r: DeviceResult, okText?: string) => { setMsg({ ok: r.ok, t: (r.ok ? okText ?? r.message : r.message) ?? (r.ok ? 'สำเร็จ' : 'ไม่สำเร็จ') }); setTick((x) => x + 1); };
+
+  const active = st?.devices?.find((d) => d.status === 'ACTIVE');
+  const pending = st?.devices?.find((d) => d.status === 'PENDING');
+  const thisText: Record<string, string> = {
+    ACTIVE: 'เครื่องนี้คือโทรศัพท์ที่ลงทะเบียนของท่าน ✔', PENDING: 'เครื่องนี้รอผู้มีอำนาจอนุมัติ', REVOKED: 'เครื่องนี้ถูกยกเลิก/ระงับแล้ว',
+    REJECTED: 'คำขอของเครื่องนี้ไม่ได้รับอนุมัติ', OTHER_USER: 'เครื่องนี้ลงทะเบียนกับบุคลากรอื่นแล้ว — ใช้ลงเวลาของท่านไม่ได้',
+    UNKNOWN: 'เครื่อง/เบราว์เซอร์นี้ยังไม่ได้ลงทะเบียน',
+  };
+
+  async function register() {
+    setBusy(true); setMsg(null);
+    const r = await registerThisDevice(me, label || 'โทรศัพท์ของฉัน');
+    setBusy(false); show(r);
+  }
+
+  return (
+    <>
+      <section className="card">
+        <h1>อุปกรณ์ลงเวลาของฉัน</h1>
+        {msg && <div className={`alert ${msg.ok ? 'ok' : 'error'}`} role="status">{msg.t}</div>}
+        {!st ? <p className="hint">กำลังตรวจสอบ…</p> : !st.ok ? <div className="alert warn">{st.message}</div> : <>
+          <p>โหมดของหน่วยงาน: <b>{MODE_TEXT[st.mode ?? 'OFF']?.[0]}</b> — <span className="hint">{MODE_TEXT[st.mode ?? 'OFF']?.[1]}</span></p>
+          <div className={`alert ${st.this_device === 'ACTIVE' ? 'ok' : st.this_device === 'OTHER_USER' ? 'error' : 'info'}`} role="note" aria-label="สถานะเครื่องนี้">{thisText[st.this_device ?? 'UNKNOWN']}</div>
+          {active && <p>โทรศัพท์ที่ใช้งาน: <b>{active.label ?? 'โทรศัพท์'}</b> <Badge s="ACTIVE" /> <span className="hint">รหัสอ้างอิง {active.device_ref}</span></p>}
+          {pending && <p>คำขอรออนุมัติ: <b>{pending.label ?? 'โทรศัพท์'}</b> <Badge s="PENDING" /> <span className="hint">{pending.replaces_device_id ? '(ขอเปลี่ยนเครื่อง — เครื่องเดิมใช้ได้จนกว่าจะอนุมัติ)' : ''}</span>
+            <button className="btn small secondary" onClick={async () => show(await deviceApi('cancel-pending'))}>ยกเลิกคำขอ</button></p>}
+          {!support.ok && <div className="alert warn">{support.reason}</div>}
+          {support.ok && st.this_device !== 'ACTIVE' && st.this_device !== 'PENDING' && st.this_device !== 'OTHER_USER' && (
+            <div>
+              <h2>{active ? 'ขอเปลี่ยนเป็นเครื่องนี้' : 'ลงทะเบียนเครื่องนี้'}</h2>
+              <ol className="hint">
+                <li>ใช้โทรศัพท์ของท่านเอง และเปิดจากแอปที่ติดตั้งบนหน้าจอหลัก (ใช้แอปเดียวกันทุกครั้ง)</li>
+                <li>เมื่อกดปุ่ม โทรศัพท์จะขอให้ปลดล็อก (ลายนิ้วมือ ใบหน้า หรือรหัสเครื่อง) — ข้อมูลชีวมิติไม่ถูกส่งมาที่ระบบ</li>
+                <li>รอผู้อำนวยการ/ผู้ดูแลระบบอนุมัติ {active ? '— เมื่ออนุมัติแล้วเครื่องเดิมจะถูกยกเลิกอัตโนมัติ' : ''}</li>
+              </ol>
+              <input placeholder="ชื่อเรียกเครื่อง เช่น Samsung A54" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} aria-label="ชื่อเรียกเครื่อง" />
+              <button className="btn" style={{ marginTop: 8 }} disabled={busy} onClick={register}>{busy ? 'กำลังลงทะเบียน…' : active ? 'ขอเปลี่ยนเป็นเครื่องนี้' : 'ลงทะเบียนเครื่องนี้'}</button>
+            </div>
+          )}
+          {active && <p style={{ marginTop: 12 }}>
+            <button className="btn small danger" onClick={async () => { if (window.confirm('ระงับโทรศัพท์เครื่องเดิมทันที? (ใช้เมื่อเครื่องหาย/เสีย — ต้องลงทะเบียนเครื่องใหม่และรออนุมัติ)')) show(await deviceApi('report-lost')); }}>แจ้งเครื่องหาย/เสีย (ระงับทันที)</button>
+          </p>}
+          <p className="hint">หากลงเวลาไม่ได้เพราะเครื่องหาย เสีย หรือระบบขัดข้อง ให้ยื่น “คำขอลงเวลาด้วยเหตุจำเป็น” ที่เมนูคำขอแก้ไข (ผู้อำนวยการพิจารณาและตรวจสอบย้อนหลังได้)</p>
+        </>}
+      </section>
+      {st?.approver && <DeviceAdmin me={me} refresh={tick} onChange={() => setTick((x) => x + 1)} />}
+    </>
+  );
+}
+
+interface AdminData extends DeviceResult {
+  mode: string; me: string;
+  devices: { id: string; user_id: string; status: string; label: string | null; platform: string | null; device_ref: string; backup_eligible: boolean; requested_at: string; replaces_device_id: string | null; revoke_reason: string | null; last_used_at: string | null }[];
+  events: { user_id: string | null; related_user_id?: string | null; event_type: string; result: string; reason?: string | null; device_ref?: string | null; created_at: string }[];
+  people: { id: string; first_name: string; last_name: string }[];
+}
+function DeviceAdmin({ me, refresh, onChange }: { me: string; refresh: number; onChange: () => void }) {
+  const [d, setD] = useState<AdminData | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [onlySuspicious, setOnlySuspicious] = useState(true);
+  const [tick, setTick] = useState(0);
+  useEffect(() => { deviceApi<AdminData>('admin-list', { days: 30 }).then(setD); }, [tick, refresh]);
+  const who = (id?: string | null) => { const p = d?.people.find((x) => x.id === id); return p ? `${p.first_name} ${p.last_name}` : '–'; };
+  const act = async (action: string, body: Record<string, unknown>) => { const r = await deviceApi(action, body); setMsg({ ok: r.ok, t: r.message ?? (r.ok ? 'สำเร็จ' : 'ไม่สำเร็จ') }); setTick((x) => x + 1); onChange(); };
+  const summary = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const e of d?.events ?? []) if (SUSPICIOUS.has(e.event_type)) m.set(e.event_type, (m.get(e.event_type) ?? 0) + 1);
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  }, [d]);
+  if (!d) return null;
+  if (!d.ok) return <section className="card"><div className="alert error">{d.message}</div></section>;
+  const pending = d.devices.filter((x) => x.status === 'PENDING');
+  const active = d.devices.filter((x) => x.status === 'ACTIVE');
+  const enrolled = new Set(active.map((x) => x.user_id));
+  const events = onlySuspicious ? d.events.filter((e) => SUSPICIOUS.has(e.event_type)) : d.events;
+  return (
+    <>
+      <section className="card">
+        <h1>อนุมัติอุปกรณ์ {pending.length > 0 && <span className="badge tone-warning">{pending.length} คำขอ</span>}</h1>
+        {msg && <div className={`alert ${msg.ok ? 'ok' : 'error'}`} role="status">{msg.t}</div>}
+        <p className="hint">ควรอนุมัติเมื่อเห็นบุคลากรถือโทรศัพท์ของตนเองต่อหน้า (ระบบระบุ “ตัวเครื่อง” จริงไม่ได้ 100% ผ่านเว็บแอป)</p>
+        {pending.length === 0 ? <p className="hint">ไม่มีคำขอรออนุมัติ</p> : pending.map((x) => (
+          <div key={x.id} className="card" role="group" aria-label={`คำขออุปกรณ์ของ ${who(x.user_id)}`} style={{ margin: '8px 0', padding: 12 }}>
+            <b>{who(x.user_id)}</b> · {x.label ?? 'โทรศัพท์'} ({x.platform ?? '–'}) · รหัส {x.device_ref} · {thaiDateTime(x.requested_at)}
+            {x.replaces_device_id && <div className="hint">ขอเปลี่ยนเครื่อง — อนุมัติแล้วเครื่องเดิมจะถูกยกเลิก</div>}
+            {x.backup_eligible && <div className="hint">Passkey ชนิดซิงก์ข้ามอุปกรณ์ได้ (ระบบใช้กุญแจประจำเครื่องผูกตัวเครื่องแทน)</div>}
+            <div className="row" style={{ marginTop: 8 }}>
+              <button className="btn" disabled={x.user_id === me} onClick={() => act('decide', { device_id: x.id, approve: true })}>อนุมัติ</button>
+              <button className="btn danger" disabled={x.user_id === me} onClick={() => act('decide', { device_id: x.id, approve: false })}>ไม่อนุมัติ</button>
+              {x.user_id === me && <span className="hint">อนุมัติของตนเองไม่ได้</span>}
+            </div>
+          </div>
+        ))}
+      </section>
+
+      <section className="card">
+        <h2>โหมดการบังคับใช้</h2>
+        <div className="row">
+          {(['OFF', 'MONITOR', 'ENFORCE'] as const).map((m) => (
+            <button key={m} className={`btn small ${d.mode === m ? '' : 'secondary'}`} aria-pressed={d.mode === m}
+              onClick={() => { if (d.mode !== m && window.confirm(`เปลี่ยนเป็นโหมด "${MODE_TEXT[m][0]}"?\n${MODE_TEXT[m][1]}`)) void act('set-mode', { mode: m }); }}>{MODE_TEXT[m][0]}</button>
+          ))}
+        </div>
+        <p className="hint">{MODE_TEXT[d.mode]?.[1]} · ลงทะเบียนแล้ว {enrolled.size}/{d.people.length} คน — แนะนำให้เปิด “บังคับใช้” เมื่อทุกคนลงทะเบียนครบ</p>
+      </section>
+
+      <section className="card">
+        <h2>อุปกรณ์ที่ใช้งาน ({active.length})</h2>
+        <div className="table-wrap"><table aria-label="อุปกรณ์ที่ใช้งาน"><thead><tr><th>บุคลากร</th><th>เครื่อง</th><th>รหัส</th><th>ใช้ล่าสุด</th><th></th></tr></thead><tbody>
+          {active.map((x) => <tr key={x.id}><td>{who(x.user_id)}</td><td>{x.label ?? '–'} ({x.platform ?? '–'})</td><td>{x.device_ref}</td><td>{x.last_used_at ? thaiDateTime(x.last_used_at) : '–'}</td>
+            <td><button className="btn small secondary" onClick={() => { if (window.confirm(`ระงับอุปกรณ์ของ ${who(x.user_id)} ทันที?`)) void act('revoke', { device_id: x.id, reason: 'ADMIN' }); }}>ระงับ</button></td></tr>)}
+        </tbody></table></div>
+        <p className="hint">ยังไม่ลงทะเบียน: {d.people.filter((p) => !enrolled.has(p.id)).map((p) => `${p.first_name} ${p.last_name}`).join(', ') || 'ไม่มี'}</p>
+      </section>
+
+      <section className="card">
+        <h2>รายงานความผิดปกติ (30 วัน)</h2>
+        {summary.length === 0 ? <p className="hint">ไม่พบความผิดปกติ</p> : <ul>{summary.map(([k, n]) => <li key={k}>{EVENT_TEXT[k] ?? k}: <b>{n}</b> ครั้ง</li>)}</ul>}
+        <label className="row" style={{ fontWeight: 400 }}><input type="checkbox" style={{ width: 22, minHeight: 22, flex: '0 0 auto' }} checked={onlySuspicious} onChange={(e) => setOnlySuspicious(e.target.checked)} /> แสดงเฉพาะเหตุผิดปกติ</label>
+        <div className="table-wrap"><table aria-label="บันทึกเหตุการณ์อุปกรณ์"><thead><tr><th>เวลา</th><th>บุคลากร</th><th>เหตุการณ์</th><th>ผล</th><th>เกี่ยวข้องกับ</th><th>รายละเอียด</th></tr></thead><tbody>
+          {events.slice(0, 300).map((e, i) => <tr key={i}><td>{thaiDateTime(e.created_at)}</td><td>{who(e.user_id)}</td><td>{EVENT_TEXT[e.event_type] ?? e.event_type}</td>
+            <td><span className={`badge tone-${e.result === 'DENY' ? 'danger' : e.result === 'ALLOW' ? 'success' : 'neutral'}`}>{e.result}</span></td>
+            <td>{e.related_user_id ? who(e.related_user_id) : '–'}</td><td className="hint">{e.reason ?? ''}{e.device_ref ? ` · ${e.device_ref}` : ''}</td></tr>)}
+        </tbody></table></div>
+      </section>
+    </>
+  );
+}
