@@ -21,6 +21,7 @@ export interface MockState {
   inviteCalls: any[];
   profiles?: any[];
   leaves: any[];
+  requests: any[];
   groups?: any[];
   profileCalls: any[];
   privacyAck: boolean;
@@ -37,7 +38,7 @@ export function eventFor(body: any, over: Record<string, any> = {}) {
 }
 
 export async function installMock(page: Page, opts: Partial<MockState> = {}) {
-  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], profileCalls: [], privacyAck: true, ...opts };
+  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], requests: [], profileCalls: [], privacyAck: true, ...opts };
   await page.route('https://*.tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://e2e-mock.supabase.co/**', async (route) => {
@@ -139,6 +140,29 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       if (req.method() === 'DELETE') { const id = url.searchParams.get('id')?.replace(/^eq\./, ''); st.leaves = st.leaves.filter((r) => r.id !== id); return route.fulfill({ status: 204 }); }
       const uid = url.searchParams.get('user_id')?.replace(/^eq\./, '');
       return json(200, uid ? st.leaves.filter((r) => r.user_id === uid) : st.leaves);
+    }
+    if (p === '/rest/v1/leave_requests') {
+      const eq = (k: string) => { const v = url.searchParams.get(k); return v?.startsWith('eq.') ? v.slice(3) : undefined; };
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        st.requests.push({ id: `rq${st.requests.length + 1}`, user_id: st.user!.id, status: 'PENDING', decided_by: null, decided_at: null, decision_note: null, contact: null, created_at: new Date().toISOString(), ...body });
+        return route.fulfill({ status: 201 });
+      }
+      if (req.method() === 'PATCH') {
+        const body = req.postDataJSON();
+        const hit = st.requests.filter((r) => r.id === eq('id') && (!eq('status') || r.status === eq('status')));
+        hit.forEach((r) => Object.assign(r, body));
+        return json(200, hit.map((r) => ({ id: r.id })));
+      }
+      let rows = st.requests;
+      if (eq('user_id')) rows = rows.filter((r) => r.user_id === eq('user_id'));
+      const neq = url.searchParams.get('user_id')?.startsWith('neq.') ? url.searchParams.get('user_id')!.slice(4) : null;
+      if (neq) rows = rows.filter((r) => r.user_id !== neq);
+      if (req.method() === 'HEAD') {
+        const n = rows.filter((r) => !eq('status') || r.status === eq('status')).length;
+        return route.fulfill({ status: 200, headers: { 'content-range': `*/${n}`, 'access-control-expose-headers': 'content-range' } });
+      }
+      return json(200, rows);
     }
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});

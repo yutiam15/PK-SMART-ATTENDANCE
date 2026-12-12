@@ -156,7 +156,7 @@ with exp_v101(sig, md5) as (values
          not exists (select 1 from live where sig in ('public.admin_save_office(p_office_code text, p_name text, p_latitude double precision, p_longitude double precision, p_radius_m integer, p_boundary_geojson jsonb, p_effective_from date)', 'public.confirm_office(p_id uuid)')), ''
   union all select 'P03', 'RLS เปิดครบทุกตาราง',
          not exists (select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind='r' and not c.relrowsecurity and c.relname <> 'spatial_ref_sys'), ''
-  union all select 'P04', 'จำนวน Policy = 34', (select count(*) from pg_policies where schemaname='public') = 34, (select count(*)::text from pg_policies where schemaname='public')
+  union all select 'P04', 'จำนวน Policy ของ v1.0.1 = 34 (ไม่นับตารางใบลาออนไลน์ที่เพิ่มภายหลัง)', (select count(*) from pg_policies where schemaname='public' and tablename <> 'leave_requests') = 34, (select count(*)::text from pg_policies where schemaname='public' and tablename <> 'leave_requests')
   union all select 'P05', 'anon เรียกฟังก์ชันใดไม่ได้', not exists (select 1 from live where has_function_privilege('anon', oid, 'execute')),
          coalesce((select string_agg(sig, ', ') from live where has_function_privilege('anon', oid, 'execute')), '')
   union all select 'P06', 'SECURITY DEFINER ทุกตัวกำหนด search_path',
