@@ -13,6 +13,7 @@ import { Approvals } from './pages/Approvals';
 import { Dashboard } from './pages/Dashboard';
 import { Reports } from './pages/Reports';
 import { Hr } from './pages/Hr';
+import { Leave } from './pages/Leave';
 import { Admin } from './pages/Admin';
 import { Account } from './pages/Account';
 import { Privacy, PrivacyNoticeText } from './pages/Privacy';
@@ -70,6 +71,7 @@ function Routed() {
         <Route path="/" element={<Home />} />
         <Route path="/history" element={<History />} />
         <Route path="/corrections" element={<Corrections />} />
+        <Route path="/leave" element={<Leave />} />
         <Route path="/approvals" element={<Guard when={status.can_approve}><Approvals /></Guard>} />
         <Route path="/dashboard" element={<Guard when={staff}><Dashboard /></Guard>} />
         <Route path="/reports" element={<Reports />} />

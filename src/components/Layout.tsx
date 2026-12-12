@@ -7,6 +7,7 @@ import { appEnv } from '../lib/supabase';
 import { ErrorBoundary } from './ErrorBoundary';
 import { applyUpdate, onUpdateAvailable } from '../lib/pwa';
 import { InstallBar } from './InstallApp';
+import { sb } from '../lib/supabase';
 
 export function Header() {
   const { status } = useAuth();
@@ -59,10 +60,20 @@ function Banners() {
 export function Nav() {
   const { hasRole, status } = useAuth();
   const staff = hasRole('HR_OFFICER') || hasRole('DIRECTOR');
+  const director = hasRole('DIRECTOR');
+  const me = status?.profile.id;
+  const loc = useLocation();
+  const [pendingLeave, setPendingLeave] = useState(0);
+  useEffect(() => {
+    if (!director || !me) return;
+    sb().from('leave_requests').select('id', { count: 'exact', head: true }).eq('status', 'PENDING').neq('user_id', me)
+      .then(({ count }) => setPendingLeave(count ?? 0));
+  }, [director, me, loc.pathname]);
   const items: [string, string, boolean][] = [
     ['/', 'ลงเวลา', true],
     ['/history', 'ประวัติของฉัน', true],
     ['/corrections', 'คำขอแก้ไข', true],
+    ['/leave', 'ใบลา', true],
     ['/approvals', 'อนุมัติ', Boolean(status?.can_approve)],
     ['/dashboard', 'Dashboard', staff],
     ['/reports', 'รายงาน', true],
@@ -73,7 +84,9 @@ export function Nav() {
   return (
     <nav className="nav" aria-label="เมนูหลัก">
       {items.filter((i) => i[2]).map(([to, text]) => (
-        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>{text}</NavLink>
+        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => (isActive ? 'active' : '')}>
+          {text}{to === '/leave' && pendingLeave > 0 && <span className="nav-count" aria-label={`รอพิจารณา ${pendingLeave} ใบ`}>{pendingLeave}</span>}
+        </NavLink>
       ))}
     </nav>
   );

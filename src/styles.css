@@ -147,3 +147,4 @@ tr.selected td { background: rgba(197, 160, 89, 0.15); }
 .map-dialog-box { background: #fff; border-radius: 16px; width: min(760px, 100%); max-height: calc(100dvh - 20px); overflow: auto; padding: 14px 16px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3); }
 .map-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .map-dialog-head h2 { margin: 0; font-size: 1.1rem; }
+.nav-count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--red); color: #fff; font-size: .75rem; font-weight: 700; line-height: 20px; text-align: center; }

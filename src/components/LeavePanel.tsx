@@ -6,12 +6,12 @@ import {
   parseR0703, type ImportRow, type LeaveRecord, type Person,
 } from '../lib/leave';
 
-const nowFy = () => fiscalYear(bangkokDateISO());
+export const nowFy = () => fiscalYear(bangkokDateISO());
 const fyOptions = () => { const f = nowFy(); return [f, f - 1, f - 2]; };
 const cell = (v?: { count: number; days: number }) => (v ? `${v.count} ครั้ง / ${fmtDays(v.days)} วัน` : '–');
 const keyOf = (r: { user_id: string; leave_type: string; start_date: string; end_date: string }) => `${r.user_id}|${r.leave_type}|${r.start_date}|${r.end_date}`;
 
-function FySelect({ fy, setFy }: { fy: number; setFy: (n: number) => void }) {
+export function FySelect({ fy, setFy }: { fy: number; setFy: (n: number) => void }) {
   return (
     <div className="row"><label htmlFor="fy" style={{ flex: '0 0 auto' }}>ปีงบประมาณ</label>
       <select id="fy" value={fy} onChange={(e) => setFy(Number(e.target.value))} style={{ maxWidth: 160 }}>
@@ -190,7 +190,7 @@ export function MyLeave({ userId }: { userId: string }) {
       {rows.length > 0 && <div className="table-wrap"><table aria-label="รายการลาของฉัน"><thead><tr><th>ประเภท</th><th>ช่วงวันที่</th><th>วัน</th></tr></thead><tbody>
         {rows.map((x) => <tr key={x.id}><td>{LEAVE_TYPES[x.leave_type] ?? x.leave_type}</td><td>{workDateThai(x.start_date)}{x.end_date !== x.start_date ? ` – ${workDateThai(x.end_date)}` : ''}</td><td>{fmtDays(leaveDays(x))}</td></tr>)}
       </tbody></table></div>}
-      <p className="hint">ข้อมูลการลาบันทึกโดยเจ้าหน้าที่บุคคล หากไม่ถูกต้องให้แจ้งเจ้าหน้าที่บุคคล</p>
+      <p className="hint">ข้อมูลการลามาจากใบลาที่ผู้อำนวยการอนุมัติ และที่เจ้าหน้าที่บุคคลบันทึก หากไม่ถูกต้องให้แจ้งเจ้าหน้าที่บุคคล</p>
     </section>
   );
 }
