@@ -66,7 +66,7 @@ def build_dbs():
     with tempfile.TemporaryDirectory() as d:
         sh('bash', '-c', f'git -C "{ROOT}" archive {V100_COMMIT} | tar -x -C "{d}"')
         sh('bash', 'scripts/local-db.sh', 'pksa_gen100', cwd=d)
-    return fingerprints('pksa_gen100'), fingerprints('pksa_gen101'), int(psql('pksa_gen101', "select count(*) from pg_policies where schemaname='public'"))
+    return fingerprints('pksa_gen100'), fingerprints('pksa_gen101'), int(psql('pksa_gen101', "select count(*) from pg_policies where schemaname='public' and tablename <> 'leave_requests'"))
 
 
 def security(db):
