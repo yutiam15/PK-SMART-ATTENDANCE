@@ -49,9 +49,11 @@ printf '%s' "$st" | grep -q '"disable_signup":true' && ok A02 "Auth: ปิด�
 printf '%s' "$st" | grep -q '"anonymous_users":false' && ok A03 "Auth: ปิดผู้ใช้นิรนาม" || bad A03 "Auth: เปิดผู้ใช้นิรนาม"
 
 # 3) ผู้ไม่ได้เข้าสู่ระบบ (anon) ต้องถูกปฏิเสธทุกตารางและทุก RPC
-tables="profiles user_roles attendance_events attendance_attempts attendance_daily_summary correction_requests approval_records audit_logs office_locations province_boundaries system_settings organizations leave_records leave_requests holidays work_groups work_assignments privacy_notice_acknowledgements device_binding_settings user_devices device_challenges device_passes device_security_events"
+tables="profiles user_roles attendance_events attendance_attempts attendance_daily_summary correction_requests approval_records audit_logs office_locations province_boundaries system_settings organizations leave_records leave_requests holidays work_groups work_assignments privacy_notice_acknowledgements device_binding_settings user_devices device_challenges device_passes device_security_events kiosk_devices kiosk_pins kiosk_settings"
 open=""; for t in $tables; do
   r=$(get -H "apikey: $SUPABASE_KEY" "$SUPABASE_URL/rest/v1/$t?select=*&limit=1" || true)
+  # ตารางเครื่องกลาง (คำสั่ง 032): ก่อนรัน SQL ติดตั้งจะยังไม่มีตาราง (PGRST205) = ไม่มีข้อมูลรั่ว · หลังติดตั้งต้องได้ 42501
+  case "$t" in kiosk_*) printf '%s' "$r" | grep -qE '"code":"(42501|PGRST205)"' && continue ;; esac
   printf '%s' "$r" | grep -q '"code":"42501"' || open="$open $t"
 done
 [ -z "$open" ] && ok R01 "anon อ่านตารางไม่ได้ทั้ง $(echo $tables | wc -w) ตาราง" || bad R01 "anon อ่านได้/ไม่ถูกปฏิเสธ:$open"
