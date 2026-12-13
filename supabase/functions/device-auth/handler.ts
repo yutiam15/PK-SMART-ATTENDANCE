@@ -5,7 +5,7 @@ import {
   VerifyError, deviceKeyId, deviceMessage, kioskMessage, type AssertionInput, randomChallenge, verifyAssertion, verifyDeviceSignature, verifyRegistration,
   type CredentialKey, type RpConfig,
 } from './webauthn.ts';
-import { PIN_LOCK_MINUTES, PIN_MAX_FAILS, hashPin, pinProblem, verifyPin } from './pin.ts';
+import { PIN_HARD_LOCK_AFTER, PIN_HARD_LOCK_UNTIL, PIN_LOCK_MINUTES, PIN_MAX_FAILS, hashPin, pinProblem, verifyPin } from './pin.ts';
 
 export type Mode = 'OFF' | 'MONITOR' | 'ENFORCE';
 export type DeviceStatus = 'PENDING' | 'ACTIVE' | 'REJECTED' | 'REVOKED';
@@ -21,7 +21,12 @@ export interface Kiosk {
   id: string; organization_id: string; device_key_id: string; device_public_key: string; label: string; status: 'ACTIVE' | 'REVOKED';
   registered_by: string; registered_at: string; revoked_by: string | null; revoked_at: string | null; last_used_at: string | null;
 }
-export interface KioskPin { user_id: string; organization_id: string; pin_hash: string; failed_count: number; locked_until: string | null; updated_at: string }
+export interface KioskPin { user_id: string; organization_id: string; pin_hash: string; failed_count: number; lock_count: number; locked_until: string | null; updated_at: string }
+export type KioskMode = 'OFF' | 'PILOT' | 'ALL';
+export interface KioskSettings { mode: KioskMode; pilot_user_ids: string[] }
+export const KIOSK_PILOT_MAX = 20;
+/** สิทธิ์ใช้เครื่องกลางของบุคลากร ตามการเปิดใช้ของหน่วยงาน */
+export const kioskAllowed = (s: KioskSettings, uid: string) => s.mode === 'ALL' || (s.mode === 'PILOT' && s.pilot_user_ids.includes(uid));
 export interface KioskRecordInput {
   kiosk_id: string; user_id: string; event_type: string; latitude: number; longitude: number; accuracy: number;
   position_timestamp: string; client_time: string; idempotency_key: string;
@@ -62,7 +67,11 @@ export interface Store {
   profileByCode(orgId: string, employeeCode: string): Promise<Profile | null>;
   getPin(userId: string): Promise<KioskPin | null>;
   savePin(userId: string, orgId: string, pinHash: string): Promise<void>;
-  updatePin(userId: string, patch: Partial<Pick<KioskPin, 'failed_count' | 'locked_until'>>): Promise<void>;
+  updatePin(userId: string, patch: Partial<Pick<KioskPin, 'failed_count' | 'lock_count' | 'locked_until'>>): Promise<void>;
+  /** compare-and-set ตัวนับ PIN: เปลี่ยนได้เฉพาะเมื่อค่าเดิมยังตรง (กันคำขอพร้อมกันหลายรายการเดา PIN เกินจำนวน) */
+  casPin(userId: string, expect: Pick<KioskPin, 'failed_count' | 'lock_count'>, patch: Partial<Pick<KioskPin, 'failed_count' | 'lock_count' | 'locked_until'>>): Promise<boolean>;
+  getKioskSettings(orgId: string): Promise<KioskSettings>;
+  setKioskSettings(orgId: string, s: KioskSettings, actor: string): Promise<void>;
   deletePin(userId: string): Promise<void>;
   pinsOfOrg(orgId: string): Promise<Pick<KioskPin, 'user_id' | 'failed_count' | 'locked_until' | 'updated_at'>[]>;
   kioskFailures(kioskId: string, sinceISO: string): Promise<number>;
@@ -153,12 +162,13 @@ export function makeHandler({ env, verifyJwt, store }: HandlerDeps) {
             } else if (d) thisDevice = d.status;
           }
           const pending = approver ? (await store.devicesOfOrg(org)).filter((d) => d.status === 'PENDING' && d.user_id !== uid).length : 0;
-          const pin = await store.getPin(uid);
+          const [pin, ks] = await Promise.all([store.getPin(uid), store.getKioskSettings(org)]);
           let thisKiosk: string | null = null;
           const kspki = str(body.kiosk_public_key, 400);
           if (kspki && approver) { const k = await store.kioskByKey(await deviceKeyId(kspki)); if (k && k.organization_id === org) thisKiosk = k.status === 'ACTIVE' ? k.label : null; }
           return reply(200, { ok: true, mode, this_device: thisDevice, devices: mine.filter((d) => d.status === 'ACTIVE' || d.status === 'PENDING').map(publicDevice), approver, pending_approvals: pending,
-            kiosk_pin: pin ? { set: true, locked: Boolean(pin.locked_until && Date.parse(pin.locked_until) > Date.now()), updated_at: pin.updated_at } : { set: false, locked: false }, this_kiosk: thisKiosk });
+            kiosk_pin: pin ? { set: true, locked: Boolean(pin.locked_until && Date.parse(pin.locked_until) > Date.now()), updated_at: pin.updated_at } : { set: false, locked: false }, this_kiosk: thisKiosk,
+            kiosk: { mode: ks.mode, eligible: kioskAllowed(ks, uid) } });
         }
 
         // ---------------- ลงทะเบียนเครื่อง (ทุกครั้งต้องรออนุมัติ) ----------------
@@ -298,11 +308,12 @@ export function makeHandler({ env, verifyJwt, store }: HandlerDeps) {
           if (!approver) return deny(403, 'NOT_AUTHORIZED', 'ไม่มีสิทธิ์');
           const days = Math.min(Math.max(Number(body.days) || 30, 1), 180);
           const since = new Date(Date.now() - days * 86400000).toISOString();
-          const [devices, events, people, mode, kiosks, pins] = await Promise.all([store.devicesOfOrg(org), store.events(org, since), store.people(org), store.getMode(org), store.kiosksOfOrg(org), store.pinsOfOrg(org)]);
+          const [devices, events, people, mode, kiosks, pins, ks] = await Promise.all([store.devicesOfOrg(org), store.events(org, since), store.people(org), store.getMode(org), store.kiosksOfOrg(org), store.pinsOfOrg(org), store.getKioskSettings(org)]);
           const now = Date.now();
           return reply(200, { ok: true, mode, devices: devices.map(publicDevice), events, people, me: uid,
             kiosks: kiosks.map((k) => ({ id: k.id, label: k.label, status: k.status, device_ref: ref(k.device_key_id), registered_at: k.registered_at, registered_by: k.registered_by, revoked_at: k.revoked_at, last_used_at: k.last_used_at })),
-            kiosk_pins: pins.map((x) => ({ user_id: x.user_id, locked: Boolean(x.locked_until && Date.parse(x.locked_until) > now), updated_at: x.updated_at })) });
+            kiosk_pins: pins.map((x) => ({ user_id: x.user_id, locked: Boolean(x.locked_until && Date.parse(x.locked_until) > now), updated_at: x.updated_at })),
+            kiosk_settings: ks });
         }
         case 'decide': {
           if (!approver) return deny(403, 'NOT_AUTHORIZED', 'ไม่มีสิทธิ์');
@@ -343,6 +354,9 @@ export function makeHandler({ env, verifyJwt, store }: HandlerDeps) {
         }
         // ---------------- PIN สำหรับจุดลงเวลาเครื่องกลาง (ของตนเอง) ----------------
         case 'kiosk-pin-set': {
+          const ks = await store.getKioskSettings(org);
+          if (ks.mode === 'OFF') return deny(403, 'KIOSK_DISABLED', 'หน่วยงานยังไม่เปิดใช้จุดลงเวลาเครื่องกลาง');
+          if (!kioskAllowed(ks, uid)) return deny(403, 'KIOSK_NOT_IN_PILOT', 'อยู่ระหว่างทดลองนำร่อง เฉพาะบุคลากรที่ได้รับเลือก');
           const problem = pinProblem(body.pin);
           if (problem) return deny(400, 'PIN_WEAK', problem);
           await store.savePin(uid, org, await hashPin(body.pin as string));
@@ -360,9 +374,23 @@ export function makeHandler({ env, verifyJwt, store }: HandlerDeps) {
           if (!approver) return deny(403, 'NOT_AUTHORIZED', 'ไม่มีสิทธิ์');
           const id = str(body.user_id, 64); if (!id || !UUID_RE.test(id)) return deny(400, 'BAD_REQUEST', 'ไม่ระบุบุคลากร');
           const p = await store.profile(id); if (!p || p.organization_id !== org) return deny(404, 'NOT_FOUND', 'ไม่พบบุคลากร');
-          await store.updatePin(id, { failed_count: 0, locked_until: null });
+          await store.updatePin(id, { failed_count: 0, lock_count: 0, locked_until: null });
           await log({ user_id: id, related_user_id: uid, event_type: 'KIOSK_PIN_UNLOCKED', result: 'INFO' });
           return reply(200, { ok: true, message: 'ปลดล็อก PIN แล้ว' });
+        }
+        case 'kiosk-settings': {
+          if (!approver) return deny(403, 'NOT_AUTHORIZED', 'ไม่มีสิทธิ์');
+          const m = body.mode;
+          if (m !== 'OFF' && m !== 'PILOT' && m !== 'ALL') return deny(400, 'BAD_REQUEST', 'โหมดไม่ถูกต้อง');
+          const raw = Array.isArray(body.pilot_user_ids) ? body.pilot_user_ids : [];
+          const ids = [...new Set(raw.filter((x): x is string => typeof x === 'string' && UUID_RE.test(x)))];
+          if (ids.length !== raw.length || ids.length > KIOSK_PILOT_MAX) return deny(400, 'BAD_REQUEST', `เลือกผู้ทดลองนำร่องได้ไม่เกิน ${KIOSK_PILOT_MAX} คน`);
+          if (m === 'PILOT' && ids.length === 0) return deny(400, 'BAD_REQUEST', 'เลือกบุคลากรที่ทดลองนำร่องอย่างน้อย 1 คน');
+          const people = new Set((await store.people(org)).map((p) => p.id));
+          if (ids.some((x) => !people.has(x))) return deny(400, 'BAD_REQUEST', 'มีบุคลากรที่ไม่อยู่ในหน่วยงาน');
+          await store.setKioskSettings(org, { mode: m, pilot_user_ids: ids }, uid);
+          await log({ event_type: 'KIOSK_SETTINGS_CHANGED', result: 'INFO', reason: m === 'PILOT' ? `PILOT ${ids.length} คน` : m });
+          return reply(200, { ok: true, message: m === 'OFF' ? 'ปิดการใช้จุดลงเวลาเครื่องกลางแล้ว' : m === 'PILOT' ? `เปิดทดลองนำร่อง ${ids.length} คน` : 'เปิดใช้จุดลงเวลาเครื่องกลางกับบุคลากรทุกคนแล้ว' });
         }
         case 'kiosk-register-options': {
           if (!approver) return deny(403, 'NOT_AUTHORIZED', 'ไม่มีสิทธิ์');
@@ -441,9 +469,11 @@ export function makeKioskHandler({ env, store }: Omit<HandlerDeps, 'verifyJwt'>)
     const org = kiosk.organization_id;
     const log = (e: Omit<SecurityEvent, 'organization_id'>) => store.log({ organization_id: org, kiosk_id: kiosk.id, device_ref: ref(kiosk.device_key_id), ...e }).catch(() => undefined);
 
+    const ks = await store.getKioskSettings(org);
+    if (ks.mode === 'OFF') return deny(403, 'KIOSK_DISABLED', 'หน่วยงานยังไม่เปิดใช้จุดลงเวลาเครื่องกลาง');
     if (body.action === 'options') {
       const c = await store.createChallenge({ user_id: null, kiosk_id: kiosk.id, purpose: 'KIOSK', challenge: randomChallenge(), event_type: null });
-      return reply(200, { ok: true, challenge_id: c.id, challenge: c.challenge, label: kiosk.label });
+      return reply(200, { ok: true, challenge_id: c.id, challenge: c.challenge, label: kiosk.label, mode: ks.mode });
     }
     if (body.action !== 'punch') return deny(400, 'BAD_REQUEST', 'ไม่รู้จักคำสั่ง');
 
@@ -470,23 +500,41 @@ export function makeKioskHandler({ env, store }: Omit<HandlerDeps, 'verifyJwt'>)
       return deny(429, 'KIOSK_THROTTLED', `มีการใส่ PIN ผิดหลายครั้ง เครื่องกลางพักการใช้งานชั่วคราว ${KIOSK_FAIL_WINDOW_MIN} นาที`);
     }
     const person = await store.profileByCode(org, code);
-    const pin = person ? await store.getPin(person.id) : null;
-    if (pin?.locked_until && Date.parse(pin.locked_until) > Date.now()) {
-      await log({ user_id: person!.id, event_type: 'KIOSK_PIN_LOCKED', result: 'DENY', reason: 'PIN ถูกล็อกชั่วคราว' });
-      return deny(423, 'PIN_LOCKED', `PIN ถูกล็อกชั่วคราว ${PIN_LOCK_MINUTES} นาที เนื่องจากใส่ผิดหลายครั้ง — ติดต่อผู้อำนวยการ/ผู้ดูแลระบบเพื่อปลดล็อก`);
+    let pin = person ? await store.getPin(person.id) : null;
+    const lockedMsg = (until: string) => Date.parse(until) - Date.now() > 86_400_000
+      ? 'PIN ถูกล็อกเนื่องจากใส่ผิดหลายรอบ — ติดต่อผู้อำนวยการ/ผู้ดูแลระบบเพื่อปลดล็อก หรือเปลี่ยน PIN ในแอป'
+      : `PIN ถูกล็อกชั่วคราว ${PIN_LOCK_MINUTES} นาที เนื่องจากใส่ผิดหลายครั้ง — ติดต่อผู้อำนวยการ/ผู้ดูแลระบบเพื่อปลดล็อก`;
+    // จองสิทธิ์ลอง 1 ครั้ง "ก่อน" ตรวจ PIN แบบ compare-and-set → คำขอพร้อมกันกี่รายการก็ลองได้ไม่เกิน PIN_MAX_FAILS ครั้งต่อรอบล็อก
+    let locked = false; let lockRound = 0;
+    if (pin && person) {
+      let reserved = false; let lockedUntil: string | null = null;
+      for (let i = 0; i < 5 && pin && !reserved; i++) {
+        if (pin.locked_until && Date.parse(pin.locked_until) > Date.now()) { lockedUntil = pin.locked_until; break; }
+        const expect = { failed_count: pin.failed_count, lock_count: pin.lock_count };
+        const fails = expect.failed_count + 1;
+        const lock = fails >= PIN_MAX_FAILS;
+        const lockCount = expect.lock_count + (lock ? 1 : 0);
+        const until = !lock ? null : lockCount >= PIN_HARD_LOCK_AFTER ? PIN_HARD_LOCK_UNTIL : new Date(Date.now() + PIN_LOCK_MINUTES * 60000).toISOString();
+        reserved = await store.casPin(person.id, expect, { failed_count: lock ? 0 : fails, lock_count: lockCount, locked_until: until });
+        if (reserved) { locked = lock; lockRound = lockCount; } else pin = await store.getPin(person.id);
+      }
+      if (lockedUntil) {
+        await log({ user_id: person.id, event_type: 'KIOSK_PIN_LOCKED', result: 'DENY', reason: 'PIN ถูกล็อก' });
+        return deny(423, 'PIN_LOCKED', lockedMsg(lockedUntil));
+      }
+      if (!reserved) return deny(429, 'BUSY', 'มีคำขอพร้อมกันหลายรายการ กรุณาลองใหม่');
     }
     const okPin = await verifyPin(body.pin, pin?.pin_hash ?? null);
     if (!okPin || !person || person.status !== 'ACTIVE') {
-      if (pin && person) {
-        const fails = pin.failed_count + 1;
-        const lock = fails >= PIN_MAX_FAILS;
-        await store.updatePin(person.id, { failed_count: lock ? 0 : fails, locked_until: lock ? new Date(Date.now() + PIN_LOCK_MINUTES * 60000).toISOString() : null });
-        if (lock) await log({ user_id: person.id, event_type: 'KIOSK_PIN_LOCKED', result: 'DENY', reason: `PIN ผิด ${PIN_MAX_FAILS} ครั้ง — ล็อก ${PIN_LOCK_MINUTES} นาที` });
-      }
+      if (locked && person) await log({ user_id: person.id, event_type: 'KIOSK_PIN_LOCKED', result: 'DENY', reason: lockRound >= PIN_HARD_LOCK_AFTER ? `ล็อกครบ ${PIN_HARD_LOCK_AFTER} รอบ — ต้องให้ผู้อนุมัติปลดล็อก` : `PIN ผิด ${PIN_MAX_FAILS} ครั้ง — ล็อก ${PIN_LOCK_MINUTES} นาที` });
       await log({ user_id: person?.id ?? null, event_type: 'KIOSK_PIN_FAILED', result: 'DENY', reason: !person ? 'ไม่พบรหัสบุคลากร' : !pin ? 'ยังไม่ได้ตั้ง PIN' : person.status !== 'ACTIVE' ? 'บัญชีไม่อยู่ในสถานะใช้งาน' : 'PIN ไม่ถูกต้อง' });
       return deny(401, 'BAD_PIN', BAD_LOGIN);
     }
-    if (pin!.failed_count > 0) await store.updatePin(person.id, { failed_count: 0, locked_until: null });
+    await store.updatePin(person.id, { failed_count: 0, lock_count: 0, locked_until: null });   // PIN ถูก → คืนสิทธิ์ที่จองไว้
+    if (!kioskAllowed(ks, person.id)) {
+      await log({ user_id: person.id, event_type: 'KIOSK_NOT_IN_PILOT', result: 'DENY', reason: 'ไม่อยู่ในรายชื่อทดลองนำร่อง' });
+      return deny(403, 'KIOSK_NOT_IN_PILOT', 'อยู่ระหว่างทดลองนำร่อง เฉพาะบุคลากรที่ได้รับเลือก — ใช้การลงเวลาด้วยโทรศัพท์ไปก่อน');
+    }
     const r = await store.kioskRecord({ kiosk_id: kiosk.id, user_id: person.id, event_type: et, latitude: lat, longitude: lng, accuracy: acc, position_timestamp: posTs, client_time: clientTime, idempotency_key: idem });
     const ok = r.ok === true;
     await log({ user_id: person.id, event_type: 'KIOSK_PUNCH', result: ok ? 'ALLOW' : 'DENY', reason: `${et} ${String(r.code ?? '')}`.slice(0, 200) });

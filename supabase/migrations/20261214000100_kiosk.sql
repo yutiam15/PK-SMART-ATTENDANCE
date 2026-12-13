@@ -4,6 +4,7 @@
 --  * บุคลากรยืนยันตัวที่เครื่องกลางด้วย "รหัสบุคลากร + PIN 6 หลัก" ที่ตั้งเอง (เก็บเฉพาะค่าแฮช PBKDF2) · ผิด 5 ครั้งล็อก 15 นาที
 --  * การบันทึกเวลาใช้ public.record_attendance เดิมทั้งหมด (พิกัดของเครื่องกลาง ตรวจพื้นที่ กันกดซ้ำ ประกาศความเป็นส่วนตัว)
 --  * ไม่แก้ตารางหลักของ v1.0.1 · ไม่เพิ่มฟังก์ชันใน schema public/app (ชุด SQL ปฏิบัติการ P01 ไม่เปลี่ยน)
+--  * ไม่เปิดใช้อัตโนมัติ: kiosk_settings ค่าเริ่มต้น = OFF · ผู้อนุมัติเลือก PILOT (เฉพาะบุคลากรที่เลือก ≤ 20 คน) หรือ ALL เอง
 --  * ตารางใหม่: RLS เปิด ไม่มี Policy · anon/authenticated ไม่มีสิทธิ์ · ใช้ผ่าน Edge Function (service_role) เท่านั้น
 -- รันซ้ำได้ (idempotent) · ไม่ลบข้อมูล
 
@@ -29,9 +30,21 @@ create table if not exists public.kiosk_pins (
   organization_id uuid not null references public.organizations(id),
   pin_hash        text not null check (pin_hash ~ '^pbkdf2-sha256\$[0-9]+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$'),
   failed_count    integer not null default 0 check (failed_count >= 0),
+  lock_count      integer not null default 0 check (lock_count >= 0),   -- จำนวนครั้งที่ถูกล็อกติดกัน · ครบ 3 → ล็อกจนกว่าผู้อนุมัติปลด
   locked_until    timestamptz,
   updated_at      timestamptz not null default now(),
   foreign key (organization_id, user_id) references public.profiles(organization_id, id)
+);
+
+alter table public.kiosk_pins add column if not exists lock_count integer not null default 0 check (lock_count >= 0);
+
+-- การเปิดใช้เครื่องกลางรายหน่วยงาน: OFF (ค่าเริ่มต้น/ไม่มีแถว) · PILOT เฉพาะผู้ที่เลือก · ALL ทุกคน
+create table if not exists public.kiosk_settings (
+  organization_id uuid primary key references public.organizations(id),
+  mode            text not null default 'OFF' check (mode in ('OFF', 'PILOT', 'ALL')),
+  pilot_user_ids  uuid[] not null default '{}' check (cardinality(pilot_user_ids) <= 20),
+  updated_by      uuid references public.profiles(id),
+  updated_at      timestamptz not null default now()
 );
 
 -- ขยายตารางของคำสั่ง 029 ให้รองรับเครื่องกลาง
@@ -52,7 +65,7 @@ alter table public.device_security_events add column if not exists kiosk_id uuid
 do $$
 declare t text;
 begin
-  foreach t in array array['kiosk_devices', 'kiosk_pins'] loop
+  foreach t in array array['kiosk_devices', 'kiosk_pins', 'kiosk_settings'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select, insert, update on public.%I to service_role', t);
@@ -62,6 +75,9 @@ grant delete on public.kiosk_pins to service_role;  -- บุคลากรล�
 
 drop trigger if exists audit_kiosk_devices on public.kiosk_devices;
 create trigger audit_kiosk_devices after insert or update or delete on public.kiosk_devices
+  for each row execute function app.audit_row_change();
+drop trigger if exists audit_kiosk_settings on public.kiosk_settings;
+create trigger audit_kiosk_settings after insert or update or delete on public.kiosk_settings
   for each row execute function app.audit_row_change();
 
 -- บันทึกเวลาจากเครื่องกลาง: เรียกโดย Edge Function "kiosk" (ต่อฐานข้อมูลโดยตรงฝั่ง Server) หลังตรวจกุญแจเครื่องกลาง + PIN แล้วเท่านั้น
@@ -75,6 +91,7 @@ language plpgsql volatile security definer set search_path = '' as $$
 declare
   k public.kiosk_devices;
   u public.profiles;
+  ks public.kiosk_settings;
   v_pass uuid;
   r jsonb;
 begin
@@ -85,6 +102,14 @@ begin
   select * into u from public.profiles where id = p_user;
   if u.id is null or u.organization_id <> k.organization_id then
     return jsonb_build_object('ok', false, 'code', 'NOT_FOUND', 'message', 'ไม่พบบุคลากร');
+  end if;
+  -- ตรวจซ้ำในฐานข้อมูล (นอกเหนือจาก Edge Function): ต้องเปิดใช้ และถ้านำร่อง ต้องเป็นผู้ที่ได้รับเลือก
+  select * into ks from public.kiosk_settings where organization_id = k.organization_id;
+  if coalesce(ks.mode, 'OFF') = 'OFF' then
+    return jsonb_build_object('ok', false, 'code', 'KIOSK_DISABLED', 'message', 'ยังไม่เปิดใช้จุดลงเวลาเครื่องกลาง');
+  end if;
+  if ks.mode = 'PILOT' and not (p_user = any(ks.pilot_user_ids)) then
+    return jsonb_build_object('ok', false, 'code', 'KIOSK_NOT_IN_PILOT', 'message', 'อยู่ระหว่างทดลองนำร่อง เฉพาะบุคลากรที่ได้รับเลือก');
   end if;
   if p_event_type is null or p_event_type not in ('CHECK_IN', 'CHECK_OUT') then
     return jsonb_build_object('ok', false, 'code', 'INVALID_INPUT', 'message', 'ประเภทการลงเวลาไม่ถูกต้อง');

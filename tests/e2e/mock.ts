@@ -30,6 +30,8 @@ export interface MockState {
   groups?: any[];
   profileCalls: any[];
   privacyAck: boolean;
+  /** จำลอง Production ก่อน deploy เครื่องกลาง: device-auth ไม่มีฟิลด์เครื่องกลาง และไม่มีฟังก์ชัน kiosk */
+  legacyDeviceAuth?: boolean;
   /** สถานะ device-auth ร่วมกันระหว่างหลายเบราว์เซอร์/หลายเครื่องในการทดสอบเดียว (handler จริง + ที่เก็บในหน่วยความจำ) */
   device?: MemState;
 }
@@ -125,9 +127,15 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
     if (p === '/functions/v1/device-auth' && st.device) {
       const h = makeHandler({ env: (k) => (k === 'ALLOWED_ORIGIN' ? DEVICE_ORIGIN : undefined), verifyJwt: async () => st.user?.id ?? null, store: memoryStore(st.device) });
       const res = await h(new Request(req.url(), { method: req.method(), headers: { ...req.headers(), origin: req.headers().origin ?? DEVICE_ORIGIN }, body: req.method() === 'POST' ? req.postData() : undefined }));
-      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: await res.text() });
+      let text = await res.text();
+      if (st.legacyDeviceAuth) {   // จำลอง device-auth รุ่นก่อนเครื่องกลาง (ยังไม่ deploy รุ่นใหม่)
+        const j = JSON.parse(text) as Record<string, unknown>;
+        for (const k of ['kiosk', 'kiosk_pin', 'this_kiosk', 'kiosks', 'kiosk_pins', 'kiosk_settings']) delete j[k];
+        text = JSON.stringify(j);
+      }
+      return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: text });
     }
-    if (p === '/functions/v1/kiosk' && st.device) {
+    if (p === '/functions/v1/kiosk' && st.device && !st.legacyDeviceAuth) {
       const h = makeKioskHandler({ env: (k) => (k === 'ALLOWED_ORIGIN' ? DEVICE_ORIGIN : undefined), store: memoryStore(st.device) });
       const res = await h(new Request(req.url(), { method: req.method(), headers: { ...req.headers(), origin: req.headers().origin ?? DEVICE_ORIGIN }, body: req.method() === 'POST' ? req.postData() : undefined }));
       return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers.entries()), body: await res.text() });

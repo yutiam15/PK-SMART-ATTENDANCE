@@ -74,6 +74,8 @@ export async function deviceApi<T extends DeviceResult = DeviceResult>(action: s
 export interface DeviceStatus extends DeviceResult {
   mode?: 'OFF' | 'MONITOR' | 'ENFORCE'; this_device?: string; approver?: boolean; pending_approvals?: number;
   kiosk_pin?: { set: boolean; locked: boolean; updated_at?: string }; this_kiosk?: string | null;
+  /** มีเฉพาะเมื่อ device-auth รุ่นที่รองรับเครื่องกลางพร้อมแล้ว · ไม่มี = ซ่อนส่วนเครื่องกลางทั้งหมด */
+  kiosk?: { mode: 'OFF' | 'PILOT' | 'ALL'; eligible: boolean };
   devices?: { id: string; status: string; label: string | null; device_ref: string; requested_at: string; backup_eligible: boolean; replaces_device_id: string | null }[];
 }
 export async function deviceStatus(): Promise<DeviceStatus> {

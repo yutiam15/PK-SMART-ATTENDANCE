@@ -9,6 +9,7 @@ const ORG = '10000000-0000-4000-a000-000000000001';
 const T = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+07:00`).toISOString();
 let db: pg.Pool;
 let kiosk: string;
+const setKiosk = (mode: string, pilot: string[] = []) => db.query(`insert into public.kiosk_settings(organization_id, mode, pilot_user_ids) values ($1,$2,$3) on conflict (organization_id) do update set mode = excluded.mode, pilot_user_ids = excluded.pilot_user_ids`, [ORG, mode, pilot]);
 const setMode = (m: string) => db.query(`insert into public.device_binding_settings(organization_id, mode) values ($1,$2) on conflict (organization_id) do update set mode = excluded.mode`, [ORG, m]);
 
 /** เรียกเหมือน Edge Function "kiosk" (สิทธิ์ service_role) พร้อมนาฬิกาเซิร์ฟเวอร์จำลอง */
@@ -30,11 +31,14 @@ beforeAll(async () => {
   await installTestClock(db);
   for (const u of [U.staff1, U.staff2, U.director]) await ack(db, u);
   kiosk = (await db.query(`insert into public.kiosk_devices(organization_id, device_key_id, device_public_key, label, registered_by) values ($1,'kiosk-k1','spki','แท็บเล็ตทดสอบ',$2) returning id`, [ORG, U.director])).rows[0].id;
+  // ก่อนเปิดใช้ (ค่าเริ่มต้น OFF): ฐานข้อมูลปฏิเสธเอง แม้ Edge Function จะเรียกมา
+  expect(await kioskRecord(U.staff1, T('2026-12-13', '08:00'))).toMatchObject({ ok: false, code: 'KIOSK_DISABLED' });
+  await setKiosk('ALL');
 }, 120_000);
 afterAll(async () => { await db?.end(); });
 
 describe('สิทธิ์', () => {
-  for (const t of ['kiosk_devices', 'kiosk_pins']) {
+  for (const t of ['kiosk_devices', 'kiosk_pins', 'kiosk_settings']) {
     it(`${t}: authenticated/anon เข้าถึงไม่ได้`, async () => {
       await expect(asUser(db, U.staff1, `select * from public.${t} limit 1`)).rejects.toThrow(/permission denied/);
       await expect(asUser(db, U.director, `select * from public.${t} limit 1`)).rejects.toThrow(/permission denied/);
@@ -99,5 +103,21 @@ describe('บันทึกเวลาจากเครื่องกลา�
   it('การเปลี่ยนแปลงเครื่องกลางถูกบันทึกใน audit_logs', async () => {
     const r = await db.query(`select count(*)::int n from public.audit_logs where entity_type = 'kiosk_devices'`);
     expect(r.rows[0].n).toBeGreaterThan(0);
+  });
+});
+
+describe('คำสั่ง 032: เปิดใช้แบบนำร่อง (ตรวจซ้ำในฐานข้อมูล)', () => {
+  it('PILOT: เฉพาะผู้ที่ได้รับเลือก · ผู้อื่นถูกปฏิเสธและไม่มีรายการเกิดขึ้น · OFF หยุดทันที · การเปลี่ยนค่าบันทึกใน audit', async () => {
+    await setMode('OFF');
+    await setKiosk('PILOT', [U.director]);
+    const before = (await db.query(`select count(*)::int n from public.attendance_events`)).rows[0].n;
+    expect(await kioskRecord(U.staff1, T('2026-12-21', '08:01'))).toMatchObject({ ok: false, code: 'KIOSK_NOT_IN_PILOT' });
+    expect(await kioskRecord(U.director, T('2026-12-21', '08:02'))).toMatchObject({ ok: true, code: 'RECORDED' });
+    await setKiosk('OFF');
+    expect(await kioskRecord(U.director, T('2026-12-21', '17:00'), { type: 'CHECK_OUT' })).toMatchObject({ ok: false, code: 'KIOSK_DISABLED' });
+    expect((await db.query(`select count(*)::int n from public.attendance_events`)).rows[0].n).toBe(before + 1);
+    const a = await db.query(`select count(*)::int n from public.audit_logs where entity_type = 'kiosk_settings'`);
+    expect(a.rows[0].n).toBeGreaterThan(0);
+    await expect(db.query(`insert into public.kiosk_settings(organization_id, mode) values ($1,'ON')`, ['10000000-0000-4000-a000-000000000002'])).rejects.toThrow(/check|foreign/);
   });
 });

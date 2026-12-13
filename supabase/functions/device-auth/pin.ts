@@ -4,6 +4,9 @@ import { b64uDecode, b64uEncode } from './webauthn.ts';
 export const PIN_ITERATIONS = 100_000;
 export const PIN_MAX_FAILS = 5;
 export const PIN_LOCK_MINUTES = 15;
+/** ถูกล็อกติดกันครบจำนวนนี้ (ยังไม่เคยใส่ถูก) → ล็อกจนกว่าผู้อนุมัติปลดล็อก (จำกัดการเดาไว้ที่ 15 ครั้งต่อคน) */
+export const PIN_HARD_LOCK_AFTER = 3;
+export const PIN_HARD_LOCK_UNTIL = '9999-12-31T00:00:00.000Z';
 
 /** PIN ต้องเป็นตัวเลข 6 หลัก และไม่ใช่รูปแบบที่เดาง่าย (เลขซ้ำ/เรียงขึ้น/เรียงลง) */
 export function pinProblem(pin: unknown): string | null {
@@ -12,6 +15,7 @@ export function pinProblem(pin: unknown): string | null {
   const d = [...pin].map(Number);
   const step = d[1] - d[0];
   if ((step === 1 || step === -1) && d.every((x, i) => i === 0 || x - d[i - 1] === step)) return 'PIN ห้ามเป็นเลขเรียงกัน';
+  if (/^(\d\d)\1\1$/.test(pin) || /^(\d{3})\1$/.test(pin) || /^(\d)\1(\d)\2(\d)\3$/.test(pin) || /^(\d)(\d)(\d)\3\2\1$/.test(pin)) return 'PIN เดาง่ายเกินไป (รูปแบบซ้ำ เช่น 121212, 123123, 112233, 123321)';
   return null;
 }
 

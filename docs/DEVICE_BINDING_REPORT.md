@@ -122,11 +122,14 @@
 | ชุดทดสอบ | ผล |
 |---|---|
 | Unit `tests/unit/edge-kiosk.test.ts` (ตรรกะ Edge Function จริง) | ผ่าน |
-| Integration `tests/integration/kiosk.test.ts` (PostgreSQL 16 จริง: OFF/ENFORCE, idempotency, ล้าง claims, ระงับ, ข้ามหน่วยงาน, audit) | ผ่าน 11/11 |
-| E2E `tests/e2e/kiosk.spec.ts` (Chromium desktop + Android: ตั้งเครื่อง, ตั้ง PIN, ลงเวลาเข้า/ออก, PIN ผิด, เครื่องอื่น, ระงับ, ล็อก/ปลดล็อก) | ผ่าน 4/4 |
+| Integration `tests/integration/kiosk.test.ts` (PostgreSQL 16 จริง: OFF/ENFORCE, idempotency, ล้าง claims, ระงับ, ข้ามหน่วยงาน, audit, นำร่อง/ปิด) | ผ่าน 13/13 |
+| E2E `tests/e2e/kiosk.spec.ts` (Chromium desktop + Android: ตั้งเครื่อง, ตั้ง PIN, ลงเวลาเข้า/ออก, PIN ผิด, เครื่องอื่น, ระงับ, ล็อก/ปลดล็อก, ปิดเป็นค่าเริ่มต้น, นำร่อง, กุญแจ non-extractable, ใช้กับ device-auth รุ่นเดิม) | ผ่าน 8/8 |
 
-### 7.4 ขั้นตอนเปิดใช้งาน (ต้องได้รับอนุมัติเจ้าของโครงการ)
-1. รัน `supabase/migrations/20261214000100_kiosk.sql` ใน SQL Editor (เลือก “Run and enable RLS”)
-2. Merge PR → หน้าเว็บมีเมนูเครื่องกลาง
-3. Deploy Edge Function `kiosk` (ใหม่, `--no-verify-jwt` เพราะไม่ใช้บัญชีผู้ใช้ — ยืนยันด้วยลายเซ็นเครื่องกลาง + PIN) และ deploy `device-auth` ใหม่
-4. ผู้อำนวยการตั้งแท็บเล็ตของสำนักงาน → บุคลากรที่ต้องการใช้ตั้ง PIN → ทดลองลงเวลา
+### 7.4 การเปิดใช้แบบควบคุม และขั้นตอน (คำสั่ง 032/2569)
+- ค่าเริ่มต้นหลังติดตั้ง = **ปิด** · ผู้อนุมัติเลือก “ทดลองนำร่อง” (เฉพาะผู้ที่เลือก ≤ 20 คน) หรือ “ทุกคน” เอง · ตรวจทั้งที่ Edge Function และในฐานข้อมูล
+- PIN: จองสิทธิ์ก่อนตรวจ (กันคำขอพร้อมกัน) · ล็อกครบ 3 รอบ → ต้องให้ผู้อนุมัติปลด
+- ผลตรวจสอบ แผนย้อนกลับ ข้อจำกัดของกุญแจ และแผนนำร่อง: `docs/KIOSK_REVIEW_032.md`
+1. รัน `supabase/install/kiosk_install_032.sql` (ตรวจข้อมูลเดิมไม่เปลี่ยน + RLS ในธุรกรรมเดียว) — เจ้าของโครงการอนุมัติ
+2. Merge PR (ส่วนเครื่องกลางซ่อนอยู่จนกว่า device-auth รุ่นใหม่พร้อม)
+3. Deploy `device-auth` และ `kiosk` หลังฐานข้อมูลพร้อม
+4. ทดลองนำร่อง 2–3 คน → รายงาน → ขออนุมัติเปิด “ทุกคน”

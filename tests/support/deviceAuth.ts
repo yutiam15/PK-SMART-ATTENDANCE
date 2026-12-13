@@ -1,7 +1,7 @@
 // เครื่องมือทดสอบ device-auth: อุปกรณ์จำลอง (software authenticator สร้าง Passkey จริงด้วย Web Crypto) + ที่เก็บข้อมูลในหน่วยความจำ
 // ใช้ร่วมกันใน tests/unit/edge-device-auth.test.ts และ tests/e2e (mock เรียก handler จริง) · ข้อมูลสมมติทั้งหมด
 import { b64uEncode, sha256 } from '../../supabase/functions/device-auth/webauthn.ts';
-import type { Challenge, Device, Kiosk, KioskPin, KioskRecordInput, Mode, Profile, SecurityEvent, Store } from '../../supabase/functions/device-auth/handler.ts';
+import type { Challenge, Device, Kiosk, KioskPin, KioskRecordInput, KioskSettings, Mode, Profile, SecurityEvent, Store } from '../../supabase/functions/device-auth/handler.ts';
 
 // ---------- CBOR encoder (เฉพาะที่ใช้) ----------
 type V = number | string | Uint8Array | V[] | Map<V, V>;
@@ -65,7 +65,7 @@ export async function softDeviceKey() {
 export interface MemState {
   profiles: Profile[]; roles: Record<string, string[]>; mode: Record<string, Mode>; devices: Device[]; challenges: (Challenge & { expires: number; used: boolean })[];
   passes: { id: string; user_id: string; device_id: string | null; kiosk_id?: string | null; event_type: string; expires: number; used: boolean }[]; events: SecurityEvent[];
-  kiosks: Kiosk[]; pins: KioskPin[];
+  kiosks: Kiosk[]; pins: KioskPin[]; kioskSettings: Record<string, KioskSettings>;
   /** จำลอง record_attendance (เรียกหลังออกบัตรผ่านของเครื่องกลาง) — ค่าเริ่มต้น: บันทึกสำเร็จ */
   record?: (input: KioskRecordInput) => Record<string, unknown>;
   recorded: KioskRecordInput[];
@@ -121,9 +121,15 @@ export function memoryStore(st: MemState, now: () => number = Date.now): Store {
       if (!c) return null; c.used = true; return c;
     },
     profileByCode: async (org, code) => st.profiles.find((p) => p.organization_id === org && p.employee_code === code) ?? null,
-    getPin: async (u) => st.pins.find((x) => x.user_id === u) ?? null,
-    savePin: async (u, org, h) => { st.pins = st.pins.filter((x) => x.user_id !== u); st.pins.push({ user_id: u, organization_id: org, pin_hash: h, failed_count: 0, locked_until: null, updated_at: new Date(now()).toISOString() }); },
+    getPin: async (u) => { const x = st.pins.find((y) => y.user_id === u); return x ? { ...x } : null; },   // สำเนา เหมือนอ่านจากฐานข้อมูล
+    savePin: async (u, org, h) => { st.pins = st.pins.filter((x) => x.user_id !== u); st.pins.push({ user_id: u, organization_id: org, pin_hash: h, failed_count: 0, lock_count: 0, locked_until: null, updated_at: new Date(now()).toISOString() }); },
     updatePin: async (u, patch) => { const x = st.pins.find((y) => y.user_id === u); if (x) Object.assign(x, patch); },
+    casPin: async (u, expect, patch) => {
+      const x = st.pins.find((y) => y.user_id === u && y.failed_count === expect.failed_count && y.lock_count === expect.lock_count);
+      if (!x) return false; Object.assign(x, patch); return true;
+    },
+    getKioskSettings: async (o) => st.kioskSettings[o] ?? { mode: 'OFF', pilot_user_ids: [] },
+    setKioskSettings: async (o, s) => { st.kioskSettings[o] = { mode: s.mode, pilot_user_ids: [...s.pilot_user_ids] }; },
     deletePin: async (u) => { st.pins = st.pins.filter((x) => x.user_id !== u); },
     pinsOfOrg: async (o) => st.pins.filter((x) => x.organization_id === o),
     kioskFailures: async (kioskId, since) => st.events.filter((e) => e.kiosk_id === kioskId && e.event_type === 'KIOSK_PIN_FAILED' && (e.created_at ?? '') >= since).length,
@@ -144,4 +150,4 @@ export function consumePass(st: MemState, userId: string, eventType: string, now
   const p = st.passes.find((x) => x.user_id === userId && x.event_type === eventType && !x.used && x.expires > now());
   if (!p) return false; p.used = true; return true;
 }
-export const emptyState = (profiles: Profile[], roles: Record<string, string[]>): MemState => ({ profiles, roles, mode: {}, devices: [], challenges: [], passes: [], events: [], kiosks: [], pins: [], recorded: [] });
+export const emptyState = (profiles: Profile[], roles: Record<string, string[]>): MemState => ({ profiles, roles, mode: {}, devices: [], challenges: [], passes: [], events: [], kiosks: [], pins: [], kioskSettings: {}, recorded: [] });

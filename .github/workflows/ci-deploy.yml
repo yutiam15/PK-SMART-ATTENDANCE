@@ -40,6 +40,8 @@ jobs:
       - run: npm run test:db
       - name: ชุดคำสั่ง SQL ของเจ้าของโครงการ (supabase/ops) ตรงกับ migration ปัจจุบัน
         run: python3 scripts/build-ops-sets.py && git diff --exit-code -- supabase/ops
+      - name: SQL ติดตั้งเครื่องกลาง (supabase/install) ตรงกับ migration ปัจจุบัน
+        run: python3 scripts/build-kiosk-install.py && git diff --exit-code -- supabase/install
       - name: ทดสอบวงจร ชุดที่ 1→2→3→4→5 + กู้ข้อมูล บนฐาน v1.0.0
         run: git archive 8a8c5df | (mkdir -p /tmp/v100 && tar -x -C /tmp/v100) && (cd /tmp/v100 && bash scripts/local-db.sh pksa_v100ci) && bash scripts/ops-cycle-test.sh pksa_v100ci
       - run: npx playwright install --with-deps chromium

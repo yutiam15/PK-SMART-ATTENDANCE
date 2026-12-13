@@ -88,7 +88,7 @@ export function Devices() {
           <p className="hint">หากลงเวลาไม่ได้เพราะเครื่องหาย เสีย หรือระบบขัดข้อง ให้ยื่น “คำขอลงเวลาด้วยเหตุจำเป็น” ที่เมนูคำขอแก้ไข (ผู้อำนวยการพิจารณาและตรวจสอบย้อนหลังได้)</p>
         </>}
       </section>
-      {st?.ok && <KioskPinCard pin={st.kiosk_pin} onDone={show} />}
+      {st?.ok && st.kiosk?.eligible && <KioskPinCard pin={st.kiosk_pin} onDone={show} />}
       {st?.approver && <DeviceAdmin me={me} refresh={tick} thisKiosk={st.this_kiosk ?? null} onChange={() => setTick((x) => x + 1)} />}
     </>
   );
@@ -98,6 +98,7 @@ interface AdminData extends DeviceResult {
   mode: string; me: string;
   kiosks: { id: string; label: string; status: string; device_ref: string; registered_at: string; registered_by: string; last_used_at: string | null }[];
   kiosk_pins: { user_id: string; locked: boolean; updated_at: string }[];
+  kiosk_settings?: { mode: 'OFF' | 'PILOT' | 'ALL'; pilot_user_ids: string[] };
   devices: { id: string; user_id: string; status: string; label: string | null; platform: string | null; device_ref: string; backup_eligible: boolean; requested_at: string; replaces_device_id: string | null; revoke_reason: string | null; last_used_at: string | null }[];
   events: { user_id: string | null; related_user_id?: string | null; event_type: string; result: string; reason?: string | null; device_ref?: string | null; created_at: string }[];
   people: { id: string; first_name: string; last_name: string }[];
@@ -131,12 +132,32 @@ function KioskPinCard({ pin, onDone }: { pin?: { set: boolean; locked: boolean; 
   );
 }
 
+const KIOSK_MODE_TEXT: Record<string, string> = { OFF: 'ปิด (ยังไม่เปิดใช้)', PILOT: 'ทดลองนำร่อง (เฉพาะผู้ที่เลือก)', ALL: 'เปิดใช้ทุกคน' };
+function KioskSettingsForm({ value, people, onSave }: { value: { mode: string; pilot_user_ids: string[] }; people: { id: string; first_name: string; last_name: string }[]; onSave: (b: Record<string, unknown>) => void }) {
+  const [mode, setMode] = useState(value.mode);
+  const [pilot, setPilot] = useState<string[]>(value.pilot_user_ids);
+  const changed = mode !== value.mode || JSON.stringify([...pilot].sort()) !== JSON.stringify([...value.pilot_user_ids].sort());
+  return (
+    <fieldset aria-label="การเปิดใช้เครื่องกลาง" style={{ marginBottom: 12 }}>
+      <legend>การเปิดใช้: <b>{KIOSK_MODE_TEXT[value.mode]}</b></legend>
+      <div className="row">{(['OFF', 'PILOT', 'ALL'] as const).map((m) => <label key={m}><input type="radio" name="kiosk-mode" checked={mode === m} onChange={() => setMode(m)} /> {KIOSK_MODE_TEXT[m]}</label>)}</div>
+      {mode === 'PILOT' && <div aria-label="ผู้ทดลองนำร่อง"><p className="hint">เลือกบุคลากรที่ทดลองนำร่อง (แนะนำ 2–3 คน)</p>
+        {people.map((p) => <label key={p.id} style={{ display: 'inline-block', marginRight: 12 }}><input type="checkbox" checked={pilot.includes(p.id)} onChange={(e) => setPilot((x) => e.target.checked ? [...x, p.id] : x.filter((y) => y !== p.id))} /> {p.first_name} {p.last_name}</label>)}</div>}
+      <button className="btn small" disabled={!changed || (mode === 'PILOT' && pilot.length === 0)} onClick={() => {
+        if (mode === 'ALL' && !window.confirm('เปิดใช้จุดลงเวลาเครื่องกลางกับบุคลากรทุกคน? (ควรทำหลังทดลองนำร่องผ่านและได้รับอนุมัติแล้วเท่านั้น)')) return;
+        onSave({ mode, pilot_user_ids: mode === 'PILOT' ? pilot : [] });
+      }}>บันทึกการเปิดใช้</button>
+    </fieldset>
+  );
+}
+
 function DeviceAdmin({ me, refresh, thisKiosk, onChange }: { me: string; refresh: number; thisKiosk: string | null; onChange: () => void }) {
   const [d, setD] = useState<AdminData | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [onlySuspicious, setOnlySuspicious] = useState(true);
   const [tick, setTick] = useState(0);
   const [kioskLabel, setKioskLabel] = useState('');
+  const { signOut } = useAuth();
   useEffect(() => { deviceApi<AdminData>('admin-list', { days: 30 }).then(setD); }, [tick, refresh]);
   const who = (id?: string | null) => { const p = d?.people.find((x) => x.id === id); return p ? `${p.first_name} ${p.last_name}` : '–'; };
   const act = async (action: string, body: Record<string, unknown>) => { const r = await deviceApi(action, body); setMsg({ ok: r.ok, t: r.message ?? (r.ok ? 'สำเร็จ' : 'ไม่สำเร็จ') }); setTick((x) => x + 1); onChange(); };
@@ -191,10 +212,11 @@ function DeviceAdmin({ me, refresh, thisKiosk, onChange }: { me: string; refresh
         <p className="hint">ยังไม่ลงทะเบียน: {d.people.filter((p) => !enrolled.has(p.id)).map((p) => `${p.first_name} ${p.last_name}`).join(', ') || 'ไม่มี'}</p>
       </section>
 
-      <section className="card">
+      {d.kiosk_settings && <section className="card">
         <h2>จุดลงเวลาเครื่องกลาง</h2>
+        <KioskSettingsForm key={JSON.stringify(d.kiosk_settings)} value={d.kiosk_settings} people={d.people} onSave={(b) => act('kiosk-settings', b)} />
         <p className="hint">สำหรับบุคลากรที่ไม่ประสงค์ใช้โทรศัพท์ส่วนตัว: ตั้งแท็บเล็ต/คอมพิวเตอร์ของสำนักงานเป็นจุดลงเวลา แล้วบุคลากรลงเวลาด้วยรหัสบุคลากร + PIN ที่ตั้งเอง · ใช้ตรวจพื้นที่สำนักงานด้วยตำแหน่งของเครื่องกลาง · ควรตั้งในจุดที่มองเห็นได้</p>
-        {thisKiosk ? <div className="alert ok" role="note" aria-label="สถานะเครื่องกลาง">เบราว์เซอร์นี้คือจุดลงเวลา “{thisKiosk}” — <a href="#/kiosk">เปิดหน้าจุดลงเวลา</a> (ออกจากระบบก่อนเปิดให้บุคลากรใช้)</div> : (
+        {thisKiosk ? <div className="alert ok" role="note" aria-label="สถานะเครื่องกลาง">เบราว์เซอร์นี้คือจุดลงเวลา “{thisKiosk}” <button className="btn small" onClick={async () => { await signOut(); window.location.hash = '#/kiosk'; }}>ออกจากระบบและเปิดหน้าจุดลงเวลา</button> (ห้ามใช้บัญชีผู้ดูแลค้างไว้บนเครื่องกลาง)</div> : (
           <div>
             <p>ตั้ง <b>เครื่องนี้</b> เป็นจุดลงเวลา (ทำบนเครื่องของสำนักงานเท่านั้น ห้ามใช้โทรศัพท์ส่วนตัว):</p>
             <div className="row">
@@ -212,7 +234,7 @@ function DeviceAdmin({ me, refresh, thisKiosk, onChange }: { me: string; refresh
         </tbody></table></div>
         <p className="hint">ตั้ง PIN แล้ว {d.kiosk_pins.length}/{d.people.length} คน</p>
         {d.kiosk_pins.filter((x) => x.locked).map((x) => <p key={x.user_id}>PIN ของ <b>{who(x.user_id)}</b> ถูกล็อก <button className="btn small secondary" onClick={() => act('kiosk-pin-unlock', { user_id: x.user_id })}>ปลดล็อก</button></p>)}
-      </section>
+      </section>}
 
       <section className="card">
         <h2>รายงานความผิดปกติ (30 วัน)</h2>

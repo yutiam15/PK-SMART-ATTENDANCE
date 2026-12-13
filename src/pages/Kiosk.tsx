@@ -8,7 +8,8 @@ const RESULT_MS = 8000;
 
 export function Kiosk() {
   const { session, signOut } = useAuth();
-  const [state, setState] = useState<'checking' | 'ready' | 'not-registered' | 'error'>('checking');
+  const [state, setState] = useState<'checking' | 'ready' | 'not-registered' | 'disabled' | 'error'>('checking');
+  const [mode, setMode] = useState('');
   const [label, setLabel] = useState('');
   const [info, setInfo] = useState('');
   const [now, setNow] = useState(new Date());
@@ -25,8 +26,9 @@ export function Kiosk() {
     (async () => {
       const spki = await existingDeviceKey(KIOSK_KEY);
       if (!spki) { setState('not-registered'); return; }
-      const o = await kioskApi<DeviceResult & { label?: string }>('options', { kiosk_public_key: spki });
-      if (o.ok) { setLabel(o.label ?? ''); setState('ready'); }
+      const o = await kioskApi<DeviceResult & { label?: string; mode?: string }>('options', { kiosk_public_key: spki });
+      if (o.ok) { setLabel(o.label ?? ''); setMode(o.mode ?? ''); setState('ready'); }
+      else if (o.code === 'KIOSK_DISABLED') { setInfo(o.message ?? ''); setState('disabled'); }
       else if (o.code === 'KIOSK_NOT_REGISTERED' || o.code === 'KIOSK_REVOKED') { setInfo(o.message ?? ''); setState('not-registered'); }
       else { setInfo(o.message ?? 'ติดต่อระบบไม่ได้'); setState('error'); }
     })();
@@ -57,11 +59,13 @@ export function Kiosk() {
       <h1>จุดลงเวลา{label ? ` — ${label}` : ''}</h1>
       <div style={{ fontSize: '2.6rem', fontWeight: 700 }} aria-label="เวลาปัจจุบัน">{time}</div>
       <p className="hint">{date}</p>
-      {session && <div className="alert warn" role="alert">เครื่องนี้ยังเข้าสู่ระบบด้วยบัญชีบุคคลค้างอยู่ — ต้องออกจากระบบก่อนเปิดให้บุคลากรใช้ <button className="btn small" onClick={() => signOut()}>ออกจากระบบ</button></div>}
+      {session && <div className="alert warn" role="alert">เครื่องนี้ยังเข้าสู่ระบบด้วยบัญชีบุคคลค้างอยู่ — ต้องออกจากระบบก่อน จึงจะเปิดให้บุคลากรลงเวลาได้ (ห้ามใช้บัญชีผู้ดูแลค้างไว้บนเครื่องกลาง) <button className="btn small" onClick={() => signOut()}>ออกจากระบบ</button></div>}
       {state === 'checking' && <p className="hint">กำลังตรวจสอบเครื่องกลาง…</p>}
       {state === 'error' && <div className="alert error" role="alert">{info}</div>}
+      {state === 'disabled' && <div className="alert warn" role="alert" data-testid="kiosk-disabled">{info || 'ยังไม่เปิดใช้จุดลงเวลาเครื่องกลาง'} — กรุณาลงเวลาด้วยโทรศัพท์ตามปกติ</div>}
       {state === 'not-registered' && <div className="alert warn" role="alert" data-testid="kiosk-not-registered">{info || 'เครื่องนี้ยังไม่ได้ตั้งเป็นจุดลงเวลา'} — ผู้อำนวยการ/ผู้ดูแลระบบเข้าสู่ระบบบนเครื่องนี้ แล้วตั้งค่าที่เมนู “อุปกรณ์” ▸ จุดลงเวลาเครื่องกลาง</div>}
-      {state === 'ready' && <>
+      {state === 'ready' && !session && <>
+        {mode === 'PILOT' && <p className="badge tone-warning" aria-label="ทดลองนำร่อง">ทดลองนำร่อง — เฉพาะบุคลากรที่ได้รับเลือก</p>}
         <p className="hint" aria-label="สถานะตำแหน่ง">{pos ? `ตำแหน่งเครื่องกลาง ±${Math.round(pos.accuracy)} ม.` : posErr || 'กำลังหาตำแหน่งของเครื่องกลาง…'}</p>
         {result && <div className={`alert ${result.ok ? 'ok' : 'error'}`} role="status" data-testid="kiosk-result" data-code={result.code ?? ''} style={{ fontSize: '1.15rem' }}>
           {result.ok ? <>✔ {result.name} — {result.event_type === 'CHECK_OUT' ? 'ลงเวลาออก' : 'ลงเวลาเข้า'} {result.event?.server_timestamp ? new Date(result.event.server_timestamp).toLocaleTimeString('th-TH', { timeZone: 'Asia/Bangkok' }) : ''}

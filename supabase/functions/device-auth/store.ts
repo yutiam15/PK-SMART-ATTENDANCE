@@ -1,6 +1,6 @@
 // ที่เก็บข้อมูลของ device-auth บน Supabase (service_role ฝั่งเซิร์ฟเวอร์เท่านั้น — ตารางเหล่านี้ผู้ใช้เข้าถึงตรงไม่ได้)
 /* eslint-disable @typescript-eslint/no-explicit-any -- ไคลเอนต์ Supabase ถูกฉีดเข้ามา (npm:@supabase/supabase-js) */
-import type { Challenge, Device, DeviceStatus, Kiosk, KioskRecordInput, Mode, Store } from './handler.ts';
+import type { Challenge, Device, DeviceStatus, Kiosk, KioskRecordInput, KioskSettings, Mode, Store } from './handler.ts';
 
 /** kioskRecord: เรียก device_guard.kiosk_record ผ่านการเชื่อมต่อฐานข้อมูลโดยตรง (schema device_guard ไม่เปิดผ่าน REST API) — มีเฉพาะใน Edge Function "kiosk" */
 export function supabaseStore(db: any, kioskRecord?: (input: KioskRecordInput) => Promise<Record<string, unknown>>): Store {
@@ -43,8 +43,14 @@ export function supabaseStore(db: any, kioskRecord?: (input: KioskRecordInput) =
     },
     profileByCode: async (org, code) => one(db.from('profiles').select('id, organization_id, status, first_name, last_name, employee_code').eq('organization_id', org).eq('employee_code', code).maybeSingle()),
     getPin: async (u) => one(db.from('kiosk_pins').select('*').eq('user_id', u).maybeSingle()),
-    savePin: async (u, org, h) => { await one(db.from('kiosk_pins').upsert({ user_id: u, organization_id: org, pin_hash: h, failed_count: 0, locked_until: null, updated_at: nowISO() })); },
+    savePin: async (u, org, h) => { await one(db.from('kiosk_pins').upsert({ user_id: u, organization_id: org, pin_hash: h, failed_count: 0, lock_count: 0, locked_until: null, updated_at: nowISO() })); },
     updatePin: async (u, patch) => { await one(db.from('kiosk_pins').update(patch).eq('user_id', u)); },
+    casPin: async (u, expect, patch) => ((await one(db.from('kiosk_pins').update(patch).eq('user_id', u).eq('failed_count', expect.failed_count).eq('lock_count', expect.lock_count).select('user_id'))) ?? []).length > 0,
+    getKioskSettings: async (o) => {
+      const r = await one(db.from('kiosk_settings').select('mode, pilot_user_ids').eq('organization_id', o).maybeSingle()) as KioskSettings | null;
+      return r ? { mode: r.mode, pilot_user_ids: r.pilot_user_ids ?? [] } : { mode: 'OFF', pilot_user_ids: [] };
+    },
+    setKioskSettings: async (o, s, actor) => { await one(db.from('kiosk_settings').upsert({ organization_id: o, mode: s.mode, pilot_user_ids: s.pilot_user_ids, updated_by: actor, updated_at: nowISO() })); },
     deletePin: async (u) => { await one(db.from('kiosk_pins').delete().eq('user_id', u)); },
     pinsOfOrg: async (o) => (await one(db.from('kiosk_pins').select('user_id, failed_count, locked_until, updated_at').eq('organization_id', o))) ?? [],
     kioskFailures: async (kioskId, since) => {
