@@ -13,8 +13,13 @@ const sql = postgres(Deno.env.get('SUPABASE_DB_URL') ?? '', { max: 1, prepare: f
 Deno.serve(makeKioskHandler({
   env: (k) => Deno.env.get(k),
   store: supabaseStore(service, async (i) => {
-    const rows = await sql`select device_guard.kiosk_record(${i.kiosk_id}::uuid, ${i.user_id}::uuid, ${i.event_type}, ${i.latitude}::float8, ${i.longitude}::float8,
-      ${i.accuracy}::float8, ${i.position_timestamp}::timestamptz, ${i.client_time}::timestamptz, ${i.idempotency_key}) as r`;
-    return rows[0].r as Record<string, unknown>;
+    // สิทธิ์ต่ำสุด: ธุรกรรมเดียว ลดบทบาทเป็น service_role (เรียกได้เฉพาะ kiosk_record) + จำกัดเวลา — ไม่ใช้สิทธิ์ postgres ทำงาน
+    return await sql.begin(async (tx) => {
+      await tx`set local role service_role`;
+      await tx`set local statement_timeout = '15s'`;
+      const rows = await tx`select device_guard.kiosk_record(${i.kiosk_id}::uuid, ${i.challenge_id}::uuid, ${i.user_id}::uuid, ${i.event_type}, ${i.latitude}::float8,
+        ${i.longitude}::float8, ${i.accuracy}::float8, ${i.position_timestamp}::timestamptz, ${i.client_time}::timestamptz, ${i.idempotency_key}) as r`;
+      return rows[0].r as Record<string, unknown>;
+    }) as Record<string, unknown>;
   }),
 }));

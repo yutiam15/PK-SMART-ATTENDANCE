@@ -13,14 +13,19 @@ const setKiosk = (mode: string, pilot: string[] = []) => db.query(`insert into p
 const setMode = (m: string) => db.query(`insert into public.device_binding_settings(organization_id, mode) values ($1,$2) on conflict (organization_id) do update set mode = excluded.mode`, [ORG, m]);
 
 /** เรียกเหมือน Edge Function "kiosk" (สิทธิ์ service_role) พร้อมนาฬิกาเซิร์ฟเวอร์จำลอง */
-async function kioskRecord(user: string, now: string, o: { type?: string; lat?: number; lng?: number; acc?: number; kioskId?: string; idem?: string; role?: string } = {}) {
+/** challenge ของเครื่องกลางที่ Edge Function ตรวจลายมือชื่อและใช้แล้ว (จำลองขั้นก่อนเรียก kiosk_record) */
+const usedChallenge = async (kioskId = kiosk, usedAgo = '0 seconds', purpose = 'KIOSK') =>
+  (await db.query(`insert into public.device_challenges(kiosk_id, user_id, purpose, challenge, used_at) values ($1, $2, $3, 'c', now() - $4::interval) returning id`,
+    [purpose === 'KIOSK' ? kioskId : null, purpose === 'KIOSK' ? null : U.staff1, purpose, usedAgo])).rows[0].id as string;
+async function kioskRecord(user: string, now: string, o: { type?: string; lat?: number; lng?: number; acc?: number; kioskId?: string; idem?: string; role?: string; challenge?: string } = {}) {
+  const ch = o.challenge ?? await usedChallenge(o.kioskId ?? kiosk);
   const c = await db.connect();
   try {
     await c.query('begin');
     await c.query(`set local role ${o.role ?? 'service_role'}`);
     await c.query(`select set_config('pk.test_now', $1, true)`, [now]);
-    const r = await c.query(`select device_guard.kiosk_record($1,$2,$3,$4,$5,$6,$7,$8,$9) as r`,
-      [o.kioskId ?? kiosk, user, o.type ?? 'CHECK_IN', o.lat ?? P.office.lat, o.lng ?? P.office.lng, o.acc ?? 15, new Date(new Date(now).getTime() - 3000).toISOString(), now, o.idem ?? key()]);
+    const r = await c.query(`select device_guard.kiosk_record($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) as r`,
+      [o.kioskId ?? kiosk, ch, user, o.type ?? 'CHECK_IN', o.lat ?? P.office.lat, o.lng ?? P.office.lng, o.acc ?? 15, new Date(new Date(now).getTime() - 3000).toISOString(), now, o.idem ?? key()]);
     await c.query('commit');
     return r.rows[0].r as { ok: boolean; code: string; event?: { id: string; source: string; location_status: string } };
   } catch (e) { await c.query('rollback').catch(() => {}); throw e; } finally { c.release(); }
@@ -88,7 +93,8 @@ describe('บันทึกเวลาจากเครื่องกลา�
     try {
       await c.query('begin');
       await c.query(`select set_config('pk.test_now', $1, true)`, [T('2026-12-17', '08:00')]);
-      await c.query(`select device_guard.kiosk_record($1,$2,'CHECK_IN',$3,$4,15,now(),now(),$5)`, [kiosk, U.staff2, P.office.lat, P.office.lng, key()]);
+      await c.query(`select device_guard.kiosk_record($1,$2,$3,'CHECK_IN',$4,$5,15,now(),now(),$6)`, [kiosk, await usedChallenge(), U.staff2, P.office.lat, P.office.lng, key()]);
+      expect((await c.query(`select current_setting('pk.kiosk_pass', true) k`)).rows[0].k || null).toBeNull();
       const r = await c.query(`select auth.uid() u`);
       expect(r.rows[0].u).toBeNull();
       await c.query('rollback');
@@ -119,5 +125,100 @@ describe('คำสั่ง 032: เปิดใช้แบบนำร่อ�
     const a = await db.query(`select count(*)::int n from public.audit_logs where entity_type = 'kiosk_settings'`);
     expect(a.rows[0].n).toBeGreaterThan(0);
     await expect(db.query(`insert into public.kiosk_settings(organization_id, mode) values ($1,'ON')`, ['10000000-0000-4000-a000-000000000002'])).rejects.toThrow(/check|foreign/);
+  });
+});
+
+describe('คำสั่ง 033: ตรวจความปลอดภัย kiosk_record (SECURITY DEFINER / claims / สิทธิ์ / พร้อมกัน)', () => {
+  const NOW = (d: string, t = '08:00') => T(d, t);
+  const events = async () => (await db.query(`select count(*)::int n from public.attendance_events`)).rows[0].n as number;
+  const KR = 'device_guard.kiosk_record(uuid,uuid,uuid,text,double precision,double precision,double precision,timestamptz,timestamptz,text)';
+  beforeAll(async () => { await setKiosk('ALL'); await setMode('OFF'); });
+
+  it('สิทธิ์: anon/authenticated เรียกฟังก์ชันใน device_guard ไม่ได้เลย · service_role เรียกได้เฉพาะ kiosk_record', async () => {
+    const r = await db.query(`select p.oid::regprocedure::text f, has_function_privilege('anon', p.oid, 'execute') a, has_function_privilege('authenticated', p.oid, 'execute') u,
+      has_function_privilege('service_role', p.oid, 'execute') s from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'device_guard'`);
+    expect(r.rows.length).toBeGreaterThan(1);
+    for (const x of r.rows) { expect(x.a).toBe(false); expect(x.u).toBe(false); }
+    const kr = (await db.query(`select $1::regprocedure::text f`, [KR])).rows[0].f;
+    expect(r.rows.filter((x) => x.s).map((x) => x.f)).toEqual([kr]);
+    const sch = await db.query(`select has_schema_privilege('anon','device_guard','usage') a, has_schema_privilege('authenticated','device_guard','usage') u`);
+    expect(sch.rows[0]).toEqual({ a: false, u: false });
+  });
+  it('บุคลากรปลอมหลักฐานเองไม่ได้: สร้างบัตรผ่าน/challenge ของเครื่องกลาง แก้การเปิดใช้ หรือเรียก kiosk_record แม้มี challenge จริง → ปฏิเสธ', async () => {
+    const ch = await usedChallenge();
+    await expect(asUser(db, U.staff1, `insert into public.device_passes(user_id, kiosk_id, kiosk_challenge_id, event_type) values ($1,$2,$3,'CHECK_IN')`, [U.staff1, kiosk, ch])).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, U.staff1, `insert into public.device_challenges(kiosk_id, purpose, challenge) values ($1,'KIOSK','x')`, [kiosk])).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, U.director, `update public.kiosk_settings set mode='ALL'`)).rejects.toThrow(/permission denied/);
+    await expect(asUser(db, U.staff1, `select ${KR.split('(')[0]}($1,$2,$3,'CHECK_IN',14.9,100.4,15,now(),now(),'abcdefgh12')`, [kiosk, ch, U.staff2])).rejects.toThrow(/permission denied/);
+    await expect(kioskRecord(U.staff2, NOW('2026-12-22'), { role: 'authenticated', challenge: ch })).rejects.toThrow(/permission denied/);
+  });
+  it('ต้องมี challenge ของเครื่องกลางนี้ ที่ผ่านการตรวจแล้วภายใน 2 นาที และใช้ได้ครั้งเดียว', async () => {
+    const before = await events();
+    const other = (await db.query(`insert into public.kiosk_devices(organization_id, device_key_id, device_public_key, label, registered_by) values ($1,'kiosk-k2','spki','เครื่องที่ 2',$2) returning id`, [ORG, U.director])).rows[0].id;
+    const notUsed = (await db.query(`insert into public.device_challenges(kiosk_id, purpose, challenge) values ($1,'KIOSK','c') returning id`, [kiosk])).rows[0].id;
+    for (const challenge of ['00000000-0000-4000-a000-00000000dead', await usedChallenge(other), notUsed, await usedChallenge(kiosk, '3 minutes'), await usedChallenge(kiosk, '0 seconds', 'CHECK')]) {
+      expect(await kioskRecord(U.staff1, NOW('2026-12-22'), { challenge })).toMatchObject({ ok: false, code: 'CHALLENGE_INVALID' });
+    }
+    const ch = await usedChallenge();
+    expect(await kioskRecord(U.staff1, NOW('2026-12-22'), { challenge: ch })).toMatchObject({ ok: true, code: 'RECORDED' });
+    expect(await kioskRecord(U.staff2, NOW('2026-12-22'), { challenge: ch })).toMatchObject({ ok: false, code: 'CHALLENGE_REUSED' });   // ใช้ challenge เดิมลงเวลาให้อีกคน
+    expect(await events()).toBe(before + 1);
+  });
+  it('ปลอมข้อมูลบุคลากร: ไม่มีอยู่จริง / ต่างหน่วยงาน / บัญชีระงับ → ไม่บันทึก', async () => {
+    const before = await events();
+    expect(await kioskRecord('00000000-0000-4000-a000-0000000000ee', NOW('2026-12-23'))).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await kioskRecord(U.other, NOW('2026-12-23'))).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    await db.query(`update public.profiles set status='SUSPENDED' where id=$1`, [U.staff3]);
+    try { expect(await kioskRecord(U.staff3, NOW('2026-12-23'))).toMatchObject({ ok: false, code: 'ACCOUNT_INACTIVE' }); }
+    finally { await db.query(`update public.profiles set status='ACTIVE' where id=$1`, [U.staff3]); }
+    expect(await events()).toBe(before);
+  });
+  it('พร้อมกัน: challenge เดียวยิง 8 คำขอ → บันทึก 1 · คนเดียวลงเวลาเข้าพร้อมกัน 6 คำขอ (คนละ challenge) → บันทึก 1 · ไม่มีบัตรผ่านค้าง', async () => {
+    await ack(db, U.staff3);
+    const ch = await usedChallenge();
+    const a = await Promise.all(Array.from({ length: 8 }, () => kioskRecord(U.staff3, NOW('2026-12-24'), { challenge: ch })));   // ข้อผิดพลาดใด ๆ (เช่น deadlock) = ล้ม
+    expect(a.filter((x) => x.ok).length).toBe(1);
+    expect(a.filter((x) => !x.ok).every((x) => x.code === 'CHALLENGE_REUSED')).toBe(true);
+    const b = await Promise.all(Array.from({ length: 6 }, () => kioskRecord(U.staff2, NOW('2026-12-24', '08:01'))));
+    expect(b.filter((x) => x.code === 'RECORDED').length).toBe(1);
+    expect(b.filter((x) => x.code !== 'RECORDED').every((x) => x.code === 'ALREADY_CHECKED_IN')).toBe(true);
+    const left = await db.query(`select count(*)::int n from public.device_passes where kiosk_id is not null and used_at is null`);
+    expect(left.rows[0].n).toBe(0);
+  });
+  it('บัตรผ่านไม่ปนกัน: บัตรผ่านโทรศัพท์ที่ค้างอยู่ไม่ถูกใช้กับรายการจากเครื่องกลาง (เฝ้าระวัง/บังคับใช้) และระบบผูกโทรศัพท์เดิมยังทำงาน', async () => {
+    for (const [mode, date] of [['MONITOR', '2026-12-25'], ['ENFORCE', '2026-12-26']] as const) {
+      await setMode(mode);
+      const dev = (await db.query(`insert into public.user_devices(organization_id,user_id,device_key_id,device_public_key,credential_id,credential_jwk,credential_alg,status)
+        values ($1,$2,$3,'s',$4,'{}',-7,'ACTIVE') returning id`, [ORG, U.staff1, `dk-${mode}`, `cred-${mode}`])).rows[0].id;
+      const phone = (await db.query(`insert into public.device_passes(user_id, device_id, event_type) values ($1,$2,'CHECK_IN') returning id`, [U.staff1, dev])).rows[0].id;
+      const r = await kioskRecord(U.staff1, NOW(date));
+      expect(r).toMatchObject({ ok: true, code: 'RECORDED' });
+      const links = await db.query(`select id, kiosk_id is not null k, used_at is not null used from public.device_passes where event_id = $1`, [r.event!.id]);
+      expect(links.rows).toHaveLength(1);
+      expect(links.rows[0]).toMatchObject({ k: true, used: true });
+      expect((await db.query(`select used_at from public.device_passes where id=$1`, [phone])).rows[0].used_at).toBeNull();
+      // ระบบผูกโทรศัพท์เดิม: ลงเวลาออกด้วยโทรศัพท์ ใช้บัตรผ่านโทรศัพท์ (ไม่ใช่ของเครื่องกลาง)
+      const p2 = (await db.query(`insert into public.device_passes(user_id, device_id, event_type) values ($1,$2,'CHECK_OUT') returning id`, [U.staff1, dev])).rows[0].id;
+      const out = await asUser<{ r: { ok: boolean; event?: { id: string } } }>(db, U.staff1, `select public.record_attendance('CHECK_OUT',$1,$2,15,$3::timestamptz - interval '3 seconds',$3::timestamptz,'OFFICE',null,null,null,$4) r`,
+        [P.office.lat, P.office.lng, NOW(date, '16:35'), key()], { now: NOW(date, '16:35') });
+      expect(out[0].r.ok).toBe(true);
+      expect((await db.query(`select event_id from public.device_passes where id=$1`, [p2])).rows[0].event_id).toBe(out[0].r.event!.id);
+      await db.query(`update public.device_passes set used_at = now() where id = $1`, [phone]);
+      await db.query(`update public.user_devices set status='REVOKED', revoked_at=now() where id=$1`, [dev]).catch(() => db.query(`delete from public.user_devices where id=$1 and false`, [dev]));
+    }
+    await setMode('OFF');
+  });
+  it('ระงับเครื่องกลางระหว่างลงเวลา: kiosk_record ล็อกแถวเครื่อง (for no key update) → การระงับรอจนบันทึกเสร็จ ไม่มีรายการหลังระงับ', async () => {
+    const c = await db.connect();
+    try {
+      await c.query('begin');
+      await c.query(`select id from public.kiosk_devices where id=$1 for no key update`, [kiosk]);
+      const revoke = db.query(`update public.kiosk_devices set status='REVOKED', revoked_at=now(), revoked_by=$2 where id=$1`, [kiosk, U.director]);
+      await new Promise((r) => setTimeout(r, 300));
+      await c.query('commit');
+      await revoke;
+    } finally { c.release(); }
+    expect(await kioskRecord(U.staff2, NOW('2026-12-28'))).toMatchObject({ ok: false, code: 'KIOSK_REVOKED' });
+    await db.query(`update public.kiosk_devices set status='ACTIVE', revoked_at=null, revoked_by=null where id=$1`, [kiosk]);
   });
 });

@@ -168,9 +168,10 @@ export async function verifyAssertion(input: AssertionInput, key: CredentialKey,
 export const deviceKeyId = async (spkiB64u: string) => b64uEncode(await sha256(b64uDecode(spkiB64u)));
 export const deviceMessage = (purpose: 'REGISTER' | 'CHECK' | 'KIOSK_REGISTER', challenge: string, userId: string, eventType = '') =>
   enc.encode(`PKSA-DEVICE|v1|${purpose}|${challenge}|${userId}|${eventType}`);
-/** ข้อความที่เครื่องกลางลงนามต่อการลงเวลา 1 ครั้ง (ผูก challenge + รหัสบุคลากร + ประเภท + รหัสอ้างอิงคำขอ) */
-export const kioskMessage = (challenge: string, employeeCode: string, eventType: string, idempotencyKey: string) =>
-  enc.encode(`PKSA-KIOSK|v1|PUNCH|${challenge}|${employeeCode}|${eventType}|${idempotencyKey}`);
+export interface SignedPosition { latitude: number; longitude: number; accuracy: number; timestamp: string }
+/** ข้อความที่เครื่องกลางลงนามต่อการลงเวลา 1 ครั้ง: ผูก challenge + รหัสบุคลากร + ประเภท + รหัสอ้างอิงคำขอ + พิกัด/เวลา (แก้ค่าใดหลังลงนาม = ลายมือชื่อไม่ผ่าน) */
+export const kioskMessage = (challenge: string, employeeCode: string, eventType: string, idempotencyKey: string, pos: SignedPosition, clientTime: string) =>
+  enc.encode(`PKSA-KIOSK|v2|PUNCH|${challenge}|${employeeCode}|${eventType}|${idempotencyKey}|${pos.latitude}|${pos.longitude}|${pos.accuracy}|${pos.timestamp}|${clientTime}`);
 export async function verifyDeviceSignature(spkiB64u: string, message: Uint8Array, sigB64u: string): Promise<boolean> {
   try {
     const k = await crypto.subtle.importKey('spki', buf(b64uDecode(spkiB64u)), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
