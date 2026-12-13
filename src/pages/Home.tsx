@@ -38,11 +38,7 @@ export function Home() {
   const pending = useRef<{ key: string; type: EventType; reading: Reading } | null>(null);
   const [deviceMode, setDeviceMode] = useState<string>('UNKNOWN');
   const verifiedKey = useRef<string | null>(null);
-  const modeReady = useRef<Promise<string> | null>(null);
-  useEffect(() => {
-    const p = deviceStatus().then((r) => (r.ok && r.mode ? r.mode : 'UNKNOWN')).catch(() => 'UNKNOWN');
-    modeReady.current = p; void p.then(setDeviceMode);
-  }, []);
+  useEffect(() => { deviceStatus().then((r) => setDeviceMode(r.ok && r.mode ? r.mode : 'UNKNOWN')).catch(() => setDeviceMode('UNKNOWN')); }, []);
 
   // นาฬิกาอ้างอิงเวลาเซิร์ฟเวอร์ (แสดงผลเท่านั้น — เวลาทางการกำหนดโดย Backend)
   const offset = useMemo(() => (status ? new Date(status.server_time).getTime() - Date.now() : 0), [status?.server_time]);
@@ -63,13 +59,11 @@ export function Home() {
 
   async function send(type: EventType, reading: Reading, key: string) {
     // ยืนยันโทรศัพท์ที่ลงทะเบียน + ปลดล็อกเครื่อง → Server ออกบัตรผ่านใช้ครั้งเดียว (ฐานข้อมูลตรวจบัตรผ่านเองเมื่อโหมด ENFORCE)
-    // กดเร็วกว่าที่โหลดโหมดเสร็จ → รอโหมดก่อน (ไม่ให้ข้ามการยืนยันเครื่องแล้วได้ข้อความผิดประเภท)
-    const mode = deviceMode === 'UNKNOWN' && modeReady.current ? await modeReady.current : deviceMode;
-    if (mode !== 'OFF' && verifiedKey.current !== key && status) {
+    if (deviceMode !== 'OFF' && verifiedKey.current !== key && status) {
       setPhase('sending'); setProgress('กำลังยืนยันโทรศัพท์และตัวตน — กรุณาปลดล็อกเครื่อง (ลายนิ้วมือ/ใบหน้า/รหัสเครื่อง)…');
       const v = await verifyForAttendance(status.profile.id, type).catch((e) => ({ ok: false, code: 'DEVICE_SERVICE_UNAVAILABLE', message: e instanceof Error ? e.message : String(e) }));
       if (v.ok) verifiedKey.current = key;
-      else if (mode === 'ENFORCE') {
+      else if (deviceMode === 'ENFORCE') {
         pending.current = null;
         setPhase('error'); setMessage({ kind: 'error', code: v.code === 'UNSUPPORTED' ? 'UNSUPPORTED_DEVICE' : v.code, text: `ยืนยันโทรศัพท์ไม่ผ่าน: ${v.message ?? v.code}` });
         return;
