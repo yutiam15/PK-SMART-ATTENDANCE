@@ -25,8 +25,19 @@ get "$SITE/" -o "$TMP/index.html" || true
 js=$(grep -oE 'assets/index-[A-Za-z0-9_-]+\.js' "$TMP/index.html" | head -1)
 if [ -n "$js" ] && get "$SITE/$js" -o "$TMP/app.js"; then
   grep -q "$SUPABASE_URL" "$TMP/app.js" && ok S02 "หน้าเว็บเชื่อม Supabase จริง ($SUPABASE_URL)" || bad S02 "หน้าเว็บไม่มี URL ของ Supabase (ยังเป็น Demo/ไม่ได้ตั้งค่า)"
-  grep -q 'demo-ribbon' "$TMP/app.js" && bad S03 "พบแถบระบบสาธิต (DEMO) ในหน้าเว็บ" || ok S03 "ไม่มีโหมดสาธิต (DEMO)"
-  grep -qE 'sb_secret_|service_role' "$TMP/app.js" && bad S04 "พบร่องรอย Secret/service_role ในหน้าเว็บ" || ok S04 "ไม่พบ Secret key ในหน้าเว็บ"
+  # S03: build โหมด demo แสดงแถบ DEMO เสมอ (ไม่มีเงื่อนไข) · build จริงแสดงเฉพาะเมื่อหน่วยงาน is_demo (มี && นำหน้า)
+  #      ชื่อคลาส demo-ribbon จึงมีในไฟล์เสมอ — ตรวจที่ "เงื่อนไข" แทนการค้นชื่อคลาส
+  if ! grep -q 'demo-ribbon' "$TMP/app.js"; then ok S03 "ไม่มีโหมดสาธิต (DEMO)"
+  elif grep -qE '&&\(0,[A-Za-z_$][A-Za-z0-9_$]*\.jsxs?\)\(`div`,\{className:`demo-ribbon' "$TMP/app.js"; then ok S03 "ไม่ใช่ build โหมดสาธิต (แถบ DEMO แสดงเฉพาะหน่วยงานสาธิต)"
+  else bad S03 "เป็น build โหมดสาธิต (DEMO) — แถบ DEMO แสดงทุกหน้า"; fi
+  # S04: ค้น "ค่าคีย์จริง" ไม่ใช่คำว่า service_role (แอปและ supabase-js มีข้อความ/โค้ดตรวจกันคีย์ลับอยู่แล้ว)
+  leak=""
+  grep -qE 'sb_secret_[A-Za-z0-9_-]{16,}' "$TMP/app.js" && leak="sb_secret"
+  for j in $(grep -oE 'eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}' "$TMP/app.js" | sort -u); do
+    pl=$(printf '%s' "$j" | cut -d. -f2 | tr '_-' '/+'); while [ $(( ${#pl} % 4 )) -ne 0 ]; do pl="$pl="; done
+    printf '%s' "$pl" | base64 -d 2>/dev/null | grep -q '"role" *: *"service_role"' && leak="$leak service_role-JWT"
+  done
+  [ -n "$leak" ] && bad S04 "พบคีย์ลับในหน้าเว็บ:$leak" || ok S04 "ไม่พบค่า Secret key / service_role JWT ในหน้าเว็บ"
 else bad S02 "โหลด JavaScript หลักของหน้าเว็บไม่ได้"; fi
 code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$SITE/sw.js"); [ "$code" = 200 ] && ok S05 "Service Worker เผยแพร่อยู่ (sw.js 200)" || bad S05 "sw.js → HTTP $code"
 code=$(curl -s -m 30 -o /dev/null -w '%{http_code}' "$SITE/manifest.webmanifest"); [ "$code" = 200 ] && ok S06 "PWA manifest 200" || bad S06 "manifest → HTTP $code"
