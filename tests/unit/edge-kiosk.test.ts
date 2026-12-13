@@ -13,6 +13,7 @@ const B = '00000000-0000-4000-a000-00000000000b';
 const DIR = '00000000-0000-4000-a000-000000000002';
 const person = (id: string, code: string, status = 'ACTIVE'): Profile => ({ id, organization_id: ORG, status, first_name: code, last_name: 'สมมติ', employee_code: code });
 const POS = { latitude: 14.9, longitude: 100.4, accuracy: 12, timestamp: new Date().toISOString() };
+const CT = new Date().toISOString();
 
 let st: MemState;
 let dev: (r: Request) => Promise<Response>;
@@ -45,13 +46,14 @@ async function setupKiosk(by = DIR, label = 'แท็บเล็ตธุร�
   const r = await asUser(by, { action: 'kiosk-register', challenge_id: o.challenge_id, kiosk_public_key: k.spki, signature: await k.sign(deviceMessage('KIOSK_REGISTER', o.challenge, by)), label });
   return { k, r };
 }
-async function punch(k: Key, code: string, pin: string, eventType = 'CHECK_IN', tweak: { signFor?: string; reuse?: { challenge_id: string; signature: string } } = {}) {
+async function punch(k: Key, code: string, pin: string, eventType = 'CHECK_IN', tweak: { signFor?: string; signPos?: typeof POS; reuse?: { challenge_id: string; signature: string } } = {}) {
   const o = await post(kiosk, { action: 'options', kiosk_public_key: k.spki });
   if (!o.ok) return o;
   const idem = `idem-${Math.random().toString(36).slice(2, 12)}`;
+  const ct = new Date().toISOString();
   const body = { action: 'punch', kiosk_public_key: k.spki, challenge_id: tweak.reuse?.challenge_id ?? o.challenge_id,
-    signature: tweak.reuse?.signature ?? await k.sign(kioskMessage(o.challenge, tweak.signFor ?? code, eventType, idem)),
-    employee_code: code, pin, event_type: eventType, idempotency_key: idem, position: POS, client_time: new Date().toISOString() };
+    signature: tweak.reuse?.signature ?? await k.sign(kioskMessage(o.challenge, tweak.signFor ?? code, eventType, idem, tweak.signPos ?? POS, ct)),
+    employee_code: code, pin, event_type: eventType, idempotency_key: idem, position: POS, client_time: ct };
   return { ...(await post(kiosk, body)), _body: body };
 }
 
@@ -222,8 +224,8 @@ describe('คำสั่ง 032: เปิดใช้แบบควบคุ�
     for (let i = 0; i < 12; i++) {
       const o = await post(kiosk, { action: 'options', kiosk_public_key: k.spki });
       const idem = `idem-race-${i}-xxxx`; const guess = String(100000 + i * 7919).slice(0, 6);
-      bodies.push({ action: 'punch', kiosk_public_key: k.spki, challenge_id: o.challenge_id, signature: await k.sign(kioskMessage(o.challenge, 'A001', 'CHECK_IN', idem)),
-        employee_code: 'A001', pin: guess, event_type: 'CHECK_IN', idempotency_key: idem, position: POS, client_time: new Date().toISOString() });
+      bodies.push({ action: 'punch', kiosk_public_key: k.spki, challenge_id: o.challenge_id, signature: await k.sign(kioskMessage(o.challenge, 'A001', 'CHECK_IN', idem, POS, CT)),
+        employee_code: 'A001', pin: guess, event_type: 'CHECK_IN', idempotency_key: idem, position: POS, client_time: CT });
     }
     const res = await Promise.all(bodies.map((b) => post(kiosk, b)));
     expect(res.filter((r) => r.code === 'BAD_PIN').length).toBeLessThanOrEqual(5);
@@ -246,5 +248,23 @@ describe('คำสั่ง 032: เปิดใช้แบบควบคุ�
     expect(await asUser(DIR, { action: 'kiosk-pin-unlock', user_id: A })).toMatchObject({ ok: true });
     expect(st.pins[0]).toMatchObject({ failed_count: 0, lock_count: 0, locked_until: null });
     expect(await punch(k, 'A001', '482916')).toMatchObject({ ok: true });
+  });
+});
+
+describe('คำสั่ง 033: ลายมือชื่อครอบคลุมพิกัด/เวลา และส่ง challenge ให้ฐานข้อมูลตรวจซ้ำ', () => {
+  it('แก้พิกัดหลังเครื่องกลางลงนาม (เช่น ดักแก้คำขอ) → ลายมือชื่อไม่ผ่าน ไม่ตรวจ PIN ไม่บันทึก', async () => {
+    const { k } = await setupKiosk();
+    await asUser(A, { action: 'kiosk-pin-set', pin: '482916' });
+    const r = await punch(k, 'A001', '482916', 'CHECK_IN', { signPos: { ...POS, latitude: 13.7563, longitude: 100.5018 } });
+    expect(r).toMatchObject({ status: 403, code: 'DEVICE_SIGNATURE_INVALID' });
+    expect(st.recorded).toHaveLength(0);
+    expect(st.pins[0].failed_count).toBe(0);   // คำขอที่ลายมือชื่อไม่ผ่าน ไม่กินสิทธิ์ลอง PIN ของบุคลากร (กันกลั่นแกล้งให้ล็อก)
+  });
+  it('ส่ง challenge ที่ตรวจแล้วให้ kiosk_record (ฐานข้อมูลผูก 1 challenge = 1 รายการ)', async () => {
+    const { k } = await setupKiosk();
+    await asUser(A, { action: 'kiosk-pin-set', pin: '482916' });
+    const r = await punch(k, 'A001', '482916');
+    expect(r).toMatchObject({ ok: true });
+    expect(st.recorded[0].challenge_id).toBe(r._body.challenge_id);
   });
 });

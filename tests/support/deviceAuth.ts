@@ -64,7 +64,7 @@ export async function softDeviceKey() {
 // ---------- ที่เก็บข้อมูลในหน่วยความจำ (พฤติกรรมเดียวกับตาราง/constraint ในฐานข้อมูล) ----------
 export interface MemState {
   profiles: Profile[]; roles: Record<string, string[]>; mode: Record<string, Mode>; devices: Device[]; challenges: (Challenge & { expires: number; used: boolean })[];
-  passes: { id: string; user_id: string; device_id: string | null; kiosk_id?: string | null; event_type: string; expires: number; used: boolean }[]; events: SecurityEvent[];
+  passes: { id: string; user_id: string; device_id: string | null; kiosk_id?: string | null; kiosk_challenge_id?: string | null; event_type: string; expires: number; used: boolean }[]; events: SecurityEvent[];
   kiosks: Kiosk[]; pins: KioskPin[]; kioskSettings: Record<string, KioskSettings>;
   /** จำลอง record_attendance (เรียกหลังออกบัตรผ่านของเครื่องกลาง) — ค่าเริ่มต้น: บันทึกสำเร็จ */
   record?: (input: KioskRecordInput) => Record<string, unknown>;
@@ -136,7 +136,8 @@ export function memoryStore(st: MemState, now: () => number = Date.now): Store {
     kioskRecord: async (input) => {
       const k = st.kiosks.find((x) => x.id === input.kiosk_id);
       if (!k || k.status !== 'ACTIVE') return { ok: false, code: 'KIOSK_REVOKED', message: 'จุดลงเวลานี้ถูกระงับ' };
-      const pass = { id: uuid(), user_id: input.user_id, device_id: null, kiosk_id: input.kiosk_id, event_type: input.event_type, expires: now() + 180_000, used: false };
+      if (st.passes.some((x) => x.kiosk_challenge_id === input.challenge_id)) return { ok: false, code: 'CHALLENGE_REUSED', message: 'คำขอนี้ถูกใช้ไปแล้ว' };
+      const pass = { id: uuid(), user_id: input.user_id, device_id: null, kiosk_id: input.kiosk_id, kiosk_challenge_id: input.challenge_id, event_type: input.event_type, expires: now() + 180_000, used: false };
       st.passes.push(pass);
       const r = st.record ? st.record(input) : { ok: true, code: 'RECORDED', message: 'บันทึกเวลาเรียบร้อย', event: { id: uuid(), reference_no: `PKSA-K-${st.recorded.length + 1}`, server_timestamp: new Date(now()).toISOString(), location_status: 'OFFICE', approval_status: 'NOT_REQUIRED' } };
       pass.used = true; // ใช้แล้ว (ทั้งกรณีบันทึกได้หรือไม่ได้) เช่นเดียวกับ device_guard.kiosk_record

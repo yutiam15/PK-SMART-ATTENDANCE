@@ -20,8 +20,8 @@ export const b64u = (b: ArrayBuffer | Uint8Array) => {
 export const fromB64u = (s: string) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)), (c) => c.charCodeAt(0));
 export const deviceMessage = (purpose: 'REGISTER' | 'CHECK' | 'KIOSK_REGISTER', challenge: string, userId: string, eventType = '') =>
   new TextEncoder().encode(`PKSA-DEVICE|v1|${purpose}|${challenge}|${userId}|${eventType}`);
-export const kioskMessage = (challenge: string, employeeCode: string, eventType: string, idempotencyKey: string) =>
-  new TextEncoder().encode(`PKSA-KIOSK|v1|PUNCH|${challenge}|${employeeCode}|${eventType}|${idempotencyKey}`);
+export const kioskMessage = (challenge: string, employeeCode: string, eventType: string, idempotencyKey: string, pos: KioskPosition, clientTime: string) =>
+  new TextEncoder().encode(`PKSA-KIOSK|v2|PUNCH|${challenge}|${employeeCode}|${eventType}|${idempotencyKey}|${pos.latitude}|${pos.longitude}|${pos.accuracy}|${pos.timestamp}|${clientTime}`);
 
 export function deviceSupport(): { ok: boolean; reason?: string } {
   if (typeof window === 'undefined' || !window.isSecureContext) return { ok: false, reason: 'ต้องเปิดผ่าน https' };
@@ -112,9 +112,10 @@ export async function kioskPunch(employeeCode: string, pin: string, eventType: '
   const o = await kioskApi<DeviceResult & { challenge_id: string; challenge: string }>('options', { kiosk_public_key: spki });
   if (!o.ok) return o;
   const idem = b64u(crypto.getRandomValues(new Uint8Array(18)));
+  const clientTime = new Date().toISOString();
   return kioskApi('punch', {
-    kiosk_public_key: spki, challenge_id: o.challenge_id, signature: await k.sign(kioskMessage(o.challenge, employeeCode, eventType, idem)),
-    employee_code: employeeCode, pin, event_type: eventType, idempotency_key: idem, position, client_time: new Date().toISOString(),
+    kiosk_public_key: spki, challenge_id: o.challenge_id, signature: await k.sign(kioskMessage(o.challenge, employeeCode, eventType, idem, position, clientTime)),
+    employee_code: employeeCode, pin, event_type: eventType, idempotency_key: idem, position, client_time: clientTime,
   });
 }
 

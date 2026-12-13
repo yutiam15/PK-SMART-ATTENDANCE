@@ -28,7 +28,7 @@ export const KIOSK_PILOT_MAX = 20;
 /** สิทธิ์ใช้เครื่องกลางของบุคลากร ตามการเปิดใช้ของหน่วยงาน */
 export const kioskAllowed = (s: KioskSettings, uid: string) => s.mode === 'ALL' || (s.mode === 'PILOT' && s.pilot_user_ids.includes(uid));
 export interface KioskRecordInput {
-  kiosk_id: string; user_id: string; event_type: string; latitude: number; longitude: number; accuracy: number;
+  kiosk_id: string; challenge_id: string; user_id: string; event_type: string; latitude: number; longitude: number; accuracy: number;
   position_timestamp: string; client_time: string; idempotency_key: string;
 }
 export interface SecurityEvent {
@@ -490,7 +490,7 @@ export function makeKioskHandler({ env, store }: Omit<HandlerDeps, 'verifyJwt'>)
 
     const ch = await store.takeKioskChallenge(cid, kiosk.id);
     if (!ch) return deny(400, 'CHALLENGE_INVALID', 'คำขอหมดอายุ กรุณาลองใหม่');
-    if (!(await verifyDeviceSignature(spki, kioskMessage(ch.challenge, code, et, idem), sig))) {
+    if (!(await verifyDeviceSignature(spki, kioskMessage(ch.challenge, code, et, idem, { latitude: lat, longitude: lng, accuracy: acc, timestamp: posTs }, clientTime), sig))) {
       await log({ user_id: null, event_type: 'KIOSK_SIGNATURE_INVALID', result: 'DENY', reason: 'ลายมือชื่อเครื่องกลางไม่ถูกต้อง' });
       return deny(403, 'DEVICE_SIGNATURE_INVALID', 'ตรวจสอบเครื่องกลางไม่ผ่าน');
     }
@@ -535,7 +535,7 @@ export function makeKioskHandler({ env, store }: Omit<HandlerDeps, 'verifyJwt'>)
       await log({ user_id: person.id, event_type: 'KIOSK_NOT_IN_PILOT', result: 'DENY', reason: 'ไม่อยู่ในรายชื่อทดลองนำร่อง' });
       return deny(403, 'KIOSK_NOT_IN_PILOT', 'อยู่ระหว่างทดลองนำร่อง เฉพาะบุคลากรที่ได้รับเลือก — ใช้การลงเวลาด้วยโทรศัพท์ไปก่อน');
     }
-    const r = await store.kioskRecord({ kiosk_id: kiosk.id, user_id: person.id, event_type: et, latitude: lat, longitude: lng, accuracy: acc, position_timestamp: posTs, client_time: clientTime, idempotency_key: idem });
+    const r = await store.kioskRecord({ kiosk_id: kiosk.id, challenge_id: ch.id, user_id: person.id, event_type: et, latitude: lat, longitude: lng, accuracy: acc, position_timestamp: posTs, client_time: clientTime, idempotency_key: idem });
     const ok = r.ok === true;
     await log({ user_id: person.id, event_type: 'KIOSK_PUNCH', result: ok ? 'ALLOW' : 'DENY', reason: `${et} ${String(r.code ?? '')}`.slice(0, 200) });
     const ev = (r.event ?? null) as Record<string, unknown> | null;

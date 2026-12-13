@@ -64,10 +64,10 @@ open=""; for f in $rpcs; do
   printf '%s' "$r" | grep -qE '"code":"(42501|PGRST202)"' || open="$open ${f%%\?*}"
 done
 [ -z "$open" ] && ok R02 "anon เรียก RPC ไม่ได้ (ตัวอย่าง $(echo $rpcs | wc -w) ฟังก์ชัน)" || bad R02 "RPC ที่ไม่ถูกปฏิเสธ:$open"
-open=""; for s in app backup_v100 auth; do
+open=""; for s in app backup_v100 auth device_guard; do
   get -H "apikey: $SUPABASE_KEY" -H "Accept-Profile: $s" "$SUPABASE_URL/rest/v1/profiles?limit=1" | grep -q PGRST106 || open="$open $s"
 done
-[ -z "$open" ] && ok R03 "schema app / backup_v100 / auth ไม่เปิดผ่าน API" || bad R03 "schema เปิดผ่าน API:$open"
+[ -z "$open" ] && ok R03 "schema app / backup_v100 / auth / device_guard ไม่เปิดผ่าน API" || bad R03 "schema เปิดผ่าน API:$open"
 
 # 4) Edge Function
 U="$SUPABASE_URL/functions/v1/admin-invite-user"
