@@ -595,8 +595,8 @@ function Invoke-RestoreTest {
   if ($why) { Stop-Pksa "$why — เครื่องมือนี้ไม่อนุญาตให้กู้คืนทับ Production หรือฐานต้นทาง" }
   Ok ('1) Project ID / โฮสต์ / ผู้ใช้ ไม่ใช่ Production' + $(if ($t.Ref) { " (ปลายทาง $($t.Ref))" } else { '' }))
   # ชั้นที่ 2: ที่อยู่ IP ต้องไม่ตรงกับเครื่องฐานข้อมูล Production (โฮสต์ตรง db.<ref>.supabase.co)
-  $ta = Get-HostAddrs $t.Host
-  $pa = Get-HostAddrs "db.$ProductionRef.supabase.co"
+  $ta = @(Get-HostAddrs $t.Host)
+  $pa = @(Get-HostAddrs "db.$ProductionRef.supabase.co")
   if (Test-AddrOverlap $ta $pa) { Stop-Pksa 'ที่อยู่ IP ของปลายทางตรงกับเครื่องฐานข้อมูล Production — ไม่อนุญาตให้กู้คืนทับ Production' }
   Ok ('2) ที่อยู่ IP ปลายทางไม่ตรงกับ Production' + $(if (-not $pa.Count) { ' (ไม่พบ IP ของ Production ใน DNS — ใช้ชั้นอื่นตัดสิน)' } else { '' }))
   # ชั้นที่ 3: รหัสประจำเซิร์ฟเวอร์ (อ่านอย่างเดียว) ต้องต่างจากต้นทางที่สำรองไว้และต้นทางสด
