@@ -191,3 +191,27 @@ describe('เกณฑ์ตรวจรับคำสั่ง 029 (ระด�
     expect(st.events.every((e) => !e.device_ref || e.device_ref.length <= 10)).toBe(true);
   });
 });
+
+describe('คำสั่ง 037/2569: บัตรผ่านสำหรับลงเวลา OT', () => {
+  it('ยืนยันโทรศัพท์สำหรับ OT_START/OT_END → บัตรผ่านผูกประเภท OT ใช้กับลงเวลาราชการไม่ได้ และกลับกัน', async () => {
+    const { phone, cred } = await enrolled(A);
+    expect((await check(A, phone, cred, 'OT_START')).r).toMatchObject({ ok: true, code: 'VERIFIED', event_type: 'OT_START' });
+    expect(consumePass(st, A, 'CHECK_IN')).toBe(false);
+    expect(consumePass(st, A, 'OT_START')).toBe(true);
+    expect((await check(A, phone, cred, 'CHECK_IN')).r).toMatchObject({ ok: true, event_type: 'CHECK_IN' });
+    expect(consumePass(st, A, 'OT_END')).toBe(false);
+    expect((await check(A, phone, cred, 'OT_END')).r).toMatchObject({ ok: true, event_type: 'OT_END' });
+    expect(consumePass(st, A, 'OT_END')).toBe(true);
+  });
+
+  it('ประเภทอื่นถูกปฏิเสธ · ลายมือชื่อที่ลงสำหรับประเภทอื่นใช้ไม่ได้', async () => {
+    const { phone, cred } = await enrolled(A);
+    expect(await call(A, { action: 'check-options', event_type: 'OT_FOREVER' })).toMatchObject({ ok: false, code: 'BAD_REQUEST' });
+    const o = await call(A, { action: 'check-options', event_type: 'OT_START' });
+    const assertion = await softAssert(cred, ORIGIN, o.challenge);
+    const r = await call(A, { action: 'check', challenge_id: o.challenge_id, device_public_key: phone.spki,
+      device_signature: await phone.sign(deviceMessage('CHECK', o.challenge, A, 'CHECK_IN')), assertion });
+    expect(r).toMatchObject({ ok: false, code: 'DEVICE_SIGNATURE_INVALID' });
+    expect(consumePass(st, A, 'OT_START')).toBe(false);
+  });
+});

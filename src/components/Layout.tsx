@@ -76,11 +76,20 @@ export function Nav() {
     if (!approver || !me) return;
     deviceStatus().then((r) => setPendingDevices(r.ok ? r.pending_approvals ?? 0 : 0)).catch(() => setPendingDevices(0));
   }, [approver, me, loc.pathname === '/devices']);
+  // เมนู OT (คำสั่ง 037/2569): แสดงเมื่อฐานข้อมูลติดตั้งโมดูล OT แล้ว และ (เปิดใช้อยู่ หรือผู้มีหน้าที่ตั้งค่า/ดูรายงาน)
+  const [otMenu, setOtMenu] = useState(false);
+  const otManager = Boolean(status?.can_approve) || staff;
+  useEffect(() => {
+    if (!me) return;
+    sb().from('ot_settings').select('enabled').maybeSingle()
+      .then(({ data, error }) => setOtMenu(!error && (otManager || Boolean(data?.enabled))), () => setOtMenu(false));
+  }, [me, otManager]);
   const items: [string, string, boolean][] = [
     ['/', 'ลงเวลา', true],
     ['/history', 'ประวัติของฉัน', true],
     ['/corrections', 'คำขอแก้ไข', true],
     ['/leave', 'ใบลา', true],
+    ['/ot', 'ปฏิบัติงานนอกเวลา (OT)', otMenu],
     ['/approvals', 'อนุมัติ', Boolean(status?.can_approve)],
     ['/dashboard', 'Dashboard', staff],
     ['/reports', 'รายงาน', true],

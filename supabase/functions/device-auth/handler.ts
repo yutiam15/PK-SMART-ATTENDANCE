@@ -16,6 +16,8 @@ export interface Device {
   label: string | null; platform: string | null; status: DeviceStatus; replaces_device_id: string | null; requested_at: string;
   decided_by: string | null; decided_at: string | null; decision_note: string | null; revoked_at: string | null; revoke_reason: string | null; last_used_at: string | null;
 }
+/** ประเภทรายการที่ออกบัตรผ่านจากโทรศัพท์ได้: ลงเวลาราชการ และปฏิบัติงานนอกเวลา (คำสั่ง 037/2569) · เครื่องกลางยังรับเฉพาะ CHECK_IN/CHECK_OUT */
+export const CHECK_EVENT_TYPES: readonly string[] = ['CHECK_IN', 'CHECK_OUT', 'OT_START', 'OT_END'];
 export interface Challenge { id: string; user_id: string | null; kiosk_id?: string | null; purpose: 'REGISTER' | 'CHECK' | 'KIOSK_REGISTER' | 'KIOSK'; challenge: string; event_type: string | null }
 export interface Kiosk {
   id: string; organization_id: string; device_key_id: string; device_public_key: string; label: string; status: 'ACTIVE' | 'REVOKED';
@@ -242,7 +244,7 @@ export function makeHandler({ env, verifyJwt, store }: HandlerDeps) {
 
         // ---------------- ยืนยันก่อนลงเวลา ----------------
         case 'check-options': {
-          const et = body.event_type === 'CHECK_IN' || body.event_type === 'CHECK_OUT' ? body.event_type : null;
+          const et = typeof body.event_type === 'string' && CHECK_EVENT_TYPES.includes(body.event_type) ? body.event_type : null;
           if (!et) return deny(400, 'BAD_REQUEST', 'ประเภทการลงเวลาไม่ถูกต้อง');
           // ตรวจล่วงหน้าจากกุญแจที่เครื่องแจ้งมา (ยังไม่ใช่หลักฐาน — หลักฐานจริงคือลายมือชื่อในขั้น check) เพื่อไม่ให้ขอปลดล็อกโดยเปล่าประโยชน์
           const active = (await store.devicesOfUser(uid)).find((d) => d.status === 'ACTIVE');

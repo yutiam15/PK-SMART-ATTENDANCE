@@ -155,7 +155,7 @@ export async function registerThisDevice(userId: string, label: string): Promise
 }
 
 /** ยืนยันโทรศัพท์ + ตัวตน (ปลดล็อกเครื่อง) ก่อนลงเวลา → Server ออกบัตรผ่านใช้ครั้งเดียว */
-export async function verifyForAttendance(userId: string, eventType: 'CHECK_IN' | 'CHECK_OUT'): Promise<DeviceResult> {
+export async function verifyForAttendance(userId: string, eventType: 'CHECK_IN' | 'CHECK_OUT' | 'OT_START' | 'OT_END'): Promise<DeviceResult> {
   const sup = deviceSupport(); if (!sup.ok) return { ok: false, code: 'UNSUPPORTED', message: sup.reason };
   const dk = await deviceKey(); // ไม่มีกุญแจ (ล้างข้อมูล/โหมดไม่ระบุตัวตน) → สร้างใหม่ ซึ่ง Server จะปฏิเสธและบันทึกเหตุการณ์
   const o = await deviceApi<DeviceResult & { challenge_id: string; challenge: string; rp_id: string; allow_credentials: string[] }>('check-options', { event_type: eventType, device_public_key: dk.spki });
