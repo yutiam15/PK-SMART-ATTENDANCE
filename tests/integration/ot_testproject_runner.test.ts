@@ -23,7 +23,7 @@ const local = (db: string) => `postgresql://${process.env.PGUSER ?? 'postgres'}@
 const psql = (db: string, q: string) => execFileSync('psql', ['-X', '-q', '-At', '-d', db, '-c', q], { encoding: 'utf8' }).trim();
 
 const sh = (script: string, args: string[], env: Record<string, string | undefined>) => {
-  const r = spawnSync('bash', [`scripts/ot-testproject/${script}`, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env } as NodeJS.ProcessEnv });
+  const r = spawnSync('bash', [`scripts/ot-testproject/${script}`, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, PGPASSWORD: process.env.PGPASSWORD, ...env } as NodeJS.ProcessEnv });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
 const AUTH = { GH_REF: 'refs/heads/main', OWNER: 'owner-login', ACTOR: 'owner-login', TRIGGERING_ACTOR: 'owner-login', SHA, CONFIRM: `RUN-OT-TEST-${SHA.slice(0, 7)}`, PR_HEAD_SHA: SHA };
