@@ -3,8 +3,9 @@
 // - db.sh  : เชื่อมต่อไม่ได้ · ฐานที่ไม่มีเครื่องหมาย (จำลอง Production) · เครื่องหมายเป็นของโครงการอื่น · ติดตั้งต่อจากจุดที่ล้มได้
 //            ตรวจรับซ้ำได้ · ข้อผิดพลาดระหว่างทาง → ย้อนกลับทั้งธุรกรรม · ล้างบัญชีตรวจผลได้ และ FAIL เมื่อไม่สะอาด
 // - workflow: เริ่มได้ทาง workflow_dispatch เท่านั้น · งานที่รันโค้ดจาก PR ไม่ได้รับ Secret ฐานข้อมูล
-import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+// - handoff.sh: รหัสผ่านชั่วคราวส่งถึงงาน E2E แบบเข้ารหัส ไม่ผ่าน log/job outputs (ตรวจรับก่อน merge PR #26)
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -235,17 +236,29 @@ describe('workflow ot-testproject.yml — โครงสร้างควา�
       expect(b, j).toContain('secrets.SUPABASE_TEST_DB_URL');
       expect(b, j).toMatch(/ref: main, persist-credentials: false/);
       expect(b, j).not.toMatch(/npm |npx |setup-node|node scripts/);
-      expect(b, j).toContain('git archive "${{ inputs.sha }}" supabase/testproject');
+      expect(b, j).toContain('git archive "$INPUT_SHA" supabase/testproject');
     }
     expect(wf.match(/secrets\.SUPABASE_TEST_DB_URL/g)).toHaveLength(2);
     expect(wf).not.toMatch(/secrets\.(SUPABASE_ACCESS_TOKEN|GITHUB_TOKEN|[A-Z_]*SERVICE_ROLE)/);
   });
-  it('งาน e2e (รันโค้ดจาก PR) ไม่ผูก Environment และไม่อ้าง Secret ใด ๆ · ซ่อนรหัสผ่านชั่วคราวก่อนรันโค้ด', () => {
+  it('งาน e2e (รันโค้ดจาก PR) ไม่ผูก Environment และไม่อ้าง Secret ใด ๆ · รับรหัสผ่านแบบเข้ารหัสด้วยสคริปต์จาก main ก่อนนำโค้ด PR เข้าเครื่อง', () => {
     const b = job('e2e');
     expect(b).not.toContain('environment:');
     expect(b).not.toContain('secrets.');
-    expect(b.indexOf('::add-mask::')).toBeGreaterThan(0);
-    expect(b.indexOf('::add-mask::')).toBeLessThan(b.indexOf('npm ci'));
+    const order = ['ref: main, persist-credentials: false, path: trusted', 'handoff.sh keygen', 'handoff.sh wait', 'handoff.sh open', 'rm -rf trusted', "ref: '${{ inputs.sha }}'", 'npm ci'].map((t) => b.indexOf(t));
+    expect(order.every((i) => i > 0)).toBe(true);
+    expect([...order].sort((x, y) => x - y)).toEqual(order);
+  });
+  it('รหัสผ่านชั่วคราวไม่ผ่าน job outputs / env ของขั้นใด ๆ (ค่าเหล่านั้นถูกพิมพ์ใน log สาธารณะ)', () => {
+    expect(wf).not.toMatch(/demo_pw|outputs\.pw\b|outputs\.ref\b|outputs\.pub\b|DEMO_PASSWORD:/);
+    expect(wf.match(/^\s+[a-z_]+: \$\{\{ steps\.[^}]+\}\}$/gm)).toEqual(['      login_attempted: ${{ steps.login.outputs.attempted }}']);
+    expect(job('db-prepare').indexOf('handoff.sh wait')).toBeLessThan(job('db-prepare').indexOf('db.sh login'));
+    expect(job('db-prepare')).toMatch(/db\.sh login\n\s+bash scripts\/ot-testproject\/handoff\.sh seal/);
+  });
+  it('ค่า inputs ไม่ถูกแทรกลงในสคริปต์ run โดยตรง (ส่งผ่าน env / with เท่านั้น)', () => {
+    const lines = wf.split('\n').filter((l) => l.includes('${{ inputs.'));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const l of lines) expect(l, l).toMatch(/^\s+(SHA|INPUT_SHA|CONFIRM): \$\{\{ inputs\.(sha|confirm) \}\}$|^\s+with: \{ ref: '\$\{\{ inputs\.sha \}\}', persist-credentials: false \}$/);
   });
   it('ตรวจสิทธิ์ผู้สั่งก่อนทุกงาน · ล้างบัญชีทำเสมอเมื่อเคยตั้งรหัสผ่าน · หลักฐานไม่ส่งค่า outputs ทั้งก้อน', () => {
     expect(job('db-prepare')).toContain('needs: authorize');
@@ -281,5 +294,111 @@ describe('หลักฐาน — e2e-summary.mjs / evidence.mjs', () => {
     expect(md).toContain('CLEANUP_OK');
     expect(md).toContain('1-director-order.png');
     expect(md).not.toContain(pw);
+  });
+});
+
+describe('handoff.sh — ส่งรหัสผ่านชั่วคราวแบบเข้ารหัส (ไม่ผ่าน log / job outputs)', () => {
+  const H = join(TMP, 'handoff');
+  const PW = `Ot-${'ab12'.repeat(12)}`;
+  const KEY = join(H, 'e2e.key');
+  let srv: ChildProcess | undefined;
+  beforeAll(() => {
+    mkdirSync(H, { recursive: true });
+    writeFileSync(join(H, 'pw'), PW, { mode: 0o600 });
+  });
+  afterAll(() => { srv?.kill(); });
+  const run = (args: string[], env: Record<string, string> = {}) => sh('handoff.sh', args, env);
+
+  it('keygen → seal → open: ได้ค่าครบ ซ่อนใน log · กุญแจลับสิทธิ์ 600 และถูกทำลายหลังใช้ · ไฟล์ที่ส่งไม่มีรหัสผ่านแบบอ่านได้', () => {
+    const k = run(['keygen', join(H, 'pub')], { HANDOFF_KEY: KEY });
+    expect(k.code, k.out).toBe(0);
+    expect(statSync(KEY).mode & 0o777).toBe(0o600);
+    expect(readFileSync(join(H, 'pub/handoff.pub'), 'utf8')).toContain('BEGIN PUBLIC KEY');
+    const s = run(['seal', join(H, 'pub/handoff.pub'), join(H, 'sealed')], { PW_FILE: join(H, 'pw'), REF, PUB });
+    expect(s.code, s.out).toBe(0);
+    expect(readdirSync(join(H, 'sealed')).sort()).toEqual(['key.enc', 'payload.enc']);
+    for (const f of ['key.enc', 'payload.enc']) {
+      const b = readFileSync(join(H, 'sealed', f));
+      expect(b.includes(PW)).toBe(false); expect(b.includes(REF)).toBe(false); expect(b.includes(PUB)).toBe(false);
+    }
+    expect(`${k.out}${s.out}`).not.toContain(PW);
+    const envf = join(H, 'github_env');
+    const o = run(['open', join(H, 'sealed'), envf], { HANDOFF_KEY: KEY });
+    expect(o.code, o.out).toBe(0);
+    // บรรทัดเดียวที่มีรหัสผ่านใน stdout คือคำสั่ง ::add-mask:: ซึ่ง GitHub Actions ไม่แสดงใน log
+    expect(o.out.split('\n').filter((l) => l.includes(PW))).toEqual([`::add-mask::${PW}`]);
+    expect(readFileSync(envf, 'utf8')).toBe(`DEMO_PASSWORD=${PW}\nVITE_SUPABASE_URL=https://${REF}.supabase.co\nVITE_SUPABASE_PUBLISHABLE_KEY=${PUB}\n`);
+    expect(existsSync(KEY)).toBe(false);
+  });
+
+  it('ถอดรหัสด้วยกุญแจของ run อื่น → STOP (ข้อมูลที่ดักได้ใช้ไม่ได้)', () => {
+    const other = join(H, 'other.key');
+    expect(run(['keygen', join(H, 'pub2')], { HANDOFF_KEY: other }).code).toBe(0);
+    const r = run(['open', join(H, 'sealed'), join(H, 'env2')], { HANDOFF_KEY: other });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('STOP: ถอดรหัสไม่ได้');
+    expect(existsSync(join(H, 'env2'))).toBe(false);
+  });
+
+  it('ค่าผิดรูปแบบ (รหัสผ่าน/URL/คีย์) → STOP ไม่เขียนตัวแปร', () => {
+    const key = join(H, 'k3.key');
+    run(['keygen', join(H, 'pub3')], { HANDOFF_KEY: key });
+    writeFileSync(join(H, 'badpw'), 'short\nINJECT=1');
+    expect(run(['seal', join(H, 'pub3/handoff.pub'), join(H, 's3')], { PW_FILE: join(H, 'badpw'), REF, PUB }).code).toBe(0);
+    const r = run(['open', join(H, 's3'), join(H, 'env3')], { HANDOFF_KEY: key });
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('STOP: รหัสผ่านชั่วคราวผิดรูปแบบ');
+    expect(existsSync(join(H, 'env3'))).toBe(false);
+    expect(run(['seal', join(H, 'pub3/handoff.pub'), join(H, 's4')], { PW_FILE: join(H, 'missing'), REF, PUB }).out).toContain('STOP: ไม่มีรหัสผ่านชั่วคราว');
+  });
+
+  // GitHub API จำลอง: artifact ปรากฏหลังถามครั้งที่ N · ไฟล์ดาวน์โหลดผ่าน redirect ไปที่เก็บภายนอก
+  const startApi = async (dir: string) => {
+    const js = join(dir, 'api.mjs');
+    writeFileSync(js, `import http from 'node:http'; import fs from 'node:fs';
+const [dir, after, jobStatus] = process.argv.slice(2); let n = 0;
+const s = http.createServer((q, r) => {
+  const u = new URL(q.url, 'http://x');
+  fs.appendFileSync(dir + '/req.log', q.method + ' ' + u.pathname + ' auth=' + (q.headers.authorization ? 'yes' : 'no') + '\\n');
+  const json = (o) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(o)); };
+  if (u.pathname.endsWith('/runs/77/artifacts')) { n++; return json({ artifacts: n > Number(after) && u.searchParams.get('name') === 'ot-handoff-sealed-1' ? [{ id: 5, expired: false }] : [] }); }
+  if (u.pathname.endsWith('/runs/77/attempts/1/jobs')) return json({ jobs: [{ name: 'db-prepare', status: jobStatus }] });
+  if (u.pathname.endsWith('/artifacts/5/zip')) { r.statusCode = 302; r.setHeader('location', 'http://127.0.0.1:' + s.address().port + '/blob/5'); return r.end(); }
+  if (u.pathname === '/blob/5') return fs.createReadStream(dir + '/a.zip').pipe(r);
+  r.statusCode = 404; r.end();
+});
+s.listen(0, '127.0.0.1', () => console.log('PORT ' + s.address().port));`);
+    return js;
+  };
+  const api = async (dir: string, after: number, jobStatus: string) => {
+    srv?.kill();
+    rmSync(join(dir, 'req.log'), { force: true });
+    const p = spawn('node', [join(dir, 'api.mjs'), dir, String(after), jobStatus]);
+    srv = p;
+    const port = await new Promise<string>((ok) => p.stdout!.on('data', (d) => { const m = /PORT (\d+)/.exec(String(d)); if (m) ok(m[1]); }));
+    return { GH_TOKEN: 'ghs_TEST_ONLY', GITHUB_REPOSITORY: 'o/r', GITHUB_RUN_ID: '77', GITHUB_RUN_ATTEMPT: '1', GITHUB_API_URL: `http://127.0.0.1:${port}`, HANDOFF_POLL: '0.2' };
+  };
+
+  it('wait: รอจน artifact ปรากฏ แล้วดาวน์โหลดโดยไม่ส่ง Token ไปที่เก็บภายนอก', async () => {
+    const d = join(H, 'api1'); mkdirSync(d, { recursive: true }); await startApi(d);
+    execFileSync('zip', ['-q', '-j', join(d, 'a.zip'), join(H, 'sealed/key.enc'), join(H, 'sealed/payload.enc')]);
+    const env = await api(d, 2, 'in_progress');
+    const r = run(['wait', 'ot-handoff-sealed-1', join(d, 'got'), 'db-prepare', '30'], env);
+    expect(r.code, r.out).toBe(0);
+    expect(readdirSync(join(d, 'got')).sort()).toEqual(['key.enc', 'payload.enc']);
+    const log = readFileSync(join(d, 'req.log'), 'utf8');
+    expect(log.match(/runs\/77\/artifacts auth=yes/g)!.length).toBe(3);
+    expect(log).toContain('GET /blob/5 auth=no');
+    expect(r.out).not.toContain('ghs_TEST_ONLY');
+  });
+
+  it('wait: งานต้นทางจบโดยไม่ส่ง artifact → STOP ทันที · รอเกินเวลา → STOP', async () => {
+    const d = join(H, 'api1');
+    let r = run(['wait', 'ot-handoff-sealed-1', join(d, 'x'), 'db-prepare', '30'], await api(d, 999, 'completed'));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('STOP: งาน db-prepare จบแล้วแต่ไม่ได้ส่ง ot-handoff-sealed-1');
+    r = run(['wait', 'ot-handoff-sealed-1', join(d, 'x'), 'db-prepare', '1'], await api(d, 999, 'in_progress'));
+    expect(r.code).toBe(1);
+    expect(r.out).toContain('STOP: รอ ot-handoff-sealed-1 เกิน 1 วินาที');
   });
 });
