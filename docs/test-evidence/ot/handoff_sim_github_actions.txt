@@ -1,5 +1,5 @@
 # จำลองการส่งรหัสผ่านชั่วคราวบน GitHub Actions จริง (ไม่แตะ Supabase · ค่าทั้งหมดเป็นค่าปลอม)
-# run: https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49253568264 · commit 77ba6ec (branch ชั่วคราว claude/ot-handoff-sim ลบแล้ว)
+# run: https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49253568264 · commit 77ba6ec (branch ชั่วคราว claude/ot-handoff-sim · ถอดไฟล์ workflow จำลองออกแล้ว)
 # ผลรวม run: completed success
 
 ## (ก) แบบเดิม: รหัสผ่านใน job outputs → ส่งเข้า env ของขั้นซ่อนค่า — งาน old-consumer
