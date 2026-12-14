@@ -1,0 +1,61 @@
+# จำลองชั่วคราว (ไม่แตะ Supabase · ค่าทั้งหมดเป็นค่าปลอม) — พิสูจน์ว่า: (ก) แบบเดิม รหัสผ่านใน job outputs หลุดลง log
+# (ข) แบบใหม่ handoff.sh ส่งถึงงาน e2e ครบและไม่ปรากฏใน log · ลบ branch นี้หลังเก็บผล
+name: OT handoff simulation
+on:
+  push: { branches: [claude/ot-handoff-sim] }
+permissions: { contents: read }
+jobs:
+  old-producer:
+    runs-on: ubuntu-latest
+    outputs: { demo_pw: '${{ steps.p.outputs.pw }}' }
+    steps:
+      - id: p
+        run: echo "pw=SIMOLD-$(echo -n "$GITHUB_RUN_ID-old" | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+  old-consumer:
+    needs: old-producer
+    runs-on: ubuntu-latest
+    steps:
+      - name: ซ่อนรหัสผ่านชั่วคราวใน log (แบบเดิม)
+        env: { PW: '${{ needs.old-producer.outputs.demo_pw }}' }
+        run: echo "::add-mask::$PW"
+  db-prepare:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - name: รอกุญแจสาธารณะ
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/ot-testproject/handoff.sh wait "ot-handoff-pub-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/handoff-pub" e2e 600
+      - name: รหัสผ่านปลอม → เข้ารหัส
+        env: { REF: abcdefghijklmnopqrst, PUB: sb_publishable_SIMONLY }
+        run: |
+          export PW_FILE="$RUNNER_TEMP/ot-pw"
+          ( umask 077; printf 'Ot-%s' "$(echo -n "$GITHUB_RUN_ID-new" | sha256sum | cut -c1-48)" > "$PW_FILE" )
+          sleep 45   # จำลองเวลาติดตั้ง/ตรวจรับ ให้งาน e2e ต้องรอจริง
+          bash scripts/ot-testproject/handoff.sh seal "$RUNNER_TEMP/handoff-pub/handoff.pub" handoff-sealed
+          rm -f "$PW_FILE"
+      - uses: actions/upload-artifact@v4
+        with: { name: 'ot-handoff-sealed-${{ github.run_attempt }}', path: handoff-sealed/, retention-days: 1 }
+  e2e:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false, path: trusted }
+      - run: HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh keygen handoff-pub
+      - uses: actions/upload-artifact@v4
+        with: { name: 'ot-handoff-pub-${{ github.run_attempt }}', path: handoff-pub/handoff.pub, retention-days: 1 }
+      - name: รับรหัสผ่าน
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          bash trusted/scripts/ot-testproject/handoff.sh wait "ot-handoff-sealed-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/handoff-sealed" db-prepare 600
+          HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh open "$RUNNER_TEMP/handoff-sealed" "$GITHUB_ENV"
+          rm -rf trusted handoff-pub
+      - name: ตรวจค่าที่ได้รับ (พิมพ์ค่าเพื่อพิสูจน์ว่าถูกซ่อน)
+        run: |
+          exp="Ot-$(echo -n "$GITHUB_RUN_ID-new" | sha256sum | cut -c1-48)"
+          [[ "$DEMO_PASSWORD" == "$exp" ]] && echo "MATCH: รหัสผ่านที่ได้รับตรงกับที่ตั้ง" || { echo "MISMATCH"; exit 1; }
+          [[ ! -e "$RUNNER_TEMP/handoff.key" ]] && echo "KEY-DESTROYED"
+          echo "printed: $DEMO_PASSWORD"
+          echo "url: $VITE_SUPABASE_URL key: $VITE_SUPABASE_PUBLISHABLE_KEY"
