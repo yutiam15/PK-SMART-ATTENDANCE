@@ -16,7 +16,7 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list'], ['json', { outputFile: 'evidence/e2e-live-results.json' }]],
+  reporter: [['list'], ['json', { outputFile: 'evidence/e2e-live-results.json' }]],   // ไฟล์นี้ไม่อัปโหลด — ใช้ e2e-summary.mjs สรุปแทน
   use: {
     baseURL: `http://localhost:4173${BASE}`,
     locale: 'th-TH',

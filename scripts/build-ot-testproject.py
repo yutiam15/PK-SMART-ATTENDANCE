@@ -183,11 +183,11 @@ ok('โครงสร้าง: 6 ตาราง OT เปิด RLS · ระ
     select count(*) into v_n from pg_class c join pg_namespace s on s.oid = c.relnamespace
      where s.nspname = 'public' and c.relname in {OT_TABLES} and c.relrowsecurity;
 {assert_('v_n = 6', 'RLS ไม่ครบ 6 ตาราง')}
-{assert_('not exists (select 1 from public.ot_settings where enabled)', 'ระบบเปิดอยู่')}
+{assert_("(select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum where d.adrelid = 'public.ot_settings'::regclass and a.attname = 'enabled') = 'false'", 'ค่าเริ่มต้นไม่ใช่ปิด')}
 {assert_("not has_table_privilege('authenticated','public.ot_events','update') and not has_table_privilege('authenticated','public.ot_events','delete')", 'ot_events แก้/ลบได้')}
 {assert_("not has_table_privilege('authenticated','public.ot_reviews','update') and not has_table_privilege('authenticated','public.ot_reviews','delete')", 'ot_reviews แก้/ลบได้')}
 {assert_("not has_table_privilege('anon','public.ot_events','select') and not has_table_privilege('anon','public.ot_records','select')", 'anon อ่านได้')}""")
-ok('เตรียม: ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว (ข้อมูลสมมติ)', None, '\n'.join(
+ok('เตรียม: ตั้งระบบเป็นปิดชั่วคราว (ย้อนกลับเมื่อจบ) · ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว', None, f"    delete from public.ot_settings where organization_id = '{ORG}';\n" + '\n'.join(
     f"{as_user(u)}\n    perform public.acknowledge_privacy_notice('1.0.0-draft');\n{RESET}" for u in ('staff1', 'staff2', 'director')))
 err('บุคลากรทั่วไปสร้างคำสั่ง OT', 'staff1', f"    insert into public.ot_orders(organization_id, title) values ('{ORG}', 'สร้างเอง');", 'row-level security')
 err('ผอ. ปลอมชื่อผู้อนุมัติ', 'director', f"    insert into public.ot_orders(organization_id, title, approved_by) values ('{ORG}', 'ปลอม', '{U['staff1']}');", 'permission denied')
@@ -246,7 +246,7 @@ ok('ผอ. กำหนดวันสิ้นสุดการเปิด�
     on conflict (organization_id) do update set active_until = excluded.active_until;""")
 err('ลงเวลาหลังวันสิ้นสุดการเปิดใช้', 'staff1', punch('v_slot2'), 'OT_DISABLED')
 ok('ประวัติเดิมยังอยู่หลังสิ้นสุดการเปิดใช้', 'staff1', f"""
-    select count(*) into v_n from public.ot_records where user_id = '{U['staff1']}' and status = 'CERTIFIED';
+    select count(*) into v_n from public.ot_records where user_id = '{U['staff1']}' and slot_id = v_slot and status = 'CERTIFIED';
 {assert_('v_n = 1', 'ประวัติหาย')}""")
 ok('การลงเวลาราชการปกติไม่ได้รับผลกระทบ (ไม่มีแถวใหม่ใน attendance_events)', None,
    assert_('(select count(*) from public.attendance_events) = v_att', 'attendance_events เปลี่ยน'))
@@ -300,7 +300,8 @@ def ci_login() -> str:
 -- ใช้: psql -v demo_pw=... -f ci_demo_login.sql
 begin;
 {guard(need(f"exists (select 1 from public.organizations where id = '{ORG}' and is_demo)", 'STOP: ยังไม่ได้รันไฟล์ 4'))}
-select set_config('pksa.demo_pw', :'demo_pw', true);
+-- ห้ามแสดงค่ารหัสผ่าน: คืน 0 แถว
+select 1 where set_config('pksa.demo_pw', :'demo_pw', true) is null;
 do $l$
 declare pw text := current_setting('pksa.demo_pw');
 begin
@@ -323,11 +324,33 @@ commit;
 
 
 def ci_logout() -> str:
-    return f"""-- CI เท่านั้น: ล้างรหัสผ่านชั่วคราวของบัญชีสาธิตหลังทดสอบ E2E (บัญชีกลับเป็นเข้าสู่ระบบไม่ได้)
+    return f"""-- CI เท่านั้น: ล้างบัญชีสาธิตหลังทดสอบ E2E แล้ว "ตรวจผล" — ไม่สะอาด = FAIL (exit ≠ 0)
+-- ล้าง: รหัสผ่าน · session และ refresh token ที่ค้าง (ใช้ต่อไม่ได้) · identity ที่ CI สร้าง → บัญชีกลับเป็นเข้าสู่ระบบไม่ได้
 begin;
 {guard('')}
-update auth.users set encrypted_password = '', updated_at = now() where email like '%{DEMO}';
-select 'OK: ล้างรหัสผ่านบัญชีสาธิตแล้ว' as result;
+do $c$
+declare v_ids uuid[]; v_pw int; v_left int := 0; t text;
+begin
+  select array_agg(id) into v_ids from auth.users where email like '%{DEMO}';
+  update auth.users set encrypted_password = '', updated_at = now() where id = any(v_ids) and coalesce(encrypted_password, '') <> '';
+  foreach t in array array['auth.refresh_tokens', 'auth.sessions', 'auth.identities'] loop
+    if to_regclass(t) is not null then
+      execute format('delete from %s where user_id%s = any($1)', t, case when t = 'auth.refresh_tokens' then '::uuid' else '' end) using v_ids;
+    end if;
+  end loop;
+  -- ตรวจผล (อ่านจริงหลังล้าง)
+  select count(*) into v_pw from auth.users where id = any(v_ids) and coalesce(encrypted_password, '') <> '';
+  foreach t in array array['auth.refresh_tokens', 'auth.sessions', 'auth.identities'] loop
+    if to_regclass(t) is not null then
+      execute format('select %s + count(*)::int from %s where user_id%s = any($1)', v_left, t, case when t = 'auth.refresh_tokens' then '::uuid' else '' end) into v_left using v_ids;
+    end if;
+  end loop;
+  if v_pw > 0 or v_left > 0 then
+    raise exception 'CLEANUP_FAIL: ยังเหลือรหัสผ่าน % บัญชี และ session/token/identity % รายการ — ถือว่าไม่ผ่าน', v_pw, v_left;
+  end if;
+  perform set_config('pksa.cleanup', 'บัญชีสาธิต ' || coalesce(array_length(v_ids, 1), 0) || ' บัญชี: รหัสผ่านว่าง 0 ค้าง · session/token/identity 0 ค้าง', true);
+end $c$;
+select 'CLEANUP_OK: ' || current_setting('pksa.cleanup') as result;
 commit;
 """
 

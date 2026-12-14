@@ -1,0 +1,285 @@
+// คำสั่ง 038/2569 — ทดสอบด่านตรวจและขั้นตอนที่ workflow ot-testproject ใช้ (สภาพแวดล้อมจำลอง: PostgreSQL ในเครื่อง)
+// - guard.sh: ผู้สั่งไม่ได้รับอนุญาต · คำยืนยัน/commit ผิด · Project ID ผิด · Secret ผิดรูปแบบ/เป็นของ Production
+// - db.sh  : เชื่อมต่อไม่ได้ · ฐานที่ไม่มีเครื่องหมาย (จำลอง Production) · เครื่องหมายเป็นของโครงการอื่น · ติดตั้งต่อจากจุดที่ล้มได้
+//            ตรวจรับซ้ำได้ · ข้อผิดพลาดระหว่างทาง → ย้อนกลับทั้งธุรกรรม · ล้างบัญชีตรวจผลได้ และ FAIL เมื่อไม่สะอาด
+// - workflow: เริ่มได้ทาง workflow_dispatch เท่านั้น · งานที่รันโค้ดจาก PR ไม่ได้รับ Secret ฐานข้อมูล
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+const REF = 'abcdefghijklmnopqrst';
+const OTHER_REF = 'zyxwvutsrqponmlkjihg';
+const PROD = 'ldtzsacbkaoolyyvfyhw';
+const SHA = '514e258fb9a384ed8323dc29b2499c35d993e5f3';
+const POOL = (ref: string, pw = 'S3cret-Test-Pw') => `postgresql://postgres.${ref}:${pw}@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres`;
+const PUB = 'sb_publishable_TestOnlyKey123';
+const jwt = (claims: object) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.sig`;
+const TMP = mkdtempSync(join(tmpdir(), 'pksa-runner-'));
+const DB = 'pksa_ot_runner';
+const PRODLIKE = 'pksa_ot_prodlike';
+const local = (db: string) => `postgresql://${process.env.PGUSER ?? 'postgres'}@/${db}?host=${encodeURIComponent(process.env.PGHOST ?? '/tmp')}&port=${process.env.PGPORT ?? '5432'}`;
+const psql = (db: string, q: string) => execFileSync('psql', ['-X', '-q', '-At', '-d', db, '-c', q], { encoding: 'utf8' }).trim();
+
+const sh = (script: string, args: string[], env: Record<string, string | undefined>) => {
+  const r = spawnSync('bash', [`scripts/ot-testproject/${script}`, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, ...env } as NodeJS.ProcessEnv });
+  return { code: r.status, out: `${r.stdout}${r.stderr}` };
+};
+const AUTH = { GH_REF: 'refs/heads/main', OWNER: 'owner-login', ACTOR: 'owner-login', TRIGGERING_ACTOR: 'owner-login', SHA, CONFIRM: `RUN-OT-TEST-${SHA.slice(0, 7)}`, PR_HEAD_SHA: SHA };
+const CONN = { REF, DB_URL: POOL(REF), PUB };
+const db = (stage: string, env: Record<string, string> = {}) =>
+  sh('db.sh', [stage], { DB_URL: local(DB), REF, SQL_DIR: 'supabase/testproject', OUT: join(TMP, 'out'), PGCONNECT_TIMEOUT: '3', ...env });
+const residue = (d = DB) => psql(d, `select (select count(*) from public.ot_orders) || '/' || (select count(*) from public.ot_slots) || '/' || (select count(*) from public.ot_events) || '/' || (select count(*) from public.ot_reviews)`);
+
+beforeAll(() => {
+  for (const d of [DB, PRODLIKE]) psql('postgres', `drop database if exists ${d} with (force)`);
+  psql('postgres', `create database ${DB}`);
+  execFileSync('psql', ['-X', '-q', '-v', 'ON_ERROR_STOP=1', '-d', DB, '-f', 'supabase/local/00_supabase_stub.sql']);
+  // ส่วนของ Supabase Auth ที่สคริปต์ CI ใช้ (stub ในเครื่องมีเฉพาะที่แอปใช้)
+  psql(DB, `alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
+    add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
+    add column if not exists raw_user_meta_data jsonb, add column if not exists confirmation_token text, add column if not exists recovery_token text,
+    add column if not exists email_change_token_new text, add column if not exists email_change text, add column if not exists updated_at timestamptz`);
+  psql(DB, `create table if not exists auth.identities (id uuid primary key default gen_random_uuid(), provider_id text not null, user_id uuid not null references auth.users(id),
+    identity_data jsonb not null, provider text not null, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz, unique (provider_id, provider))`);
+  psql(DB, `create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null references auth.users(id))`);
+  psql(DB, `create table if not exists auth.refresh_tokens (id bigserial primary key, token text, user_id varchar(255), session_id uuid)`);
+  // จำลอง Production: มีตารางระบบครบ แต่ไม่มีเครื่องหมายโครงการทดสอบ
+  execFileSync('bash', ['scripts/local-db.sh', PRODLIKE], { stdio: 'pipe', env: process.env });
+}, 180_000);
+afterAll(() => { for (const d of [DB, PRODLIKE]) psql('postgres', `drop database if exists ${d} with (force)`); rmSync(TMP, { recursive: true, force: true }); });
+
+describe('guard.sh authorize — ผู้สั่งและ commit', () => {
+  it('เจ้าของโครงการ + คำยืนยันถูก + commit = head ของ PR → ผ่าน', () => {
+    const r = sh('guard.sh', ['authorize'], AUTH);
+    expect(r).toMatchObject({ code: 0 });
+    expect(r.out).toContain('PASS: ผู้สั่ง = เจ้าของโครงการ');
+  });
+  it.each([
+    ['สั่งจาก branch อื่น', { GH_REF: 'refs/heads/claude/ot-module' }, /ต้องสั่งจาก workflow บน main/],
+    ['ผู้อื่นสั่ง (ไม่ได้รับอนุญาต)', { ACTOR: 'someone-else', TRIGGERING_ACTOR: 'someone-else' }, /ไม่ใช่เจ้าของโครงการ/],
+    ['ผู้อื่นกด Re-run งานของเจ้าของ', { TRIGGERING_ACTOR: 'someone-else' }, /ไม่ใช่เจ้าของโครงการ/],
+    ['SHA สั้น', { SHA: SHA.slice(0, 7), CONFIRM: `RUN-OT-TEST-${SHA.slice(0, 7)}` }, /SHA เต็ม 40/],
+    ['คำยืนยันผิด', { CONFIRM: 'RUN-OT-TEST' }, /คำยืนยันไม่ถูกต้อง/],
+    ['commit ไม่ใช่ head ของ PR', { PR_HEAD_SHA: 'f'.repeat(40) }, /ไม่ใช่ commit ล่าสุดของ PR/],
+    ['อ่าน head ของ PR ไม่ได้', { PR_HEAD_SHA: '' }, /ไม่ใช่ commit ล่าสุดของ PR/],
+  ])('%s → STOP', (_n, over, msg) => {
+    const r = sh('guard.sh', ['authorize'], { ...AUTH, ...over });
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(msg);
+    expect(r.out).toContain('หยุดทั้งหมด');
+  });
+});
+
+describe('guard.sh connection — Project ID และ Secret', () => {
+  it('Session pooler ของโครงการทดสอบ + Publishable key → ผ่าน · ไม่พิมพ์รหัสผ่าน', () => {
+    const r = sh('guard.sh', ['connection'], CONN);
+    expect(r.code).toBe(0);
+    expect(r.out).not.toContain('S3cret-Test-Pw');
+    expect(r.out).not.toContain(REF);   // แสดงเพียงบางส่วน
+  });
+  it('anon JWT ของโครงการทดสอบ → ผ่าน', () => {
+    expect(sh('guard.sh', ['connection'], { ...CONN, PUB: jwt({ role: 'anon', ref: REF }) }).code).toBe(0);
+  });
+  it.each([
+    ['ไม่ได้ตั้ง Project ID', { REF: '' }, /SUPABASE_TEST_REF/],
+    ['Project ID ผิดรูปแบบ', { REF: 'ABC' }, /SUPABASE_TEST_REF/],
+    ['Project ID เป็นของ Production', { REF: PROD, DB_URL: POOL(PROD) }, /เป็นของ Production/],
+    ['สายเชื่อมต่อเป็นของโครงการอื่น (Project ID ไม่ตรง)', { DB_URL: POOL(OTHER_REF) }, /ไม่ใช่ Session pooler ของโครงการ/],
+    ['สายเชื่อมต่อเป็นของ Production', { DB_URL: POOL(PROD) }, /มีค่าของ Production/],
+    ['ใช้ Direct connection แทน Session pooler', { DB_URL: `postgresql://postgres:pw@db.${REF}.supabase.co:5432/postgres` }, /ไม่ใช่ Session pooler/],
+    ['โฮสต์ปลอมที่ไม่ใช่ Supabase', { DB_URL: `postgresql://postgres.${REF}:pw@evil.example.com:5432/postgres` }, /ไม่ใช่ Session pooler/],
+    ['ไม่ได้ตั้ง Secret ฐานข้อมูล', { DB_URL: '' }, /SUPABASE_TEST_DB_URL/],
+    ['ไม่ได้ตั้งคีย์หน้าเว็บ', { PUB: '' }, /SUPABASE_TEST_PUBLISHABLE_KEY/],
+    ['ใส่ Secret key แทน Publishable key', { PUB: 'sb_secret_abc' }, /เป็น Secret key/],
+    ['ใส่ service_role JWT', { PUB: jwt({ role: 'service_role', ref: REF }) }, /ไม่ใช่ anon key ของโครงการทดสอบ/],
+    ['anon JWT ของโครงการอื่น', { PUB: jwt({ role: 'anon', ref: OTHER_REF }) }, /ไม่ใช่ anon key ของโครงการทดสอบ/],
+  ])('%s → STOP', (_n, over, msg) => {
+    const r = sh('guard.sh', ['connection'], { ...CONN, ...over });
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(msg);
+    expect(r.out).not.toContain('S3cret-Test-Pw');
+  });
+});
+
+describe('db.sh — ฐานข้อมูลจำลอง', () => {
+  it('Secret ไม่ถูกต้อง/เชื่อมต่อไม่ได้ → STOP ก่อนทำอะไร', () => {
+    const r = db('install', { DB_URL: 'postgresql://postgres:wrong@127.0.0.1:1/postgres' });
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/เชื่อมต่อฐานข้อมูลไม่ได้/);
+    expect(r.out).not.toContain('wrong');
+  });
+
+  it('จำลอง Production (มีตารางระบบ ไม่มีเครื่องหมาย) → ทุกขั้น STOP และไม่สร้างอะไร', () => {
+    for (const st of ['install', 'accept', 'login', 'logout']) {
+      const r = db(st, { DB_URL: local(PRODLIKE), PW_FILE: join(TMP, 'pw-prod') });
+      expect(r.code, st).toBe(1);
+      expect(r.out, st).toMatch(/ไม่มีเครื่องหมายโครงการทดสอบ/);
+    }
+    expect(psql(PRODLIKE, `select to_regnamespace('pksa_testproject') is null`)).toBe('t');
+    expect(existsSync(join(TMP, 'pw-prod'))).toBe(false);
+  });
+
+  it('ล้มกลางการติดตั้ง (ไฟล์ 3 ผิดพลาด) → ไฟล์ 3 ย้อนกลับทั้งหมด · แก้แล้วติดตั้งต่อจากจุดเดิมได้', () => {
+    const broken = join(TMP, 'broken');
+    cpSync('supabase/testproject', broken, { recursive: true });
+    const f3 = join(broken, '3_schema_device_kiosk_ot.sql');
+    writeFileSync(f3, readFileSync(f3, 'utf8').replace(/\ncommit;\s*$/, `\nselect 1/0;\ncommit;\n`));
+    const r = db('install', { SQL_DIR: broken });
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/ไฟล์ 3_schema_device_kiosk_ot.sql ไม่สำเร็จ/);
+    expect(r.out).toContain('division by zero');
+    // ไฟล์ 1–2 สำเร็จแล้ว (commit แยก) · ไฟล์ 3 ไม่เหลือแม้แต่ตารางเดียว
+    expect(psql(DB, `select to_regclass('public.leave_requests') is not null`)).toBe('t');
+    expect(psql(DB, `select (to_regnamespace('ot') is null) and (to_regclass('public.ot_events') is null) and (to_regclass('public.kiosk_devices') is null) and (to_regclass('public.device_passes') is null)`)).toBe('t');
+    const ok = db('install');
+    expect(ok.code).toBe(0);
+    expect(ok.out).toContain('PASS: ติดตั้งครบ');
+    expect(ok.out).not.toContain('== 1_schema_base.sql');      // ไม่ติดตั้งซ้ำ
+    expect(ok.out).toContain('== 3_schema_device_kiosk_ot.sql');
+    expect(psql(DB, `select project_ref from pksa_testproject.identity`)).toBe(REF);
+  }, 120_000);
+
+  it('เครื่องหมายเป็นของโครงการอื่น (Project ID ผิด) → STOP ทุกขั้น', () => {
+    for (const st of ['install', 'accept', 'logout']) {
+      const r = db(st, { REF: OTHER_REF });
+      expect(r.code, st).toBe(1);
+      expect(r.out, st).toMatch(/เครื่องหมายในฐานข้อมูลเป็นของโครงการอื่น/);
+    }
+  });
+
+  it('ตรวจรับรันซ้ำได้ (3 รอบ รวมรอบที่ระบบถูกเปิดค้างไว้จาก E2E) · ไม่มีข้อมูลค้าง', () => {
+    for (let k = 0; k < 3; k++) {
+      if (k === 2) psql(DB, `insert into public.ot_settings(organization_id, enabled) values ('10000000-0000-4000-a000-000000000001', true)`);
+      const r = db('accept');
+      expect(r.code, r.out).toBe(0);
+      expect(r.out).toMatch(/PASS: ผ่าน 33\/33 ข้อ/);
+      expect(residue()).toBe('0/0/0/0');
+    }
+    expect(psql(DB, `select enabled from public.ot_settings`)).toBe('t');   // สถานะเดิมของโครงการไม่ถูกเปลี่ยน
+    psql(DB, `delete from public.ot_settings`);
+  }, 60_000);
+
+  it('ข้อผิดพลาดระหว่างตรวจรับ (ถูกยกเลิกกลางคัน) → ย้อนกลับทั้งธุรกรรม ไม่มีข้อมูลค้าง', () => {
+    // หน่วงหลังบันทึกการลงเวลา แล้วตั้ง statement_timeout ให้ถูกยกเลิกขณะมีคำสั่ง/ช่วงเวลา/การลงเวลาแล้ว
+    psql(DB, `create function public.zz_slow() returns trigger language plpgsql as $$ begin perform pg_sleep(1.5); return new; end $$;
+      create trigger zz_slow after insert on public.ot_events for each row execute function public.zz_slow()`);
+    const r = spawnSync('psql', ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-d', DB, '-f', 'supabase/testproject/5_ot_acceptance.sql'],
+      { encoding: 'utf8', env: { ...process.env, PGOPTIONS: '-c statement_timeout=1000' } });
+    psql(DB, `drop trigger zz_slow on public.ot_events; drop function public.zz_slow()`);
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/statement timeout|canceling statement/);
+    expect(residue()).toBe('0/0/0/0');
+    expect(psql(DB, `select count(*) from public.ot_settings`)).toBe('0');
+  }, 30_000);
+
+  it('ตัวควบคุมเชิงลบ: ปิด RLS ของตารางลงเวลา → ตรวจรับรายงาน FAIL (ไม่ใช่ผ่านเสมอ) · ไม่มีข้อมูลค้าง', () => {
+    psql(DB, `alter table public.ot_events disable row level security`);
+    const r = db('accept');
+    psql(DB, `alter table public.ot_events enable row level security`);
+    expect(r.code).toBe(1);
+    expect(r.out).toMatch(/STOP: ตรวจรับฐานข้อมูลไม่ผ่าน/);
+    const rows = readFileSync(join(TMP, 'out', 'acceptance.psv'), 'utf8').trim().split('\n').map((l) => l.split('|'));
+    expect(rows.find((x) => x[0] === '1')![2]).toBe('FAIL');
+    expect(rows.find((x) => x[0] === '100')![2]).toBe('FAIL');
+    expect(residue()).toBe('0/0/0/0');
+  });
+
+  it('ตั้งรหัสผ่านชั่วคราว: เขียนลงไฟล์สิทธิ์ 600 ไม่พิมพ์ออกจอ · 4 บัญชี', () => {
+    const pwFile = join(TMP, 'pw');
+    const r = db('login', { PW_FILE: pwFile });
+    expect(r.code, r.out).toBe(0);
+    const pw = readFileSync(pwFile, 'utf8');
+    expect(pw).toMatch(/^Ot-[0-9a-f]{48}$/);
+    expect(statSync(pwFile).mode & 0o777).toBe(0o600);
+    expect(r.out).not.toContain(pw);
+    expect(readFileSync(join(TMP, 'out', 'db.log'), 'utf8')).not.toContain(pw);
+    expect(psql(DB, `select count(*) from auth.users where encrypted_password = extensions.crypt('${pw}', encrypted_password)`)).toBe('4');
+  });
+
+  it('ล้างบัญชี: ลบรหัสผ่าน/session/token/identity และยืนยันผล (CLEANUP_OK)', () => {
+    psql(DB, `insert into auth.sessions(user_id) select id from auth.users where email like 'staff1@%';
+      insert into auth.refresh_tokens(token, user_id) select 'tok', id::text from auth.users where email like 'staff1@%'`);
+    const r = db('logout');
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toMatch(/CLEANUP_OK: บัญชีสาธิต 7 บัญชี: รหัสผ่านว่าง 0 ค้าง · session\/token\/identity 0 ค้าง/);
+    expect(psql(DB, `select (select count(*) from auth.users where coalesce(encrypted_password,'') <> '') + (select count(*) from auth.sessions) + (select count(*) from auth.refresh_tokens) + (select count(*) from auth.identities)`)).toBe('0');
+  });
+
+  it('ล้างบัญชีไม่สำเร็จ (มีสิ่งขัดขวางการล้างรหัสผ่าน) → CLEANUP_FAIL และ exit ≠ 0', () => {
+    db('login', { PW_FILE: join(TMP, 'pw2') });
+    psql(DB, `create function public.zz_keep_pw() returns trigger language plpgsql as $$ begin new.encrypted_password := old.encrypted_password; return new; end $$;
+      create trigger zz_keep_pw before update on auth.users for each row execute function public.zz_keep_pw()`);
+    const bad = db('logout');
+    psql(DB, `drop trigger zz_keep_pw on auth.users; drop function public.zz_keep_pw()`);
+    expect(bad.code).toBe(1);
+    expect(bad.out).toMatch(/CLEANUP_FAIL: ยังเหลือรหัสผ่าน 4 บัญชี/);
+    expect(bad.out).toMatch(/STOP: ไฟล์ ci_demo_logout.sql ไม่สำเร็จ/);
+    const ok = db('logout');                                   // แก้สาเหตุแล้วล้างซ้ำได้
+    expect(ok.code, ok.out).toBe(0);
+  });
+});
+
+describe('workflow ot-testproject.yml — โครงสร้างความปลอดภัย', () => {
+  const wf = readFileSync('.github/workflows/ot-testproject.yml', 'utf8');
+  const job = (name: string) => wf.split(/\n {2}(?=[a-z0-9-]+:\n)/).find((b) => b.startsWith(`${name}:`)) ?? '';
+  it('เริ่มได้ทาง workflow_dispatch เท่านั้น (ไม่มี pull_request / push / label)', () => {
+    expect(wf).toMatch(/\non:\n {2}workflow_dispatch:/);
+    expect(wf).not.toMatch(/^\s*(pull_request|pull_request_target|push|schedule|workflow_run):/m);
+  });
+  it('Secret ฐานข้อมูลอยู่เฉพาะงาน db-prepare/db-cleanup ซึ่งใช้ Environment supabase-test และไม่รันโค้ดจาก PR', () => {
+    for (const j of ['db-prepare', 'db-cleanup']) {
+      const b = job(j);
+      expect(b, j).toContain('environment: supabase-test');
+      expect(b, j).toContain('secrets.SUPABASE_TEST_DB_URL');
+      expect(b, j).toMatch(/ref: main, persist-credentials: false/);
+      expect(b, j).not.toMatch(/npm |npx |setup-node|node scripts/);
+      expect(b, j).toContain('git archive "${{ inputs.sha }}" supabase/testproject');
+    }
+    expect(wf.match(/secrets\.SUPABASE_TEST_DB_URL/g)).toHaveLength(2);
+    expect(wf).not.toMatch(/secrets\.(SUPABASE_ACCESS_TOKEN|GITHUB_TOKEN|[A-Z_]*SERVICE_ROLE)/);
+  });
+  it('งาน e2e (รันโค้ดจาก PR) ไม่ผูก Environment และไม่อ้าง Secret ใด ๆ · ซ่อนรหัสผ่านชั่วคราวก่อนรันโค้ด', () => {
+    const b = job('e2e');
+    expect(b).not.toContain('environment:');
+    expect(b).not.toContain('secrets.');
+    expect(b.indexOf('::add-mask::')).toBeGreaterThan(0);
+    expect(b.indexOf('::add-mask::')).toBeLessThan(b.indexOf('npm ci'));
+  });
+  it('ตรวจสิทธิ์ผู้สั่งก่อนทุกงาน · ล้างบัญชีทำเสมอเมื่อเคยตั้งรหัสผ่าน · หลักฐานไม่ส่งค่า outputs ทั้งก้อน', () => {
+    expect(job('db-prepare')).toContain('needs: authorize');
+    expect(job('authorize')).toContain('guard.sh authorize');
+    expect(job('db-cleanup')).toContain("if: always() && needs.db-prepare.outputs.login_attempted == 'true'");
+    expect(wf).not.toContain('toJSON(needs)');
+  });
+});
+
+describe('หลักฐาน — e2e-summary.mjs / evidence.mjs', () => {
+  it('สรุป E2E เก็บเฉพาะชื่อขั้น/ผล (ไม่มีข้อความ error) · หลักฐานมี SHA ผลตรวจรับ และผลล้างบัญชี', () => {
+    const a = join(TMP, 'artifacts'); const pw = 'Ot-SECRET-PASSWORD-SHOULD-NOT-APPEAR';
+    cpSync('supabase/testproject', join(TMP, 'unused'), { recursive: true });
+    execFileSync('mkdir', ['-p', join(a, 'ot-db-prepare/evidence'), join(a, 'ot-e2e/screens'), join(a, 'ot-db-cleanup')]);
+    writeFileSync(join(a, 'ot-db-prepare/evidence/acceptance.psv'), `0|ยืนยันตัวตนโครงการทดสอบ|PASS|Project ID ${REF}\n1|โครงสร้าง|PASS|ผ่าน\n100|สรุป|PASS|ผ่าน 33/33 ข้อ\n`);
+    writeFileSync(join(a, 'ot-db-prepare/sql-sha256.txt'), `${'a'.repeat(64)}  approved/supabase/testproject/1_schema_base.sql\n`);
+    writeFileSync(join(a, 'ot-db-cleanup/db.log'), 'PASS: x\nCLEANUP_OK: บัญชีสาธิต 7 บัญชี: รหัสผ่านว่าง 0 ค้าง\n');
+    writeFileSync(join(a, 'ot-e2e/screens/1-director-order.png'), 'png');
+    const raw = join(TMP, 'raw.json');
+    writeFileSync(raw, JSON.stringify({ stats: { expected: 4, unexpected: 1, skipped: 0 }, suites: [{ specs: [
+      { title: '1. ผอ.', tests: [{ results: [{ status: 'passed' }] }] },
+      { title: '3. สมชาย', tests: [{ results: [{ status: 'failed', error: { message: `fill("${pw}") timeout` } }] }] }] }] }));
+    execFileSync('node', ['scripts/ot-testproject/e2e-summary.mjs', raw, join(a, 'ot-e2e/e2e-summary.json')]);
+    const sum = readFileSync(join(a, 'ot-e2e/e2e-summary.json'), 'utf8');
+    expect(sum).not.toContain(pw);
+    expect(JSON.parse(sum).tests).toEqual([{ title: '1. ผอ.', status: 'passed' }, { title: '3. สมชาย', status: 'failed' }]);
+    const out = join(TMP, 'EVIDENCE.md');
+    execFileSync('node', ['scripts/ot-testproject/evidence.mjs', a, out], { env: { ...process.env, SHA, R_AUTHORIZE: 'success', R_PREPARE: 'success', R_E2E: 'failure', R_CLEANUP: 'success', GITHUB_STEP_SUMMARY: '' }, stdio: 'pipe' });
+    const md = readFileSync(out, 'utf8');
+    expect(md).toContain(SHA);
+    expect(md).toContain('**PASS** — ผ่าน 33/33 ข้อ');
+    expect(md).toContain('| E2E ผ่านหน้าเว็บ | ❌ failure |');
+    expect(md).toContain('CLEANUP_OK');
+    expect(md).toContain('1-director-order.png');
+    expect(md).not.toContain(pw);
+  });
+});

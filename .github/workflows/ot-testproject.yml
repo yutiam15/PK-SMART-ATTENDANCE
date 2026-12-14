@@ -1,12 +1,26 @@
-# ติดตั้งและตรวจรับระบบ OT บน "Supabase โครงการทดสอบ" (ไม่ใช่ Production) · คำสั่งตรวจรับเพิ่มเติม PR #25
-# เริ่มเมื่อเจ้าของโครงการติดป้าย (label) "ot-testproject-run" ที่ PR — ไม่รันเองเมื่อ push
-# ใช้เฉพาะค่าของโครงการทดสอบ: Variable SUPABASE_TEST_REF · Secrets SUPABASE_TEST_DB_URL, SUPABASE_TEST_PUBLISHABLE_KEY
-# ไม่ใช้ Secret ใด ๆ ของ Production · ไม่ Deploy · หลักฐานไม่มีรหัสผ่าน/Token/ข้อมูลส่วนบุคคล (ข้อมูลสาธิตเท่านั้น)
+# ติดตั้ง ตรวจรับ และทดสอบหน้าเว็บของระบบ OT บน "Supabase โครงการทดสอบ" (ไม่ใช่ Production) · คำสั่ง 038/2569
+#
+# หลักความปลอดภัย
+# - เริ่มได้ทางเดียว: เจ้าของโครงการกด Run workflow (workflow_dispatch) บน main — ไม่มี trigger จาก pull_request/push/label
+#   ไฟล์นี้และสคริปต์ด่านตรวจ (scripts/ot-testproject/*.sh) อ่านจาก main ที่ตรวจแล้วเท่านั้น
+# - ค่าลับอยู่ใน GitHub Environment "supabase-test" (แยกจาก Production · จำกัดให้ใช้จาก main เท่านั้น)
+# - งานที่ถือ Secret ฐานข้อมูล (db-prepare, db-cleanup) ไม่รันโค้ดจาก PR: ไม่มี npm/Node ของโครงการ
+#   ใช้เฉพาะไฟล์ SQL จาก commit ที่เจ้าของโครงการระบุ (ต้องตรงกับ head ของ PR #25) ผ่าน psql
+# - งานที่รันโค้ดจาก PR (e2e: npm, Vite, Playwright) ไม่ได้รับ Secret ฐานข้อมูล ได้เพียงคีย์สาธารณะ + รหัสผ่านชั่วคราวของบัญชีสาธิต
+# - ล้างบัญชีสาธิตทุกครั้งและตรวจผล: ไม่สะอาด = งานเป็นสีแดง
 name: OT test project
 
 on:
-  pull_request:
-    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit SHA เต็ม (40 ตัว) ของ PR #25 ที่อนุมัติให้ทดสอบ'
+        required: true
+        type: string
+      confirm:
+        description: 'พิมพ์ RUN-OT-TEST- ตามด้วย 7 ตัวแรกของ SHA เช่น RUN-OT-TEST-514e258'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -15,130 +29,164 @@ concurrency:
   group: ot-testproject
   cancel-in-progress: false
 
+env:
+  OT_PR: '25'
+  PROD_REF: ldtzsacbkaoolyyvfyhw
+
 jobs:
-  install-and-accept:
-    if: github.event.label.name == 'ot-testproject-run' && github.event.pull_request.head.repo.full_name == github.repository
+  authorize:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      PROD_REF: ldtzsacbkaoolyyvfyhw
-      REF: ${{ vars.SUPABASE_TEST_REF }}
-      DB: ${{ secrets.SUPABASE_TEST_DB_URL }}
-      PUB: ${{ secrets.SUPABASE_TEST_PUBLISHABLE_KEY }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-      PGCONNECT_TIMEOUT: '15'
+    timeout-minutes: 5
+    permissions: { contents: read, pull-requests: read }
     steps:
       - uses: actions/checkout@v4
-        with: { ref: '${{ github.event.pull_request.head.sha }}' }
-
-      - name: ด่าน 1 — ตัวตนการเชื่อมต่อ (Project ID ที่ตั้งไว้ ↔ ผู้ใช้/โฮสต์ในสายเชื่อมต่อ · ไม่ใช่ Production)
+        with: { ref: main, persist-credentials: false }
+      - name: ตรวจผู้สั่ง · คำยืนยัน · commit ที่อนุมัติ
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REF: ${{ github.ref }}
+          OWNER: ${{ github.repository_owner }}
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          SHA: ${{ inputs.sha }}
+          CONFIRM: ${{ inputs.confirm }}
         run: |
-          set -euo pipefail
-          fail() { echo "::error::STOP: $1 — หยุดทั้งหมด"; exit 1; }
-          [[ "$REF" =~ ^[a-z]{20}$ ]] || fail "ยังไม่ได้ตั้ง Variable SUPABASE_TEST_REF (Project ID 20 ตัวอักษร)"
-          [[ "$REF" != "$PROD_REF" ]] || fail "SUPABASE_TEST_REF เป็นของ Production"
-          [[ -n "$DB" && -n "$PUB" ]] || fail "ยังไม่ได้ตั้ง Secret SUPABASE_TEST_DB_URL / SUPABASE_TEST_PUBLISHABLE_KEY"
-          [[ "$DB" != *"$PROD_REF"* && "$PUB" != *"$PROD_REF"* ]] || fail "Secret มีค่าของ Production"
-          # Supavisor แยกโครงการจากชื่อผู้ใช้ postgres.<ref> (Session pooler) หรือโฮสต์ db.<ref>.supabase.co
-          [[ "$DB" =~ ^postgres(ql)?://postgres\.${REF}: || "$DB" =~ @db\.${REF}\.supabase\.co[:/] ]] || fail "สายเชื่อมต่อไม่ใช่ของโครงการ $REF"
-          echo "VITE_SUPABASE_URL=https://${REF}.supabase.co" >> "$GITHUB_ENV"
-          echo "ผ่าน: เชื่อมต่อโครงการ ${REF:0:4}…${REF:16:4} (ไม่ใช่ Production)"
+          PR_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${OT_PR}" --jq '.head.sha')" bash scripts/ot-testproject/guard.sh authorize
 
-      - name: ตรวจคีย์หน้าเว็บ (ต้องเป็น Publishable/anon ของโครงการทดสอบ)
-        run: URL="$VITE_SUPABASE_URL" PUB="$PUB" APP_ENV=demo REQUIRE=0 node scripts/check-frontend-config.mjs
-
-      - name: ด่าน 2 — เครื่องหมายโครงการทดสอบในฐานข้อมูล แล้วติดตั้งเฉพาะไฟล์ที่ยังไม่ได้ติดตั้ง
+  db-prepare:
+    needs: authorize
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: supabase-test
+    outputs:
+      login_attempted: ${{ steps.login.outputs.attempted }}
+      demo_pw: ${{ steps.login.outputs.pw }}
+      ref: ${{ steps.pub.outputs.ref }}
+      pub: ${{ steps.pub.outputs.pub }}
+    env:
+      REF: ${{ vars.SUPABASE_TEST_REF }}
+      DB_URL: ${{ secrets.SUPABASE_TEST_DB_URL }}
+      PUB: ${{ vars.SUPABASE_TEST_PUBLISHABLE_KEY }}
+      SQL_DIR: approved/supabase/testproject
+      OUT: evidence
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false, fetch-depth: 0 }
+      - name: นำเฉพาะไฟล์ SQL จาก commit ที่อนุมัติ (ไม่รันโค้ดอื่นจาก PR)
         run: |
-          set -euo pipefail
-          mkdir -p evidence/screens
-          q() { psql "$DB" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
-          runf() {
-            echo "::group::ไฟล์ $1"
-            sed "s/__TEST_PROJECT_REF__/${REF}/g" "supabase/testproject/$1" > "/tmp/$1"
-            psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -f "/tmp/$1" | tee -a evidence/install.log
-            echo "::endgroup::"
-          }
-          read -r has_mark has_org <<< "$(q "select to_regclass('pksa_testproject.identity') is not null, to_regclass('public.organizations') is not null" | tr '|' ' ')"
-          if [[ "$has_mark" == "f" ]]; then
-            [[ "$has_org" == "f" ]] || { echo "::error::STOP: ฐานข้อมูลมีตารางระบบแต่ไม่มีเครื่องหมายโครงการทดสอบ (อาจเป็น Production) — หยุดทั้งหมด"; exit 1; }
-            runf 1_schema_base.sql
-          fi
-          mark="$(q "select project_ref from pksa_testproject.identity")"
-          [[ "$mark" == "$REF" ]] || { echo "::error::STOP: เครื่องหมายในฐานข้อมูลไม่ตรงกับ SUPABASE_TEST_REF — หยุดทั้งหมด"; exit 1; }
-          echo "ผ่าน: เครื่องหมายโครงการทดสอบตรงกัน"
-          [[ "$(q "select to_regclass('public.leave_requests') is not null")" == "t" ]] || runf 2_schema_v101_leave.sql
-          [[ "$(q "select to_regnamespace('ot') is not null")" == "t" ]] || runf 3_schema_device_kiosk_ot.sql
-          [[ "$(q "select exists (select 1 from public.organizations)")" == "t" ]] || runf 4_demo_data.sql
-          touch evidence/install.log
-
+          git fetch --no-tags origin "${{ inputs.sha }}"
+          mkdir -p approved && git archive "${{ inputs.sha }}" supabase/testproject | tar -x -C approved
+          sha256sum approved/supabase/testproject/*.sql | tee sql-sha256.txt
+      - name: ด่านตัวตนการเชื่อมต่อ
+        run: bash scripts/ot-testproject/guard.sh connection
+      - name: ส่งต่อเฉพาะค่าสาธารณะ (Project ID + Publishable key) ให้งาน E2E
+        id: pub
+        run: |
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "pub=$PUB" >> "$GITHUB_OUTPUT"
+      - name: ติดตั้ง (เฉพาะไฟล์ที่ยังไม่ได้ติดตั้ง)
+        run: bash scripts/ot-testproject/db.sh install
       - name: ตรวจรับฐานข้อมูล (ไฟล์ 5 — ทดสอบแล้วย้อนกลับเอง)
+        run: bash scripts/ot-testproject/db.sh accept
+      - name: ตั้งรหัสผ่านชั่วคราวให้บัญชีสาธิต
+        id: login
         run: |
-          set -euo pipefail
-          psql "$DB" -X -q -v ON_ERROR_STOP=1 -P pager=off -P format=wrapped -f supabase/testproject/5_ot_acceptance.sql | tee evidence/acceptance.txt
-          psql "$DB" -X -q -At -F '|' -v ON_ERROR_STOP=1 -f supabase/testproject/5_ot_acceptance.sql > evidence/acceptance.psv
-          grep -q '^100|สรุป|PASS|' evidence/acceptance.psv || { echo "::error::ตรวจรับฐานข้อมูลไม่ผ่าน"; exit 1; }
+          echo "attempted=true" >> "$GITHUB_OUTPUT"
+          PW_FILE="$RUNNER_TEMP/demo_pw" bash scripts/ot-testproject/db.sh login
+          echo "pw=$(cat "$RUNNER_TEMP/demo_pw")" >> "$GITHUB_OUTPUT"
+          rm -f "$RUNNER_TEMP/demo_pw"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ot-db-prepare
+          path: |
+            evidence/acceptance.txt
+            evidence/acceptance.psv
+            evidence/db.log
+            sql-sha256.txt
+          retention-days: 30
+          if-no-files-found: warn
 
+  e2e:
+    needs: db-prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions: { contents: read }   # ไม่ผูก Environment: งานนี้เข้าถึง Secret ใด ๆ ไม่ได้เลย
+    steps:
+      - name: ซ่อนรหัสผ่านชั่วคราวใน log ก่อนรันโค้ดจาก PR
+        env: { PW: '${{ needs.db-prepare.outputs.demo_pw }}' }
+        run: |
+          [[ ${#PW} -ge 20 ]] || { echo "STOP: ไม่ได้รับรหัสผ่านชั่วคราว"; exit 1; }
+          echo "::add-mask::$PW"
+      - uses: actions/checkout@v4
+        with: { ref: '${{ inputs.sha }}', persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-
-      - name: ตั้งรหัสผ่านชั่วคราวให้บัญชีสาธิต (สุ่มใหม่ ไม่บันทึกที่ใด)
-        run: |
-          set -euo pipefail
-          pw="Ot-$(openssl rand -hex 24)"
-          echo "::add-mask::$pw"
-          echo "DEMO_PASSWORD=$pw" >> "$GITHUB_ENV"
-          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -v demo_pw="$pw" -f supabase/testproject/ci_demo_login.sql
-
-      - name: E2E ผ่านหน้าเว็บกับโครงการทดสอบ
+      - name: E2E ผ่านหน้าเว็บกับโครงการทดสอบ (ไม่มี Secret ฐานข้อมูลในงานนี้)
         env:
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_TEST_PUBLISHABLE_KEY }}
-        run: npx playwright test -c playwright.live.config.ts --trace off
-
-      - name: ล้างรหัสผ่านชั่วคราว
-        if: always()
-        run: psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -f supabase/testproject/ci_demo_logout.sql || true
-
-      - name: สรุปหลักฐาน
-        if: always()
+          VITE_SUPABASE_URL: https://${{ needs.db-prepare.outputs.ref }}.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ needs.db-prepare.outputs.pub }}
+          DEMO_PASSWORD: ${{ needs.db-prepare.outputs.demo_pw }}
         run: |
-          mkdir -p evidence
-          node -e '
-            const fs = require("fs");
-            const r = fs.existsSync("evidence/e2e-live-results.json") ? JSON.parse(fs.readFileSync("evidence/e2e-live-results.json", "utf8")) : null;
-            const s = r?.stats ?? {};
-            const tests = [];
-            const walk = (x) => { for (const su of x.suites ?? []) walk(su); for (const sp of x.specs ?? []) tests.push([sp.title, sp.tests?.[0]?.results?.at(-1)?.status ?? "-"]); };
-            if (r) walk(r);
-            const acc = fs.existsSync("evidence/acceptance.psv") ? fs.readFileSync("evidence/acceptance.psv", "utf8").trim().split("\n").map((l) => l.split("|")) : [];
-            const ref = process.env.REF ?? "";
-            const md = [
-              "# หลักฐานตรวจรับระบบ OT บน Supabase โครงการทดสอบ",
-              "",
-              "| รายการ | ค่า |", "|---|---|",
-              `| Commit (head ของ PR) | ${process.env.HEAD_SHA} |`,
-              `| GitHub Actions run | ${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID} |`,
-              `| เวลา (UTC) | ${new Date().toISOString()} |`,
-              `| โครงการทดสอบ | ${ref.slice(0, 4)}…${ref.slice(16)} (ไม่ใช่ Production) |`,
-              "", "## ตรวจรับฐานข้อมูล (ไฟล์ 5)", "", "| no | รายการ | ผล | รายละเอียด |", "|---|---|---|---|",
-              ...acc.map((c) => `| ${c.map((v) => (v ?? "").replace(/\|/g, "/")).join(" | ")} |`),
-              "", "## E2E ผ่านหน้าเว็บ", "", `ผ่าน ${s.expected ?? 0} · ไม่ผ่าน ${s.unexpected ?? 0} · ข้าม ${s.skipped ?? 0}`, "",
-              "| ขั้น | ผล |", "|---|---|", ...tests.map(([t, st]) => `| ${t} | ${st} |`),
-              "", "ภาพหน้าจอ: evidence/screens/ (ข้อมูลสาธิตเท่านั้น) · ไม่มีรหัสผ่าน Token หรือข้อมูลส่วนบุคคล",
-            ].join("\n");
-            fs.writeFileSync("evidence/OT-TESTPROJECT-EVIDENCE.md", md + "\n");
-            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
-          '
-
+          mkdir -p evidence/screens
+          npx playwright test -c playwright.live.config.ts --trace off
+      - name: สรุปผล E2E (ชื่อขั้นและผลเท่านั้น)
+        if: always()
+        run: node scripts/ot-testproject/e2e-summary.mjs evidence/e2e-live-results.json evidence/e2e-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ot-testproject-evidence
+          name: ot-e2e
           path: |
-            evidence/OT-TESTPROJECT-EVIDENCE.md
-            evidence/acceptance.txt
-            evidence/install.log
             evidence/screens/
+            evidence/e2e-summary.json
           retention-days: 30
           if-no-files-found: warn
+
+  db-cleanup:
+    needs: [db-prepare, e2e]
+    if: always() && needs.db-prepare.outputs.login_attempted == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: supabase-test
+    env:
+      REF: ${{ vars.SUPABASE_TEST_REF }}
+      DB_URL: ${{ secrets.SUPABASE_TEST_DB_URL }}
+      PUB: ${{ vars.SUPABASE_TEST_PUBLISHABLE_KEY }}
+      SQL_DIR: approved/supabase/testproject
+      OUT: evidence
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false, fetch-depth: 0 }
+      - run: |
+          git fetch --no-tags origin "${{ inputs.sha }}"
+          mkdir -p approved && git archive "${{ inputs.sha }}" supabase/testproject | tar -x -C approved
+      - run: bash scripts/ot-testproject/guard.sh connection
+      - name: ล้างบัญชีสาธิตและตรวจผล (ไม่สะอาด = FAIL)
+        run: bash scripts/ot-testproject/db.sh logout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: ot-db-cleanup, path: evidence/db.log, retention-days: 30, if-no-files-found: warn }
+
+  evidence:
+    needs: [authorize, db-prepare, e2e, db-cleanup]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false }
+      - uses: actions/download-artifact@v4
+        with: { path: artifacts }
+      - name: สรุปหลักฐาน
+        env:
+          SHA: ${{ inputs.sha }}
+          R_AUTHORIZE: ${{ needs.authorize.result }}
+          R_PREPARE: ${{ needs.db-prepare.result }}
+          R_E2E: ${{ needs.e2e.result }}
+          R_CLEANUP: ${{ needs.db-cleanup.result }}
+        run: node scripts/ot-testproject/evidence.mjs artifacts evidence/OT-TESTPROJECT-EVIDENCE.md
+      - uses: actions/upload-artifact@v4
+        with: { name: ot-testproject-evidence, path: evidence/OT-TESTPROJECT-EVIDENCE.md, retention-days: 30 }

@@ -1,102 +1,95 @@
-# คู่มือติดตั้งและตรวจรับระบบ OT บน Supabase โครงการทดสอบ
+# คู่มือทดสอบระบบ OT บน Supabase โครงการทดสอบ (ฉบับปรับปรุงตามคำสั่ง 038/2569)
 
-> คำสั่ง 037/2569 และคำสั่งตรวจรับเพิ่มเติม PR #25 · ใช้กับ **โครงการทดสอบที่สร้างใหม่เท่านั้น** ห้ามใช้กับ Production
-> ข้อมูลทั้งหมดเป็นข้อมูลสมมติ · ไม่ต้องส่งรหัสผ่านหรือ Token ให้ใครทางแชต · ไม่เปลี่ยนแปลง Production
+> ใช้กับ **โครงการทดสอบที่สร้างใหม่เท่านั้น** · ไม่แตะ Production · ข้อมูลสาธิตทั้งหมด
+> ท่านไม่ต้องส่งรหัสผ่านหรือ Token ให้ใครทางแชต · ไม่มีค่าใช้จ่ายถ้าทำตามคู่มือ (Supabase Free + GitHub Actions ของ repository สาธารณะ)
 
-## กฎเหล็ก: เห็น `STOP` หรือ Error = หยุดทั้งหมด
+## กฎเหล็ก
 
-- ถ้าขั้นใดแสดง `STOP: …` หรือข้อความ Error ใด ๆ **ให้หยุดการติดตั้งทั้งหมดทันที**
-- **ห้ามรันไฟล์ถัดไป ห้ามกดรันซ้ำ และห้ามแก้ SQL เอง** — แคปหน้าจอส่งให้ Claude ตรวจสอบก่อน
-- ทุกไฟล์เป็นธุรกรรมเดียว: เมื่อหยุด ฐานข้อมูลย้อนกลับเอง ไม่มีอะไรค้างครึ่งทาง
+1. **เห็น `STOP` หรือ Error หรืองานเป็นสีแดง = หยุดทั้งหมด** ห้ามกดรันซ้ำ ห้ามข้ามขั้น — แคปหน้าจอแจ้ง Claude ก่อน
+2. ถ้าหน้า Supabase แสดงค่าใช้จ่ายใด ๆ (ไม่ใช่ $0) **ให้หยุด** และขออนุมัติค่าใช้จ่ายแยก
+3. ห้ามใส่ค่าของโครงการจริง (Production) ในขั้นใด ๆ
 
-## มาตรการยืนยันว่าเป็นโครงการทดสอบ (ไม่อาศัยแค่ "ไม่มีผู้ใช้จริง")
+## สิ่งที่ท่านต้องทำ (4 ขั้น ประมาณ 15 นาที)
 
-| ชั้น | ตรวจอะไร | Production จะเป็นอย่างไร |
+| ขั้น | ทำที่ | ทำอะไร |
 |---|---|---|
-| 1. ตัวตนการเชื่อมต่อ (วิธี ก) | Project ID ที่ท่านตั้งไว้ต้องตรงกับชื่อผู้ใช้ `postgres.<Project ID>` ในสายเชื่อมต่อ (Supabase ใช้ส่วนนี้เลือกโครงการ และรหัสผ่านต้องถูกต้องสำหรับโครงการนั้น) · ปฏิเสธ Project ID ของ Production | ถูกปฏิเสธก่อนเชื่อมต่อ |
-| 2. เครื่องหมายโครงการทดสอบในฐานข้อมูล | ไฟล์ 1 สร้างตาราง `pksa_testproject.identity` บันทึก Project ID ได้ **เฉพาะในโครงการว่าง** · ไฟล์ 2–5 และ CI ต้องพบเครื่องหมายนี้ และต้องตรงกับ Project ID ที่ตั้งไว้ | ไม่มีเครื่องหมาย และไฟล์ 1 สร้างไม่ได้เพราะมีตารางระบบอยู่แล้ว → หยุด |
-| 3. Project ID ที่ท่านพิมพ์เอง | ไฟล์ 1 ต้องใส่ Project ID ของโครงการทดสอบ · ใส่ของ Production = หยุด · ทุกไฟล์แสดง Project ID ในผลลัพธ์ให้เทียบกับหน้า Dashboard | — |
-| 4. ข้อมูลสาธิตเท่านั้น | พบบัญชีผู้ใช้ที่ไม่ใช่ `@demo.pksa.invalid` หรือหน่วยงานที่ไม่ใช่ข้อมูลสาธิต = หยุด | มีบัญชีและหน่วยงานจริง → หยุด |
+| 1 | Supabase | สร้างโครงการทดสอบแบบ Free แล้วคัดลอกค่า 3 รายการ |
+| 2 | GitHub Settings | สร้าง Environment `supabase-test` และวางค่า 3 รายการ |
+| 3 | GitHub PR | อนุมัติให้ Merge PR ตัวเริ่มงาน (มีเฉพาะ workflow + สคริปต์ด่านตรวจ) — ขั้นนี้ต้องสั่งการเป็นลายลักษณ์อักษรก่อน |
+| 4 | GitHub Actions | กด **Run workflow** ใส่ commit SHA และคำยืนยันที่ Claude แจ้ง |
 
-ทุกกรณีทดสอบแล้วใน `tests/integration/ot_testproject.test.ts`
+### ขั้นที่ 1 — สร้างโครงการทดสอบ (Supabase)
 
----
+1. https://supabase.com/dashboard → **New project**
+2. Organization: ถ้าองค์กรเดิมเป็นแผนเสียเงิน ให้เลือก **New organization → Free**
+3. ชื่อ `pksa-ot-test` · Region: Southeast Asia (Singapore) · กด **Generate a password**
+4. ตรวจว่าค่าใช้จ่ายเป็น **$0** แล้วกดสร้าง รอจนเป็น Healthy
+5. คัดลอก 3 ค่า (เก็บไว้ในหน้าต่างนี้ ห้ามส่งทางแชต)
 
-## วิธี ก (แนะนำ ง่ายที่สุด): ให้ GitHub Actions ติดตั้ง ตรวจรับ และทดสอบหน้าเว็บให้
-
-ท่านทำ 3 อย่าง (ประมาณ 15 นาที) จากนั้นระบบทำต่อเองทั้งหมด รวมถึง E2E ผ่านหน้าเว็บ และจัดทำหลักฐาน
-
-### ขั้นที่ 1 — สร้างโครงการทดสอบ (ห้ามมีค่าใช้จ่าย)
-
-1. เข้า https://supabase.com/dashboard → **New project**
-2. ช่อง Organization: ถ้าองค์กรเดิมเป็นแผนเสียเงิน (Pro) ให้เลือก **New organization → Free** แทน เพื่อไม่ให้มีค่าใช้จ่ายเพิ่ม
-3. ชื่อโครงการ `pksa-ot-test` · Region: Southeast Asia (Singapore) · กด **Generate a password** (เก็บไว้ใช้ในขั้นที่ 2 เท่านั้น ห้ามส่งทางแชต)
-4. **ตรวจค่าใช้จ่ายก่อนกดสร้าง:** ต้องเป็น $0 · ถ้าแสดงค่าใช้จ่ายใด ๆ ให้ **หยุด** และแจ้ง Claude (ต้องขออนุมัติค่าใช้จ่ายแยก)
-5. รอจนสถานะเป็น Healthy
-
-### ขั้นที่ 2 — เก็บค่าของโครงการทดสอบไว้ใน GitHub (ไม่ผ่านแชต)
-
-เปิด repository `PK-SMART-ATTENDANCE` → **Settings → Secrets and variables → Actions**
-
-| ชนิด | ชื่อ | ค่า (คัดลอกจาก Supabase ของโครงการ `pksa-ot-test`) |
+| ค่า | ที่อยู่ในหน้า Supabase | ตัวอย่างรูปแบบ |
 |---|---|---|
-| แท็บ **Variables** | `SUPABASE_TEST_REF` | Project ID 20 ตัวอักษร (Project Settings → General หรือจาก URL `…/project/<Project ID>`) |
-| แท็บ **Secrets** | `SUPABASE_TEST_DB_URL` | ปุ่ม **Connect** → **Session pooler** → คัดลอก URI แล้วแทน `[YOUR-PASSWORD]` ด้วยรหัสผ่านจากขั้นที่ 1 (ขึ้นต้น `postgresql://postgres.<Project ID>:`) |
-| แท็บ **Secrets** | `SUPABASE_TEST_PUBLISHABLE_KEY` | Project Settings → API Keys → **Publishable key** (`sb_publishable_…`) — **ห้ามใช้ Secret key** |
+| Project ID | Project Settings → General | 20 ตัวอักษร a–z |
+| สายเชื่อมต่อ | ปุ่ม **Connect** → **Session pooler** → URI แล้วแทน `[YOUR-PASSWORD]` ด้วยรหัสผ่านจากข้อ 3 | `postgresql://postgres.<Project ID>:…@aws-…pooler.supabase.com:5432/postgres` |
+| Publishable key | Project Settings → API Keys → **Publishable key** (ห้ามใช้ Secret key) | `sb_publishable_…` |
 
-- ค่าทั้งหมดนี้เป็นของโครงการทดสอบเท่านั้น ไม่เกี่ยวกับ Production
-- GitHub ซ่อนค่า Secret ใน log อัตโนมัติ
+### ขั้นที่ 2 — สร้าง Environment `supabase-test` (GitHub)
 
-### ขั้นที่ 3 — สั่งเริ่ม
+Repository `PK-SMART-ATTENDANCE` → **Settings → Environments → New environment** → ชื่อ `supabase-test`
 
-1. เปิด PR #25 → ด้านขวา **Labels** → เลือก `ot-testproject-run`
-2. รอประมาณ 10–15 นาที → แท็บ **Actions** → งาน **OT test project** ต้องเป็นสีเขียว
-3. แจ้ง Claude ว่า "รันเสร็จแล้ว" — Claude จะดึงหลักฐานมาจัดทำรายงานตรวจรับพร้อม Commit SHA
-4. ถ้าเป็นสีแดง: **ห้ามติดป้ายซ้ำ** แจ้ง Claude ตรวจสอบก่อน
+1. **Deployment branches and tags** → เลือก **Selected branches and tags** → Add rule → `main`
+   (ค่าใน Environment นี้ใช้ได้เฉพาะ workflow ที่อยู่บน main ซึ่งผ่านการตรวจแล้ว)
+2. **Environment secrets** → Add secret: `SUPABASE_TEST_DB_URL` = สายเชื่อมต่อ
+3. **Environment variables** → Add variable: `SUPABASE_TEST_REF` = Project ID · `SUPABASE_TEST_PUBLISHABLE_KEY` = Publishable key
 
-### ระบบทำอะไรให้บ้าง
+ค่าเหล่านี้แยกจาก Production โดยสิ้นเชิง: Production ใช้ Repository variables/secrets คนละชื่อ และ workflow นี้ไม่อ้างถึงค่า Production ใด ๆ
 
-| ลำดับ | งาน | ถ้าไม่ผ่าน |
-|---|---|---|
-| 1 | ตรวจตัวตนการเชื่อมต่อ (ชั้น 1) และคีย์หน้าเว็บ (ต้องไม่ใช่ Secret key) | หยุดทั้งหมด |
-| 2 | ตรวจเครื่องหมายโครงการทดสอบ (ชั้น 2) แล้วติดตั้งเฉพาะไฟล์ที่ยังไม่ได้ติดตั้ง | หยุดทั้งหมด |
-| 3 | ตรวจรับฐานข้อมูล 33 ข้อ (ไฟล์ 5) แล้วย้อนกลับข้อมูลทดสอบ | หยุดทั้งหมด |
-| 4 | ตั้งรหัสผ่านชั่วคราวแบบสุ่มให้บัญชีสาธิต 4 บัญชี (ไม่บันทึกที่ใด) | หยุด |
-| 5 | E2E ผ่านหน้าเว็บจริง: ผอ. เปิดระบบและสร้างคำสั่ง → ผู้ไม่มีรายชื่อมองไม่เห็น → บุคลากรเริ่ม/สิ้นสุด → ผอ. รับรอง → รายงานรายเดือนและ Excel → บุคลากรเห็นสถานะรับรองแล้ว | บันทึกผล |
-| 6 | ล้างรหัสผ่านชั่วคราว (บัญชีสาธิตกลับเป็นเข้าสู่ระบบไม่ได้) | ทำเสมอ |
-| 7 | จัดทำหลักฐาน `ot-testproject-evidence` (Commit SHA, ผลตรวจรับ, ผล E2E, ภาพหน้าจอข้อมูลสาธิต) | ทำเสมอ |
+### ขั้นที่ 3 — อนุมัติ Merge PR ตัวเริ่มงาน
 
-ค่าใช้จ่าย: GitHub Actions ของ repository สาธารณะไม่มีค่าใช้จ่าย · Supabase Free $0
+GitHub เริ่ม workflow แบบกดปุ่มได้เฉพาะไฟล์ที่อยู่บน main จึงแยกไฟล์ workflow และสคริปต์ด่านตรวจไว้ใน PR เล็ก (ไม่มีโค้ดหน้าเว็บ/ฐานข้อมูล)
 
-### หลังตรวจรับเสร็จ (แนะนำ)
+- **ข้อควรทราบ:** การ Merge เข้า main จะทำให้ CI and Deploy ทำงานตามปกติ คือ build และ deploy หน้าเว็บ **ฉบับเดิม** (ไม่มีโค้ดแอปเปลี่ยน) ซึ่งนับเป็นการ deploy Production จึงต้องอนุมัติเป็นลายลักษณ์อักษรก่อน
+- Claude จะไม่ Merge เอง
 
-Supabase → Project Settings → Database → **Reset database password** ของโครงการทดสอบ หรือ Pause/ลบโครงการทดสอบเมื่อไม่ใช้แล้ว (จะทำให้ Secret ใน GitHub ใช้ไม่ได้อีก)
+### ขั้นที่ 4 — เริ่มทดสอบ
 
----
+**Actions → OT test project → Run workflow** (branch: main)
 
-## วิธี ข (สำรอง): วาง SQL เองใน SQL Editor
-
-ใช้เมื่อไม่ต้องการเก็บค่าใน GitHub · ได้เฉพาะการตรวจรับฐานข้อมูล (ไม่มี E2E ผ่านหน้าเว็บ)
-
-1. สร้างโครงการทดสอบตามขั้นที่ 1 ของวิธี ก
-2. ไฟล์อยู่ที่ `supabase/testproject/` ใน branch `claude/ot-module` → เปิดไฟล์บน GitHub → ปุ่ม **Copy raw file**
-3. **ก่อนวางทุกไฟล์ ตรวจชื่อโครงการมุมซ้ายบนว่าเป็น `pksa-ot-test`**
-4. ไฟล์ 1: วางใน SQL Editor → กด Find/Replace แทน `__TEST_PROJECT_REF__` ด้วย Project ID ของโครงการทดสอบ (**Replace all**) → Run
-5. ไฟล์ 2, 3, 4: วางแล้ว Run ทีละไฟล์ (ไม่ต้องแก้)
-6. ไฟล์ 5: วางแล้ว Run → แคปหน้าจอตารางผลส่งให้ Claude
-
-| ไฟล์ | ผลที่ต้องเห็นก่อนไปไฟล์ถัดไป |
+| ช่อง | ใส่ |
 |---|---|
-| `1_schema_base.sql` | `OK: ไฟล์ 1 เสร็จ · โครงการทดสอบ <Project ID>` — **Project ID ต้องตรงกับหน้า Dashboard** |
-| `2_schema_v101_leave.sql` | `OK: ไฟล์ 2 เสร็จ · โครงการทดสอบ <Project ID>` |
-| `3_schema_device_kiosk_ot.sql` | `OK: ไฟล์ 3 เสร็จ · โครงการทดสอบ <Project ID>` |
-| `4_demo_data.sql` | `OK: ไฟล์ 4 เสร็จ · โครงการทดสอบ <Project ID>` |
-| `5_ot_acceptance.sql` | แถว 0 = Project ID ของโครงการทดสอบ · แถว 99 ย้อนกลับครบ · แถว 100 `สรุป PASS ผ่าน 33/33 ข้อ` |
+| sha | commit SHA เต็ม 40 ตัวของ PR #25 ที่ Claude แจ้งในรายงาน |
+| confirm | `RUN-OT-TEST-` ตามด้วย 7 ตัวแรกของ SHA |
 
-- ถ้า Supabase ถาม "Potential issues" → เลือก **Run and enable RLS** (ไม่ใช่ Error)
-- นอกจากนั้น **เห็น STOP หรือ Error = หยุดทั้งหมด** ตามกฎเหล็กด้านบน
+รอ 10–15 นาที → ทุกงานเป็นสีเขียว → แจ้ง Claude ว่า "รันเสร็จแล้ว" · ถ้ามีงานสีแดง → หยุด แจ้ง Claude (ห้ามรันซ้ำเอง)
 
-## สิ่งที่ยังไม่ครอบคลุม
+## ระบบป้องกันอะไรบ้าง
 
-- Edge Function `device-auth` (โหมดผูกอุปกรณ์ในโครงการทดสอบเป็น OFF)
-- การติดตั้ง Production — ต้องจัดทำชุด SQL แยกและได้รับอนุมัติก่อน
+| ความเสี่ยง | มาตรการ |
+|---|---|
+| โค้ดจาก PR ที่ยังไม่ตรวจ เข้าถึงรหัสผ่านฐานข้อมูล | งานที่ถือ Secret (db-prepare, db-cleanup) ใช้ workflow/สคริปต์จาก main เท่านั้น และนำจาก PR มาเฉพาะไฟล์ SQL ผ่าน `git archive` ไม่รัน npm/Node ของ PR · งาน E2E ที่รันโค้ดจาก PR ไม่ผูก Environment จึงอ่าน Secret ใดไม่ได้ ได้เพียงคีย์สาธารณะกับรหัสผ่านชั่วคราวของบัญชีสาธิต |
+| ผู้อื่นสั่งรัน | ตรวจว่าผู้สั่งและผู้กด Re-run เป็นเจ้าของ repository · ต้องพิมพ์คำยืนยันที่ผูกกับ SHA · SHA ต้องเป็น commit ล่าสุดของ PR #25 · ต้องสั่งจาก main |
+| ต่อผิดโครงการ / ต่อ Production | Project ID ต้องตรงกับชื่อผู้ใช้ `postgres.<Project ID>` ใน Session pooler · ปฏิเสธค่า Production · ฐานข้อมูลต้องมีเครื่องหมายโครงการทดสอบที่สร้างได้เฉพาะในโครงการว่าง และต้องตรงกับ Project ID |
+| Secret ผิด | เชื่อมต่อไม่ได้ = หยุดก่อนทำอะไร · ใส่ Secret key แทน Publishable key = หยุด |
+| บัญชีสาธิตค้างรหัสผ่าน | รหัสผ่านสุ่มใหม่ทุกครั้ง ไม่บันทึกที่ใด · งานล้างบัญชีรันเสมอ (แม้ E2E ล้ม) ลบรหัสผ่าน session token และ identity แล้วตรวจซ้ำ · ไม่สะอาด = งานสีแดง (CLEANUP_FAIL) |
+| ติดตั้งค้างครึ่งทาง | ทุกไฟล์เป็นธุรกรรมเดียว ล้ม = ย้อนกลับทั้งไฟล์ · รอบถัดไปติดตั้งต่อจากไฟล์ที่ยังไม่สำเร็จ |
+| ตรวจรับทิ้งข้อมูลทดสอบไว้ | ไฟล์ 5 ทำงานในธุรกรรมย่อยแล้วย้อนกลับเสมอ (รวมกรณีถูกยกเลิกกลางคัน) · รันซ้ำได้ |
+
+## หลักฐานที่ได้
+
+Artifact `ot-testproject-evidence` (OT-TESTPROJECT-EVIDENCE.md): commit SHA, ลิงก์ run, ผลแต่ละงาน, ตารางตรวจรับ 33 ข้อ, ผล E2E แต่ละขั้น, ผลล้างบัญชี และลายนิ้วมือ SHA-256 ของไฟล์ SQL · ไม่มีรหัสผ่าน Token หรือข้อมูลส่วนบุคคล
+
+## หลังตรวจรับ (แนะนำ)
+
+Supabase → Project Settings → Database → **Reset database password** หรือ Pause/ลบโครงการทดสอบ และลบ Environment `supabase-test` เมื่อไม่ใช้แล้ว
+
+---
+
+## ทางสำรอง: วาง SQL เองใน SQL Editor (ไม่ต้อง Merge ไม่ต้องตั้ง GitHub)
+
+ได้เฉพาะการตรวจรับฐานข้อมูล (ไม่มี E2E ผ่านหน้าเว็บ)
+
+1. ทำขั้นที่ 1 (สร้างโครงการ) · ไฟล์อยู่ที่ `supabase/testproject/` ของ branch `claude/ot-module` → ปุ่ม **Copy raw file**
+2. **ทุกครั้งก่อนวาง ตรวจชื่อโครงการมุมซ้ายบนว่าเป็น `pksa-ot-test`**
+3. ไฟล์ 1: Find/Replace `__TEST_PROJECT_REF__` → Project ID (**Replace all**) → Run → ต้องเห็น `OK: ไฟล์ 1 เสร็จ · โครงการทดสอบ <Project ID>` และ Project ID ตรงกับหน้า Dashboard
+4. ไฟล์ 2, 3, 4: วางแล้ว Run ทีละไฟล์ → ต้องเห็น `OK: ไฟล์ N เสร็จ …` ก่อนไปไฟล์ถัดไป
+5. ไฟล์ 5: Run → แถว 100 ต้องเป็น `สรุป PASS ผ่าน 33/33 ข้อ` → แคปหน้าจอส่ง Claude
+6. Supabase ถาม "Potential issues" → เลือก **Run and enable RLS** (ไม่ใช่ Error) · นอกจากนั้น **STOP/Error = หยุดทั้งหมด**

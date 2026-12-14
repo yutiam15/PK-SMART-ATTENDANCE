@@ -15,7 +15,8 @@ do $guard$ declare v_real boolean; begin
   end if;
   if not (exists (select 1 from public.organizations where id = '10000000-0000-4000-a000-000000000001' and is_demo)) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 4 · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
 end $guard$;
-select set_config('pksa.demo_pw', :'demo_pw', true);
+-- ห้ามแสดงค่ารหัสผ่าน: คืน 0 แถว
+select 1 where set_config('pksa.demo_pw', :'demo_pw', true) is null;
 do $l$
 declare pw text := current_setting('pksa.demo_pw');
 begin

@@ -36,7 +36,7 @@ begin
     select count(*) into v_n from pg_class c join pg_namespace s on s.oid = c.relnamespace
      where s.nspname = 'public' and c.relname in ('ot_settings','ot_orders','ot_slots','ot_members','ot_events','ot_reviews') and c.relrowsecurity;
     if not (v_n = 6) then raise exception 'ASSERT: RLS ไม่ครบ 6 ตาราง'; end if;
-    if not (not exists (select 1 from public.ot_settings where enabled)) then raise exception 'ASSERT: ระบบเปิดอยู่'; end if;
+    if not ((select pg_get_expr(d.adbin, d.adrelid) from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum where d.adrelid = 'public.ot_settings'::regclass and a.attname = 'enabled') = 'false') then raise exception 'ASSERT: ค่าเริ่มต้นไม่ใช่ปิด'; end if;
     if not (not has_table_privilege('authenticated','public.ot_events','update') and not has_table_privilege('authenticated','public.ot_events','delete')) then raise exception 'ASSERT: ot_events แก้/ลบได้'; end if;
     if not (not has_table_privilege('authenticated','public.ot_reviews','update') and not has_table_privilege('authenticated','public.ot_reviews','delete')) then raise exception 'ASSERT: ot_reviews แก้/ลบได้'; end if;
     if not (not has_table_privilege('anon','public.ot_events','select') and not has_table_privilege('anon','public.ot_records','select')) then raise exception 'ASSERT: anon อ่านได้'; end if;
@@ -45,9 +45,10 @@ begin
   exception when others then
     v_out := v_out || jsonb_build_object('no', 1, 'item', $i$โครงสร้าง: 6 ตาราง OT เปิด RLS · ระบบปิดเป็นค่าเริ่มต้น · ผู้ใช้แก้/ลบรายการลงเวลาและการรับรองไม่ได้ · anon เข้าไม่ได้$i$, 'result', 'FAIL', 'detail', sqlerrm);
   end;
-  -- 2. เตรียม: ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว (ข้อมูลสมมติ)
+  -- 2. เตรียม: ตั้งระบบเป็นปิดชั่วคราว (ย้อนกลับเมื่อจบ) · ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว
   begin
 
+    delete from public.ot_settings where organization_id = '10000000-0000-4000-a000-000000000001';
     perform set_config('role', 'authenticated', true);
     perform set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-a000-000000000004", "role": "authenticated", "aal": "aal2"}', true);
     perform public.acknowledge_privacy_notice('1.0.0-draft');
@@ -61,9 +62,9 @@ begin
     perform public.acknowledge_privacy_notice('1.0.0-draft');
     perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '', true);
     perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '', true);
-    v_out := v_out || jsonb_build_object('no', 2, 'item', $i$เตรียม: ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว (ข้อมูลสมมติ)$i$, 'result', 'PASS', 'detail', 'ผ่าน');
+    v_out := v_out || jsonb_build_object('no', 2, 'item', $i$เตรียม: ตั้งระบบเป็นปิดชั่วคราว (ย้อนกลับเมื่อจบ) · ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว$i$, 'result', 'PASS', 'detail', 'ผ่าน');
   exception when others then
-    v_out := v_out || jsonb_build_object('no', 2, 'item', $i$เตรียม: ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว (ข้อมูลสมมติ)$i$, 'result', 'FAIL', 'detail', sqlerrm);
+    v_out := v_out || jsonb_build_object('no', 2, 'item', $i$เตรียม: ตั้งระบบเป็นปิดชั่วคราว (ย้อนกลับเมื่อจบ) · ผู้ทดสอบยอมรับนโยบายความเป็นส่วนตัว$i$, 'result', 'FAIL', 'detail', sqlerrm);
   end;
   -- 3. บุคลากรทั่วไปสร้างคำสั่ง OT (ต้องถูกปฏิเสธ)
   begin
@@ -422,7 +423,7 @@ begin
     perform set_config('role', 'authenticated', true);
     perform set_config('request.jwt.claims', '{"sub": "00000000-0000-4000-a000-000000000004", "role": "authenticated", "aal": "aal2"}', true);
 
-    select count(*) into v_n from public.ot_records where user_id = '00000000-0000-4000-a000-000000000004' and status = 'CERTIFIED';
+    select count(*) into v_n from public.ot_records where user_id = '00000000-0000-4000-a000-000000000004' and slot_id = v_slot and status = 'CERTIFIED';
     if not (v_n = 1) then raise exception 'ASSERT: ประวัติหาย'; end if;
     perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '', true);
     v_out := v_out || jsonb_build_object('no', 30, 'item', $i$ประวัติเดิมยังอยู่หลังสิ้นสุดการเปิดใช้$i$, 'result', 'PASS', 'detail', 'ผ่าน');

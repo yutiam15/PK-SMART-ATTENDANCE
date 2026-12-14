@@ -103,7 +103,7 @@ describe('ชุด SQL โครงการทดสอบ', () => {
     expect(sql(`select count(*) from auth.identities`)).toBe('4');
     expect(run('ci_demo_login.sql', null, ['-v', `demo_pw=${pw}`]).ok).toBe(true);           // รันซ้ำไม่สร้าง identity ซ้ำ
     expect(sql(`select count(*) from auth.identities`)).toBe('4');
-    expect(run('ci_demo_logout.sql', null).out).toContain('OK: ล้างรหัสผ่านบัญชีสาธิตแล้ว');
+    expect(run('ci_demo_logout.sql', null).out).toContain('CLEANUP_OK: บัญชีสาธิต 7 บัญชี');
     expect(sql(`select count(*) from auth.users where coalesce(encrypted_password, '') <> ''`)).toBe('0');
   });
 
