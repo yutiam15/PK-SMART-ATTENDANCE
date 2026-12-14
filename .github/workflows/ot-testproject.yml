@@ -1,0 +1,144 @@
+# ติดตั้งและตรวจรับระบบ OT บน "Supabase โครงการทดสอบ" (ไม่ใช่ Production) · คำสั่งตรวจรับเพิ่มเติม PR #25
+# เริ่มเมื่อเจ้าของโครงการติดป้าย (label) "ot-testproject-run" ที่ PR — ไม่รันเองเมื่อ push
+# ใช้เฉพาะค่าของโครงการทดสอบ: Variable SUPABASE_TEST_REF · Secrets SUPABASE_TEST_DB_URL, SUPABASE_TEST_PUBLISHABLE_KEY
+# ไม่ใช้ Secret ใด ๆ ของ Production · ไม่ Deploy · หลักฐานไม่มีรหัสผ่าน/Token/ข้อมูลส่วนบุคคล (ข้อมูลสาธิตเท่านั้น)
+name: OT test project
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ot-testproject
+  cancel-in-progress: false
+
+jobs:
+  install-and-accept:
+    if: github.event.label.name == 'ot-testproject-run' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PROD_REF: ldtzsacbkaoolyyvfyhw
+      REF: ${{ vars.SUPABASE_TEST_REF }}
+      DB: ${{ secrets.SUPABASE_TEST_DB_URL }}
+      PUB: ${{ secrets.SUPABASE_TEST_PUBLISHABLE_KEY }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      PGCONNECT_TIMEOUT: '15'
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.pull_request.head.sha }}' }
+
+      - name: ด่าน 1 — ตัวตนการเชื่อมต่อ (Project ID ที่ตั้งไว้ ↔ ผู้ใช้/โฮสต์ในสายเชื่อมต่อ · ไม่ใช่ Production)
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::STOP: $1 — หยุดทั้งหมด"; exit 1; }
+          [[ "$REF" =~ ^[a-z]{20}$ ]] || fail "ยังไม่ได้ตั้ง Variable SUPABASE_TEST_REF (Project ID 20 ตัวอักษร)"
+          [[ "$REF" != "$PROD_REF" ]] || fail "SUPABASE_TEST_REF เป็นของ Production"
+          [[ -n "$DB" && -n "$PUB" ]] || fail "ยังไม่ได้ตั้ง Secret SUPABASE_TEST_DB_URL / SUPABASE_TEST_PUBLISHABLE_KEY"
+          [[ "$DB" != *"$PROD_REF"* && "$PUB" != *"$PROD_REF"* ]] || fail "Secret มีค่าของ Production"
+          # Supavisor แยกโครงการจากชื่อผู้ใช้ postgres.<ref> (Session pooler) หรือโฮสต์ db.<ref>.supabase.co
+          [[ "$DB" =~ ^postgres(ql)?://postgres\.${REF}: || "$DB" =~ @db\.${REF}\.supabase\.co[:/] ]] || fail "สายเชื่อมต่อไม่ใช่ของโครงการ $REF"
+          echo "VITE_SUPABASE_URL=https://${REF}.supabase.co" >> "$GITHUB_ENV"
+          echo "ผ่าน: เชื่อมต่อโครงการ ${REF:0:4}…${REF:16:4} (ไม่ใช่ Production)"
+
+      - name: ตรวจคีย์หน้าเว็บ (ต้องเป็น Publishable/anon ของโครงการทดสอบ)
+        run: URL="$VITE_SUPABASE_URL" PUB="$PUB" APP_ENV=demo REQUIRE=0 node scripts/check-frontend-config.mjs
+
+      - name: ด่าน 2 — เครื่องหมายโครงการทดสอบในฐานข้อมูล แล้วติดตั้งเฉพาะไฟล์ที่ยังไม่ได้ติดตั้ง
+        run: |
+          set -euo pipefail
+          mkdir -p evidence/screens
+          q() { psql "$DB" -X -At -v ON_ERROR_STOP=1 -c "$1"; }
+          runf() {
+            echo "::group::ไฟล์ $1"
+            sed "s/__TEST_PROJECT_REF__/${REF}/g" "supabase/testproject/$1" > "/tmp/$1"
+            psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -f "/tmp/$1" | tee -a evidence/install.log
+            echo "::endgroup::"
+          }
+          read -r has_mark has_org <<< "$(q "select to_regclass('pksa_testproject.identity') is not null, to_regclass('public.organizations') is not null" | tr '|' ' ')"
+          if [[ "$has_mark" == "f" ]]; then
+            [[ "$has_org" == "f" ]] || { echo "::error::STOP: ฐานข้อมูลมีตารางระบบแต่ไม่มีเครื่องหมายโครงการทดสอบ (อาจเป็น Production) — หยุดทั้งหมด"; exit 1; }
+            runf 1_schema_base.sql
+          fi
+          mark="$(q "select project_ref from pksa_testproject.identity")"
+          [[ "$mark" == "$REF" ]] || { echo "::error::STOP: เครื่องหมายในฐานข้อมูลไม่ตรงกับ SUPABASE_TEST_REF — หยุดทั้งหมด"; exit 1; }
+          echo "ผ่าน: เครื่องหมายโครงการทดสอบตรงกัน"
+          [[ "$(q "select to_regclass('public.leave_requests') is not null")" == "t" ]] || runf 2_schema_v101_leave.sql
+          [[ "$(q "select to_regnamespace('ot') is not null")" == "t" ]] || runf 3_schema_device_kiosk_ot.sql
+          [[ "$(q "select exists (select 1 from public.organizations)")" == "t" ]] || runf 4_demo_data.sql
+          touch evidence/install.log
+
+      - name: ตรวจรับฐานข้อมูล (ไฟล์ 5 — ทดสอบแล้วย้อนกลับเอง)
+        run: |
+          set -euo pipefail
+          psql "$DB" -X -q -v ON_ERROR_STOP=1 -P pager=off -P format=wrapped -f supabase/testproject/5_ot_acceptance.sql | tee evidence/acceptance.txt
+          psql "$DB" -X -q -At -F '|' -v ON_ERROR_STOP=1 -f supabase/testproject/5_ot_acceptance.sql > evidence/acceptance.psv
+          grep -q '^100|สรุป|PASS|' evidence/acceptance.psv || { echo "::error::ตรวจรับฐานข้อมูลไม่ผ่าน"; exit 1; }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+
+      - name: ตั้งรหัสผ่านชั่วคราวให้บัญชีสาธิต (สุ่มใหม่ ไม่บันทึกที่ใด)
+        run: |
+          set -euo pipefail
+          pw="Ot-$(openssl rand -hex 24)"
+          echo "::add-mask::$pw"
+          echo "DEMO_PASSWORD=$pw" >> "$GITHUB_ENV"
+          psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -v demo_pw="$pw" -f supabase/testproject/ci_demo_login.sql
+
+      - name: E2E ผ่านหน้าเว็บกับโครงการทดสอบ
+        env:
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_TEST_PUBLISHABLE_KEY }}
+        run: npx playwright test -c playwright.live.config.ts --trace off
+
+      - name: ล้างรหัสผ่านชั่วคราว
+        if: always()
+        run: psql "$DB" -X -q -At -v ON_ERROR_STOP=1 -f supabase/testproject/ci_demo_logout.sql || true
+
+      - name: สรุปหลักฐาน
+        if: always()
+        run: |
+          mkdir -p evidence
+          node -e '
+            const fs = require("fs");
+            const r = fs.existsSync("evidence/e2e-live-results.json") ? JSON.parse(fs.readFileSync("evidence/e2e-live-results.json", "utf8")) : null;
+            const s = r?.stats ?? {};
+            const tests = [];
+            const walk = (x) => { for (const su of x.suites ?? []) walk(su); for (const sp of x.specs ?? []) tests.push([sp.title, sp.tests?.[0]?.results?.at(-1)?.status ?? "-"]); };
+            if (r) walk(r);
+            const acc = fs.existsSync("evidence/acceptance.psv") ? fs.readFileSync("evidence/acceptance.psv", "utf8").trim().split("\n").map((l) => l.split("|")) : [];
+            const ref = process.env.REF ?? "";
+            const md = [
+              "# หลักฐานตรวจรับระบบ OT บน Supabase โครงการทดสอบ",
+              "",
+              "| รายการ | ค่า |", "|---|---|",
+              `| Commit (head ของ PR) | ${process.env.HEAD_SHA} |`,
+              `| GitHub Actions run | ${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID} |`,
+              `| เวลา (UTC) | ${new Date().toISOString()} |`,
+              `| โครงการทดสอบ | ${ref.slice(0, 4)}…${ref.slice(16)} (ไม่ใช่ Production) |`,
+              "", "## ตรวจรับฐานข้อมูล (ไฟล์ 5)", "", "| no | รายการ | ผล | รายละเอียด |", "|---|---|---|---|",
+              ...acc.map((c) => `| ${c.map((v) => (v ?? "").replace(/\|/g, "/")).join(" | ")} |`),
+              "", "## E2E ผ่านหน้าเว็บ", "", `ผ่าน ${s.expected ?? 0} · ไม่ผ่าน ${s.unexpected ?? 0} · ข้าม ${s.skipped ?? 0}`, "",
+              "| ขั้น | ผล |", "|---|---|", ...tests.map(([t, st]) => `| ${t} | ${st} |`),
+              "", "ภาพหน้าจอ: evidence/screens/ (ข้อมูลสาธิตเท่านั้น) · ไม่มีรหัสผ่าน Token หรือข้อมูลส่วนบุคคล",
+            ].join("\n");
+            fs.writeFileSync("evidence/OT-TESTPROJECT-EVIDENCE.md", md + "\n");
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, md + "\n");
+          '
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ot-testproject-evidence
+          path: |
+            evidence/OT-TESTPROJECT-EVIDENCE.md
+            evidence/acceptance.txt
+            evidence/install.log
+            evidence/screens/
+          retention-days: 30
+          if-no-files-found: warn

@@ -1,19 +1,23 @@
 -- PK Smart Attendance · ชุดติดตั้งบน Supabase โครงการทดสอบ ไฟล์ 4/5: บัญชีและข้อมูลสาธิต (สมมติทั้งหมด)
 -- สร้างโดย scripts/build-ot-testproject.py (คำสั่ง 037/2569) · ห้ามรันกับ Production
 -- มีด่านหยุดอัตโนมัติ: ถ้าพบบัญชีผู้ใช้/หน่วยงานที่ไม่ใช่ข้อมูลสาธิต จะหยุดและไม่เปลี่ยนแปลงอะไร
+-- ★ ถ้าผลเป็น STOP หรือ Error: หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แคปหน้าจอแจ้งผู้ดูแลระบบเพื่อตรวจสอบก่อน
 -- ทั้งไฟล์เป็นธุรกรรมเดียว: ผิดพลาดตรงไหน = ย้อนกลับทั้งไฟล์ · หาก Supabase ถาม "Potential issues" ให้เลือก Run and enable RLS
 -- บัญชีสาธิตไม่มีรหัสผ่าน จึงเข้าสู่ระบบไม่ได้ (ใช้สำหรับตรวจรับฐานข้อมูลเท่านั้น)
 begin;
 do $guard$ declare v_real boolean; begin
+  if to_regclass('pksa_testproject.identity') is null then
+    raise exception 'STOP: ไม่พบเครื่องหมายยืนยันโครงการทดสอบ — ฐานข้อมูลนี้ไม่ได้ติดตั้งด้วยไฟล์ 1 (อาจเป็น Production) · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
+  end if;
   if exists (select 1 from auth.users where email is null or email not like '%@demo.pksa.invalid') then
-    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด';
+    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
   end if;
   if to_regclass('public.organizations') is not null then
     execute 'select exists (select 1 from public.organizations where not is_demo)' into v_real;
-    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด'; end if;
+    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
   end if;
-  if not (to_regnamespace('ot') is not null) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 3'; end if;
-  if not (not exists (select 1 from public.organizations)) then raise exception 'STOP: มีข้อมูลหน่วยงานอยู่แล้ว — รันไฟล์ 4 ไปแล้ว ไปไฟล์ 5'; end if;
+  if not (to_regnamespace('ot') is not null) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 3 · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
+  if not (not exists (select 1 from public.organizations)) then raise exception 'STOP: โครงการนี้ติดตั้งไฟล์ 4 ไปแล้ว · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
 end $guard$;
 insert into auth.users(id, email) values
  ('00000000-0000-4000-a000-000000000001', 'admin@demo.pksa.invalid'),
@@ -70,5 +74,5 @@ select public.service_import_province_boundary(
   'https://github.com/wmgeolab/geoBoundaries/tree/main/releaseData/gbOpen/THA/ADM1',
   'ODbL 1.0 (© OpenStreetMap contributors); geoBoundaries CC BY 4.0',
   '2023-01-19', true);
-select 'OK: ไฟล์ 4 เสร็จ — ต่อด้วยไฟล์ 5 (ตรวจรับ)' as result;
+select 'OK: ไฟล์ 4 เสร็จ · โครงการทดสอบ ' || project_ref || ' — ตรวจว่าตรงกับ Project ID ในหน้า Dashboard แล้วจึงรันไฟล์ 5 (ตรวจรับ)' as result from pksa_testproject.identity;
 commit;

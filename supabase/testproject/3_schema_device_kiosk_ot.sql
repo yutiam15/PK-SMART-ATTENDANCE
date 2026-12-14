@@ -1,18 +1,22 @@
 -- PK Smart Attendance · ชุดติดตั้งบน Supabase โครงการทดสอบ ไฟล์ 3/5: ผูกอุปกรณ์ เครื่องกลาง และระบบ OT
 -- สร้างโดย scripts/build-ot-testproject.py (คำสั่ง 037/2569) · ห้ามรันกับ Production
 -- มีด่านหยุดอัตโนมัติ: ถ้าพบบัญชีผู้ใช้/หน่วยงานที่ไม่ใช่ข้อมูลสาธิต จะหยุดและไม่เปลี่ยนแปลงอะไร
+-- ★ ถ้าผลเป็น STOP หรือ Error: หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แคปหน้าจอแจ้งผู้ดูแลระบบเพื่อตรวจสอบก่อน
 -- ทั้งไฟล์เป็นธุรกรรมเดียว: ผิดพลาดตรงไหน = ย้อนกลับทั้งไฟล์ · หาก Supabase ถาม "Potential issues" ให้เลือก Run and enable RLS
 begin;
 do $guard$ declare v_real boolean; begin
+  if to_regclass('pksa_testproject.identity') is null then
+    raise exception 'STOP: ไม่พบเครื่องหมายยืนยันโครงการทดสอบ — ฐานข้อมูลนี้ไม่ได้ติดตั้งด้วยไฟล์ 1 (อาจเป็น Production) · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
+  end if;
   if exists (select 1 from auth.users where email is null or email not like '%@demo.pksa.invalid') then
-    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด';
+    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
   end if;
   if to_regclass('public.organizations') is not null then
     execute 'select exists (select 1 from public.organizations where not is_demo)' into v_real;
-    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด'; end if;
+    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
   end if;
-  if not (to_regclass('public.leave_requests') is not null) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 2'; end if;
-  if not (to_regnamespace('ot') is null) then raise exception 'STOP: รันไฟล์ 3 ไปแล้ว — ไปไฟล์ 4'; end if;
+  if not (to_regclass('public.leave_requests') is not null) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 2 · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
+  if not (to_regnamespace('ot') is null) then raise exception 'STOP: โครงการนี้ติดตั้งไฟล์ 3 ไปแล้ว · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
 end $guard$;
 -- ▼ migration 20261213000100_device_binding.sql
 create table if not exists public.device_binding_settings (
@@ -776,5 +780,5 @@ grant select on public.ot_records, public.ot_record_days, public.ot_daily_totals
 comment on table public.ot_events is 'รายการลงเวลาปฏิบัติงานนอกเวลาราชการ (append-only) — ห้าม UPDATE/DELETE';
 comment on view public.ot_daily_totals is
   'claimable_minutes = เวลาที่อาจใช้ประกอบการเบิก (รับรองแล้ว · ตัดเวลาราชการ · เพดาน/ตัดเศษตามค่าตั้ง) — ไม่ใช่การคำนวณสิทธิ์รับเงิน ผู้มีหน้าที่ต้องตรวจตามระเบียบที่ใช้บังคับ';
-select 'OK: ไฟล์ 3 เสร็จ — ต่อด้วยไฟล์ 4' as result;
+select 'OK: ไฟล์ 3 เสร็จ · โครงการทดสอบ ' || project_ref || ' — ตรวจว่าตรงกับ Project ID ในหน้า Dashboard แล้วจึงรันไฟล์ 4' as result from pksa_testproject.identity;
 commit;

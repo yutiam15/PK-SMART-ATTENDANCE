@@ -11,6 +11,10 @@ ROOT = Path(__file__).resolve().parent.parent
 MIG = ROOT / 'supabase/migrations'
 OUT = ROOT / 'supabase/testproject'
 DEMO = '@demo.pksa.invalid'
+REF = '__TEST_PROJECT_REF__'          # เจ้าของโครงการ/CI แทนที่ด้วย Project ID ของโครงการทดสอบ (ไฟล์ 1 เท่านั้น)
+PROD_REF = 'ldtzsacbkaoolyyvfyhw'       # Production (เปิดเผยอยู่แล้วใน URL หน้าเว็บ) — ห้ามติดตั้ง
+HALT = ' · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'
+MARK = 'pksa_testproject.identity'
 ORG = '10000000-0000-4000-a000-000000000001'
 U = {'admin': '00000000-0000-4000-a000-000000000001', 'director': '00000000-0000-4000-a000-000000000002',
      'hr': '00000000-0000-4000-a000-000000000003', 'staff1': '00000000-0000-4000-a000-000000000004',
@@ -27,14 +31,18 @@ def mig(names):
     return '\n'.join(f'-- ▼ migration {n}\n' + strip((MIG / n).read_text()) for n in names)
 
 
-def guard(extra: str) -> str:
+def guard(extra: str, marker: bool = True) -> str:
+    mk = (f"""  if to_regclass('{MARK}') is null then
+    raise exception 'STOP: ไม่พบเครื่องหมายยืนยันโครงการทดสอบ — ฐานข้อมูลนี้ไม่ได้ติดตั้งด้วยไฟล์ 1 (อาจเป็น Production){HALT}';
+  end if;
+""" if marker else '')
     return f"""do $guard$ declare v_real boolean; begin
-  if exists (select 1 from auth.users where email is null or email not like '%{DEMO}') then
-    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด';
+{mk}  if exists (select 1 from auth.users where email is null or email not like '%{DEMO}') then
+    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด{HALT}';
   end if;
   if to_regclass('public.organizations') is not null then
     execute 'select exists (select 1 from public.organizations where not is_demo)' into v_real;
-    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด'; end if;
+    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด{HALT}'; end if;
   end if;
 {extra}
 end $guard$;"""
@@ -44,36 +52,60 @@ def header(no: int, title: str) -> str:
     return f"""-- PK Smart Attendance · ชุดติดตั้งบน Supabase โครงการทดสอบ ไฟล์ {no}/5: {title}
 -- สร้างโดย scripts/build-ot-testproject.py (คำสั่ง 037/2569) · ห้ามรันกับ Production
 -- มีด่านหยุดอัตโนมัติ: ถ้าพบบัญชีผู้ใช้/หน่วยงานที่ไม่ใช่ข้อมูลสาธิต จะหยุดและไม่เปลี่ยนแปลงอะไร
+-- ★ ถ้าผลเป็น STOP หรือ Error: หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แคปหน้าจอแจ้งผู้ดูแลระบบเพื่อตรวจสอบก่อน
 -- ทั้งไฟล์เป็นธุรกรรมเดียว: ผิดพลาดตรงไหน = ย้อนกลับทั้งไฟล์ · หาก Supabase ถาม "Potential issues" ให้เลือก Run and enable RLS
 """
 
 
 def need(cond: str, msg: str) -> str:
-    return f"  if not ({cond}) then raise exception '{msg}'; end if;"
+    return f"  if not ({cond}) then raise exception '{msg}{HALT}'; end if;"
 
 
 PARTS = [
     ('1_schema_base.sql', 'โครงสร้างหลัก v1.0.0', [
+        need(f"'{REF}' ~ '^[a-z]{{20}}$'", f'STOP: ยังไม่ได้ใส่ Project ID ของโครงการทดสอบ (แทนคำว่า {REF} ในไฟล์นี้)'),
+        need(f"'{REF}' <> '{PROD_REF}'", 'STOP: Project ID ที่ใส่เป็นของ Production'),
+        need(f"to_regclass('{MARK}') is null", 'STOP: โครงการนี้ติดตั้งไฟล์ 1 ไปแล้ว'),
         need("to_regclass('public.organizations') is null", 'STOP: โครงการนี้มีตารางของระบบอยู่แล้ว — ไฟล์ 1 ใช้กับโครงการใหม่ที่ว่างเท่านั้น'),
     ], ['20261203000100_core_schema.sql', '20261203000200_security_rls.sql', '20261203000300_attendance_rpc.sql',
         '20261203000400_corrections_approvals.sql', '20261203000500_admin_reports_privacy.sql', '20261204000100_v1_0_1_enum.sql']),
     ('2_schema_v101_leave.sql', 'ปรับปรุงความปลอดภัย v1.0.1 และระบบลา', [
         need("to_regclass('public.organizations') is not null", 'STOP: ยังไม่ได้รันไฟล์ 1'),
-        need("to_regclass('public.leave_requests') is null", 'STOP: รันไฟล์ 2 ไปแล้ว — ไปไฟล์ 3'),
+        need("to_regclass('public.leave_requests') is null", 'STOP: โครงการนี้ติดตั้งไฟล์ 2 ไปแล้ว'),
     ], ['20261204000200_security_hardening_v1_0_1.sql', '20261209000100_service_role_grants.sql', '20261210000100_admin_update_email.sql',
         '20261211000100_leave_days_types.sql', '20261212000100_leave_requests.sql']),
     ('3_schema_device_kiosk_ot.sql', 'ผูกอุปกรณ์ เครื่องกลาง และระบบ OT', [
         need("to_regclass('public.leave_requests') is not null", 'STOP: ยังไม่ได้รันไฟล์ 2'),
-        need("to_regnamespace('ot') is null", 'STOP: รันไฟล์ 3 ไปแล้ว — ไปไฟล์ 4'),
+        need("to_regnamespace('ot') is null", 'STOP: โครงการนี้ติดตั้งไฟล์ 3 ไปแล้ว'),
     ], ['20261213000100_device_binding.sql', '20261214000100_kiosk.sql', '20261215000100_overtime.sql']),
 ]
+
+
+REF_NOTE = f"""-- ★ ก่อนรัน: ใช้ Find/Replace แทนคำว่า {REF} (กด Replace all ให้ครบทุกแห่ง) ด้วย Project ID ของโครงการทดสอบ
+--   (20 ตัวอักษร จาก URL หน้า Dashboard: supabase.com/dashboard/project/<Project ID>) · ใส่ของ Production = หยุดเอง
+"""
+MARKER_SQL = f"""-- เครื่องหมายยืนยันตัวตนโครงการทดสอบ: สร้างได้เฉพาะในโครงการว่าง · ไฟล์ 2–5 และ CI ต้องพบเครื่องหมายนี้ (Production ไม่มี)
+create schema pksa_testproject;
+revoke all on schema pksa_testproject from public;
+create table {MARK} (
+  project_ref text primary key check (project_ref ~ '^[a-z]{{20}}$' and project_ref <> '{PROD_REF}'),
+  nonce uuid not null default gen_random_uuid(),
+  created_at timestamptz not null default now());
+revoke all on {MARK} from public;
+insert into {MARK}(project_ref) values ('{REF}');
+"""
+
+
+def ok_line(no: int) -> str:
+    nxt = 'แล้วจึงรันไฟล์ ' + str(no + 1) if no < 4 else 'แล้วจึงรันไฟล์ 5 (ตรวจรับ)'
+    return (f"select 'OK: ไฟล์ {no} เสร็จ · โครงการทดสอบ ' || project_ref || ' — ตรวจว่าตรงกับ Project ID ในหน้า Dashboard {nxt}' as result from {MARK};")
 
 
 def demo_data() -> str:
     users = ',\n'.join(f" ('{U[k]}', '{EMAIL[k]}{DEMO}')" for k in U)
     seed = '\n'.join(strip((ROOT / 'supabase/seed' / n).read_text()) for n in ('00_demo_org.sql', '10_boundary_TH-17.sql'))
     g = guard('\n'.join([need("to_regnamespace('ot') is not null", 'STOP: ยังไม่ได้รันไฟล์ 3'),
-                         need('not exists (select 1 from public.organizations)', 'STOP: มีข้อมูลหน่วยงานอยู่แล้ว — รันไฟล์ 4 ไปแล้ว ไปไฟล์ 5')]))
+                         need('not exists (select 1 from public.organizations)', 'STOP: โครงการนี้ติดตั้งไฟล์ 4 ไปแล้ว')]))
     return f"""{header(4, 'บัญชีและข้อมูลสาธิต (สมมติทั้งหมด)')}-- บัญชีสาธิตไม่มีรหัสผ่าน จึงเข้าสู่ระบบไม่ได้ (ใช้สำหรับตรวจรับฐานข้อมูลเท่านั้น)
 begin;
 {g}
@@ -81,7 +113,7 @@ insert into auth.users(id, email) values
 {users}
 on conflict do nothing;
 {seed}
-select 'OK: ไฟล์ 4 เสร็จ — ต่อด้วยไฟล์ 5 (ตรวจรับ)' as result;
+{ok_line(4)}
 commit;
 """
 
@@ -234,6 +266,8 @@ declare
 begin
   select count(*) into v_att from public.attendance_events;
   select count(*) into v_before from public.ot_orders;
+  v_out := v_out || jsonb_build_object('no', 0, 'item', 'ยืนยันตัวตนโครงการทดสอบ (เครื่องหมายที่ไฟล์ 1 สร้างในโครงการว่าง)', 'result', 'PASS',
+    'detail', (select 'Project ID ' || project_ref || ' · สร้างเมื่อ ' || to_char(created_at at time zone 'Asia/Bangkok', 'YYYY-MM-DD HH24:MI') from {MARK}));
   begin
 {steps}
     raise exception 'OT_ACCEPTANCE_ROLLBACK';
@@ -256,19 +290,63 @@ select * from pg_temp.ot_acceptance();
 """
 
 
+CI_USERS = ('director', 'hr', 'staff1', 'staff2')
+
+
+def ci_login() -> str:
+    emails = ', '.join(f"'{EMAIL[k]}{DEMO}'" for k in CI_USERS)
+    return f"""-- CI เท่านั้น (.github/workflows/ot-testproject.yml): ตั้งรหัสผ่านชั่วคราวให้บัญชีสาธิต 4 บัญชี เพื่อทดสอบ E2E ผ่านหน้าเว็บ
+-- รหัสผ่านสุ่มใหม่ทุกครั้งใน CI (ไม่บันทึกที่ใด) · หลังทดสอบ ci_demo_logout.sql ล้างรหัสผ่านทิ้ง
+-- ใช้: psql -v demo_pw=... -f ci_demo_login.sql
+begin;
+{guard(need(f"exists (select 1 from public.organizations where id = '{ORG}' and is_demo)", 'STOP: ยังไม่ได้รันไฟล์ 4'))}
+select set_config('pksa.demo_pw', :'demo_pw', true);
+do $l$
+declare pw text := current_setting('pksa.demo_pw');
+begin
+  if length(pw) < 20 then raise exception 'STOP: รหัสผ่านชั่วคราวสั้นเกินไป'; end if;
+  update auth.users set encrypted_password = extensions.crypt(pw, extensions.gen_salt('bf')),
+    email_confirmed_at = coalesce(email_confirmed_at, now()), aud = 'authenticated', role = 'authenticated',
+    instance_id = '00000000-0000-0000-0000-000000000000', raw_app_meta_data = '{{"provider":"email","providers":["email"]}}',
+    raw_user_meta_data = coalesce(raw_user_meta_data, '{{}}'), confirmation_token = coalesce(confirmation_token, ''),
+    recovery_token = coalesce(recovery_token, ''), email_change_token_new = coalesce(email_change_token_new, ''),
+    email_change = coalesce(email_change, ''), created_at = coalesce(created_at, now()), updated_at = now()
+   where email in ({emails});
+  insert into auth.identities(provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+  select u.id::text, u.id, jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true), 'email', now(), now(), now()
+    from auth.users u where u.email in ({emails})
+     and not exists (select 1 from auth.identities i where i.user_id = u.id and i.provider = 'email');
+end $l$;
+select 'OK: ตั้งรหัสผ่านชั่วคราว ' || count(*) || ' บัญชี' as result from auth.users where email in ({emails}) and encrypted_password <> '';
+commit;
+"""
+
+
+def ci_logout() -> str:
+    return f"""-- CI เท่านั้น: ล้างรหัสผ่านชั่วคราวของบัญชีสาธิตหลังทดสอบ E2E (บัญชีกลับเป็นเข้าสู่ระบบไม่ได้)
+begin;
+{guard('')}
+update auth.users set encrypted_password = '', updated_at = now() where email like '%{DEMO}';
+select 'OK: ล้างรหัสผ่านบัญชีสาธิตแล้ว' as result;
+commit;
+"""
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for name, title, checks, names in PARTS:
         no = int(name[0])
-        nxt = f'ต่อด้วยไฟล์ {no + 1}'
-        (OUT / name).write_text(f"""{header(no, title)}begin;
-{guard(chr(10).join(checks))}
-{mig(names)}
-select 'OK: ไฟล์ {no} เสร็จ — {nxt}' as result;
+        first = no == 1
+        (OUT / name).write_text(f"""{header(no, title)}{REF_NOTE if first else ''}begin;
+{guard(chr(10).join(checks), marker=not first)}
+{MARKER_SQL if first else ''}{mig(names)}
+{ok_line(no)}
 commit;
 """)
     (OUT / '4_demo_data.sql').write_text(demo_data())
     (OUT / '5_ot_acceptance.sql').write_text(acceptance())
+    (OUT / 'ci_demo_login.sql').write_text(ci_login())
+    (OUT / 'ci_demo_logout.sql').write_text(ci_logout())
     for f in sorted(OUT.glob('*.sql')):
         print(f'{f.relative_to(ROOT)}  {f.stat().st_size // 1024} KB')
 

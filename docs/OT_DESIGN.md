@@ -94,7 +94,7 @@
 
 ## 6. ขั้นตอนติดตั้งจริง (ทำหลังได้รับอนุมัติเท่านั้น)
 1. ตรวจรับ PR และอนุมัติเป็นลายลักษณ์อักษร
-2. ทดลองติดตั้งบน Supabase โครงการทดสอบตาม `docs/OT_TESTPROJECT_GUIDE.md` (ไฟล์ `supabase/testproject/1–5`) — ไฟล์ 5 ตรวจรับ 32 ข้อแล้วย้อนกลับเอง
+2. ทดลองติดตั้งบน Supabase โครงการทดสอบตาม `docs/OT_TESTPROJECT_GUIDE.md` (ไฟล์ `supabase/testproject/1–5`) — ไฟล์ 5 ตรวจรับ 33 ข้อแล้วย้อนกลับเอง · หรือให้ GitHub Actions ติดตั้ง+ตรวจรับ+E2E (`.github/workflows/ot-testproject.yml`)
 3. จัดทำชุด SQL ติดตั้ง Production แยกต่างหาก (pre-check / apply / post-check) แล้วขออนุมัติ
 4. Deploy Edge Function `device-auth` ใหม่ (เพิ่มชนิด OT_START/OT_END) — ต้องได้รับอนุมัติ
 5. Merge และ Deploy หน้าเว็บ — ระบบยังปิดอยู่ (`enabled = false`)

@@ -1,18 +1,22 @@
 -- PK Smart Attendance · ชุดติดตั้งบน Supabase โครงการทดสอบ ไฟล์ 2/5: ปรับปรุงความปลอดภัย v1.0.1 และระบบลา
 -- สร้างโดย scripts/build-ot-testproject.py (คำสั่ง 037/2569) · ห้ามรันกับ Production
 -- มีด่านหยุดอัตโนมัติ: ถ้าพบบัญชีผู้ใช้/หน่วยงานที่ไม่ใช่ข้อมูลสาธิต จะหยุดและไม่เปลี่ยนแปลงอะไร
+-- ★ ถ้าผลเป็น STOP หรือ Error: หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แคปหน้าจอแจ้งผู้ดูแลระบบเพื่อตรวจสอบก่อน
 -- ทั้งไฟล์เป็นธุรกรรมเดียว: ผิดพลาดตรงไหน = ย้อนกลับทั้งไฟล์ · หาก Supabase ถาม "Potential issues" ให้เลือก Run and enable RLS
 begin;
 do $guard$ declare v_real boolean; begin
+  if to_regclass('pksa_testproject.identity') is null then
+    raise exception 'STOP: ไม่พบเครื่องหมายยืนยันโครงการทดสอบ — ฐานข้อมูลนี้ไม่ได้ติดตั้งด้วยไฟล์ 1 (อาจเป็น Production) · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
+  end if;
   if exists (select 1 from auth.users where email is null or email not like '%@demo.pksa.invalid') then
-    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด';
+    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
   end if;
   if to_regclass('public.organizations') is not null then
     execute 'select exists (select 1 from public.organizations where not is_demo)' into v_real;
-    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด'; end if;
+    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
   end if;
-  if not (to_regclass('public.organizations') is not null) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 1'; end if;
-  if not (to_regclass('public.leave_requests') is null) then raise exception 'STOP: รันไฟล์ 2 ไปแล้ว — ไปไฟล์ 3'; end if;
+  if not (to_regclass('public.organizations') is not null) then raise exception 'STOP: ยังไม่ได้รันไฟล์ 1 · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
+  if not (to_regclass('public.leave_requests') is null) then raise exception 'STOP: โครงการนี้ติดตั้งไฟล์ 2 ไปแล้ว · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
 end $guard$;
 -- ▼ migration 20261204000200_security_hardening_v1_0_1.sql
 create extension if not exists btree_gist with schema extensions;
@@ -1433,5 +1437,5 @@ create policy leave_ins on public.leave_records for insert to authenticated
                   and r.organization_id = leave_records.organization_id and r.user_id = leave_records.user_id
                   and r.leave_type = leave_records.leave_type and r.start_date = leave_records.start_date
                   and r.end_date = leave_records.end_date and r.days = leave_records.days))));
-select 'OK: ไฟล์ 2 เสร็จ — ต่อด้วยไฟล์ 3' as result;
+select 'OK: ไฟล์ 2 เสร็จ · โครงการทดสอบ ' || project_ref || ' — ตรวจว่าตรงกับ Project ID ในหน้า Dashboard แล้วจึงรันไฟล์ 3' as result from pksa_testproject.identity;
 commit;

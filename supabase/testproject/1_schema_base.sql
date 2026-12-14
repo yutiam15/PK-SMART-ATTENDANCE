@@ -1,18 +1,33 @@
 -- PK Smart Attendance · ชุดติดตั้งบน Supabase โครงการทดสอบ ไฟล์ 1/5: โครงสร้างหลัก v1.0.0
 -- สร้างโดย scripts/build-ot-testproject.py (คำสั่ง 037/2569) · ห้ามรันกับ Production
 -- มีด่านหยุดอัตโนมัติ: ถ้าพบบัญชีผู้ใช้/หน่วยงานที่ไม่ใช่ข้อมูลสาธิต จะหยุดและไม่เปลี่ยนแปลงอะไร
+-- ★ ถ้าผลเป็น STOP หรือ Error: หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แคปหน้าจอแจ้งผู้ดูแลระบบเพื่อตรวจสอบก่อน
 -- ทั้งไฟล์เป็นธุรกรรมเดียว: ผิดพลาดตรงไหน = ย้อนกลับทั้งไฟล์ · หาก Supabase ถาม "Potential issues" ให้เลือก Run and enable RLS
+-- ★ ก่อนรัน: ใช้ Find/Replace แทนคำว่า __TEST_PROJECT_REF__ (กด Replace all ให้ครบทุกแห่ง) ด้วย Project ID ของโครงการทดสอบ
+--   (20 ตัวอักษร จาก URL หน้า Dashboard: supabase.com/dashboard/project/<Project ID>) · ใส่ของ Production = หยุดเอง
 begin;
 do $guard$ declare v_real boolean; begin
   if exists (select 1 from auth.users where email is null or email not like '%@demo.pksa.invalid') then
-    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด';
+    raise exception 'STOP: พบบัญชีผู้ใช้ที่ไม่ใช่บัญชีสาธิต — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ';
   end if;
   if to_regclass('public.organizations') is not null then
     execute 'select exists (select 1 from public.organizations where not is_demo)' into v_real;
-    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · หยุดทันที ไม่มีการเปลี่ยนแปลงใด'; end if;
+    if v_real then raise exception 'STOP: พบข้อมูลหน่วยงานจริง — โครงการนี้อาจเป็น Production · ไม่มีการเปลี่ยนแปลงใด · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
   end if;
-  if not (to_regclass('public.organizations') is null) then raise exception 'STOP: โครงการนี้มีตารางของระบบอยู่แล้ว — ไฟล์ 1 ใช้กับโครงการใหม่ที่ว่างเท่านั้น'; end if;
+  if not ('__TEST_PROJECT_REF__' ~ '^[a-z]{20}$') then raise exception 'STOP: ยังไม่ได้ใส่ Project ID ของโครงการทดสอบ (แทนคำว่า __TEST_PROJECT_REF__ ในไฟล์นี้) · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
+  if not ('__TEST_PROJECT_REF__' <> 'ldtzsacbkaoolyyvfyhw') then raise exception 'STOP: Project ID ที่ใส่เป็นของ Production · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
+  if not (to_regclass('pksa_testproject.identity') is null) then raise exception 'STOP: โครงการนี้ติดตั้งไฟล์ 1 ไปแล้ว · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
+  if not (to_regclass('public.organizations') is null) then raise exception 'STOP: โครงการนี้มีตารางของระบบอยู่แล้ว — ไฟล์ 1 ใช้กับโครงการใหม่ที่ว่างเท่านั้น · หยุดการติดตั้งทั้งหมด ห้ามรันไฟล์ถัดไป แล้วแจ้งผู้ดูแลระบบ'; end if;
 end $guard$;
+-- เครื่องหมายยืนยันตัวตนโครงการทดสอบ: สร้างได้เฉพาะในโครงการว่าง · ไฟล์ 2–5 และ CI ต้องพบเครื่องหมายนี้ (Production ไม่มี)
+create schema pksa_testproject;
+revoke all on schema pksa_testproject from public;
+create table pksa_testproject.identity (
+  project_ref text primary key check (project_ref ~ '^[a-z]{20}$' and project_ref <> 'ldtzsacbkaoolyyvfyhw'),
+  nonce uuid not null default gen_random_uuid(),
+  created_at timestamptz not null default now());
+revoke all on pksa_testproject.identity from public;
+insert into pksa_testproject.identity(project_ref) values ('__TEST_PROJECT_REF__');
 -- ▼ migration 20261203000100_core_schema.sql
 create extension if not exists postgis with schema extensions;
 create extension if not exists pgcrypto with schema extensions;
@@ -1571,5 +1586,5 @@ grant execute on function public.service_provision_profile(uuid, uuid, uuid, tex
 grant execute on function public.service_import_province_boundary(text, text, text, jsonb, text, text, text, text, date, boolean) to service_role;
 -- ▼ migration 20261204000100_v1_0_1_enum.sql
 alter type public.attendance_status add value if not exists 'NOT_APPROVED';
-select 'OK: ไฟล์ 1 เสร็จ — ต่อด้วยไฟล์ 2' as result;
+select 'OK: ไฟล์ 1 เสร็จ · โครงการทดสอบ ' || project_ref || ' — ตรวจว่าตรงกับ Project ID ในหน้า Dashboard แล้วจึงรันไฟล์ 2' as result from pksa_testproject.identity;
 commit;
