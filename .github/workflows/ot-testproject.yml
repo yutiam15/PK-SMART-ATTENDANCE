@@ -7,6 +7,8 @@
 # - งานที่ถือ Secret ฐานข้อมูล (db-prepare, db-cleanup) ไม่รันโค้ดจาก PR: ไม่มี npm/Node ของโครงการ
 #   ใช้เฉพาะไฟล์ SQL จาก commit ที่เจ้าของโครงการระบุ (ต้องตรงกับ head ของ PR #25) ผ่าน psql
 # - งานที่รันโค้ดจาก PR (e2e: npm, Vite, Playwright) ไม่ได้รับ Secret ฐานข้อมูล ได้เพียงคีย์สาธารณะ + รหัสผ่านชั่วคราวของบัญชีสาธิต
+# - รหัสผ่านชั่วคราวไม่ผ่าน job outputs (ค่าใน outputs ถูกพิมพ์ใน log สาธารณะ): ส่งแบบเข้ารหัสด้วยกุญแจใช้ครั้งเดียวของงาน e2e
+#   (scripts/ot-testproject/handoff.sh) · ค่า inputs ไม่ถูกแทรกลงในสคริปต์โดยตรง (ส่งผ่าน env)
 # - ล้างบัญชีสาธิตทุกครั้งและตรวจผล: ไม่สะอาด = งานเป็นสีแดง
 name: OT test project
 
@@ -58,15 +60,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: supabase-test
+    permissions: { contents: read, actions: read }
     outputs:
       login_attempted: ${{ steps.login.outputs.attempted }}
-      demo_pw: ${{ steps.login.outputs.pw }}
-      ref: ${{ steps.pub.outputs.ref }}
-      pub: ${{ steps.pub.outputs.pub }}
     env:
       REF: ${{ vars.SUPABASE_TEST_REF }}
       DB_URL: ${{ secrets.SUPABASE_TEST_DB_URL }}
       PUB: ${{ vars.SUPABASE_TEST_PUBLISHABLE_KEY }}
+      INPUT_SHA: ${{ inputs.sha }}
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -74,27 +75,29 @@ jobs:
         with: { ref: main, persist-credentials: false, fetch-depth: 0 }
       - name: นำเฉพาะไฟล์ SQL จาก commit ที่อนุมัติ (ไม่รันโค้ดอื่นจาก PR)
         run: |
-          git fetch --no-tags origin "${{ inputs.sha }}"
-          mkdir -p approved && git archive "${{ inputs.sha }}" supabase/testproject | tar -x -C approved
+          [[ "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "STOP: SHA ผิดรูปแบบ"; exit 1; }
+          git fetch --no-tags origin "$INPUT_SHA"
+          mkdir -p approved && git archive "$INPUT_SHA" supabase/testproject | tar -x -C approved
           sha256sum approved/supabase/testproject/*.sql | tee sql-sha256.txt
       - name: ด่านตัวตนการเชื่อมต่อ
         run: bash scripts/ot-testproject/guard.sh connection
-      - name: ส่งต่อเฉพาะค่าสาธารณะ (Project ID + Publishable key) ให้งาน E2E
-        id: pub
-        run: |
-          echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          echo "pub=$PUB" >> "$GITHUB_OUTPUT"
       - name: ติดตั้ง (เฉพาะไฟล์ที่ยังไม่ได้ติดตั้ง)
         run: bash scripts/ot-testproject/db.sh install
       - name: ตรวจรับฐานข้อมูล (ไฟล์ 5 — ทดสอบแล้วย้อนกลับเอง)
         run: bash scripts/ot-testproject/db.sh accept
-      - name: ตั้งรหัสผ่านชั่วคราวให้บัญชีสาธิต
+      - name: รับกุญแจสาธารณะใช้ครั้งเดียวจากงาน E2E
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/ot-testproject/handoff.sh wait "ot-handoff-pub-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/handoff-pub" e2e 600
+      - name: ตั้งรหัสผ่านชั่วคราวให้บัญชีสาธิต แล้วเข้ารหัสส่งให้งาน E2E (ไม่พิมพ์ ไม่ผ่าน outputs)
         id: login
         run: |
           echo "attempted=true" >> "$GITHUB_OUTPUT"
-          PW_FILE="$RUNNER_TEMP/demo_pw" bash scripts/ot-testproject/db.sh login
-          echo "pw=$(cat "$RUNNER_TEMP/demo_pw")" >> "$GITHUB_OUTPUT"
-          rm -f "$RUNNER_TEMP/demo_pw"
+          export PW_FILE="$RUNNER_TEMP/ot-pw"
+          trap 'rm -f "$PW_FILE"' EXIT
+          bash scripts/ot-testproject/db.sh login
+          bash scripts/ot-testproject/handoff.sh seal "$RUNNER_TEMP/handoff-pub/handoff.pub" handoff-sealed
+      - uses: actions/upload-artifact@v4
+        with: { name: 'ot-handoff-sealed-${{ github.run_attempt }}', path: handoff-sealed/, retention-days: 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -108,27 +111,31 @@ jobs:
           if-no-files-found: warn
 
   e2e:
-    needs: db-prepare
+    needs: authorize
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    permissions: { contents: read }   # ไม่ผูก Environment: งานนี้เข้าถึง Secret ใด ๆ ไม่ได้เลย
+    timeout-minutes: 40
+    permissions: { contents: read, actions: read }   # ไม่ผูก Environment: งานนี้เข้าถึง Secret ใด ๆ ไม่ได้เลย
     steps:
-      - name: ซ่อนรหัสผ่านชั่วคราวใน log ก่อนรันโค้ดจาก PR
-        env: { PW: '${{ needs.db-prepare.outputs.demo_pw }}' }
+      # ขั้นที่เชื่อถือได้ (สคริปต์จาก main) ทำให้เสร็จก่อนนำโค้ดจาก PR เข้าเครื่อง
+      - uses: actions/checkout@v4
+        with: { ref: main, persist-credentials: false, path: trusted }
+      - name: สร้างกุญแจรับรหัสผ่านใช้ครั้งเดียว
+        run: HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh keygen handoff-pub
+      - uses: actions/upload-artifact@v4
+        with: { name: 'ot-handoff-pub-${{ github.run_attempt }}', path: handoff-pub/handoff.pub, retention-days: 1 }
+      - name: รับรหัสผ่านชั่วคราวแบบเข้ารหัส ถอดรหัส และซ่อนใน log
+        env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          [[ ${#PW} -ge 20 ]] || { echo "STOP: ไม่ได้รับรหัสผ่านชั่วคราว"; exit 1; }
-          echo "::add-mask::$PW"
+          bash trusted/scripts/ot-testproject/handoff.sh wait "ot-handoff-sealed-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/handoff-sealed" db-prepare 1200
+          HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh open "$RUNNER_TEMP/handoff-sealed" "$GITHUB_ENV"
+          rm -rf trusted handoff-pub "$RUNNER_TEMP/handoff-sealed"
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.sha }}', persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: E2E ผ่านหน้าเว็บกับโครงการทดสอบ (ไม่มี Secret ฐานข้อมูลในงานนี้)
-        env:
-          VITE_SUPABASE_URL: https://${{ needs.db-prepare.outputs.ref }}.supabase.co
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ needs.db-prepare.outputs.pub }}
-          DEMO_PASSWORD: ${{ needs.db-prepare.outputs.demo_pw }}
+      - name: E2E ผ่านหน้าเว็บกับโครงการทดสอบ (ไม่มี Secret ฐานข้อมูลในงานนี้ · ค่าจากขั้นรับรหัสผ่าน)
         run: |
           mkdir -p evidence/screens
           npx playwright test -c playwright.live.config.ts --trace off
@@ -155,14 +162,16 @@ jobs:
       REF: ${{ vars.SUPABASE_TEST_REF }}
       DB_URL: ${{ secrets.SUPABASE_TEST_DB_URL }}
       PUB: ${{ vars.SUPABASE_TEST_PUBLISHABLE_KEY }}
+      INPUT_SHA: ${{ inputs.sha }}
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
       - uses: actions/checkout@v4
         with: { ref: main, persist-credentials: false, fetch-depth: 0 }
       - run: |
-          git fetch --no-tags origin "${{ inputs.sha }}"
-          mkdir -p approved && git archive "${{ inputs.sha }}" supabase/testproject | tar -x -C approved
+          [[ "$INPUT_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "STOP: SHA ผิดรูปแบบ"; exit 1; }
+          git fetch --no-tags origin "$INPUT_SHA"
+          mkdir -p approved && git archive "$INPUT_SHA" supabase/testproject | tar -x -C approved
       - run: bash scripts/ot-testproject/guard.sh connection
       - name: ล้างบัญชีสาธิตและตรวจผล (ไม่สะอาด = FAIL)
         run: bash scripts/ot-testproject/db.sh logout
