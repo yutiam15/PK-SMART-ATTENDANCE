@@ -36,7 +36,7 @@ rep('${{ inputs.confirm }}', confirm)
 rep('GH_REF: ${{ github.ref }}', 'GH_REF: refs/heads/main   # [SIM] รันจาก branch จำลอง')
 rep('ref: main,', 'ref: claude/ot-testproject-runner,   # [SIM] = เนื้อหา main หลัง merge PR #26\n         ', count=s.count('ref: main,'))
 rep('    environment: supabase-test\n', '    services:   # [SIM] PostgreSQL ชั่วคราวในเครื่อง runner แทน Supabase\n'
-    '      postgres:\n        image: postgres:17\n        env: { POSTGRES_PASSWORD: postgres }\n        ports: [\'5432:5432\']\n'
+    '      postgres:\n        image: postgis/postgis:17-3.5   # PostGIS เหมือน Supabase\n        env: { POSTGRES_PASSWORD: postgres }\n        ports: [\'5432:5432\']\n'
     '        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 30\n', count=2)
 rep('REF: ${{ vars.SUPABASE_TEST_REF }}', f'REF: {REF}', count=2)
 rep('DB_URL: ${{ secrets.SUPABASE_TEST_DB_URL }}', f'DB_URL: {DBURL}', count=2)

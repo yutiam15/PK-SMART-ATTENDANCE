@@ -43,8 +43,8 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          SHA: 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7
-          CONFIRM: RUN-OT-TEST-75d0d8f
+          SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
+          CONFIRM: RUN-OT-TEST-88f3ec4
         run: |
           PR_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${OT_PR}" --jq '.head.sha')" bash scripts/ot-testproject/guard.sh authorize
 
@@ -54,7 +54,7 @@ jobs:
     timeout-minutes: 15
     services:   # [SIM] PostgreSQL ชั่วคราวในเครื่อง runner แทน Supabase
       postgres:
-        image: postgres:17
+        image: postgis/postgis:17-3.5   # PostGIS เหมือน Supabase
         env: { POSTGRES_PASSWORD: postgres }
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 30
@@ -65,7 +65,7 @@ jobs:
       REF: abcdefghijklmnopqrst
       DB_URL: postgresql://postgres.zyxwvutsrqponmlkjihg:simpw@aws-0-sim.pooler.supabase.com:5432/postgres
       PUB: sb_publishable_SIMONLY
-      INPUT_SHA: 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7
+      INPUT_SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -77,9 +77,9 @@ jobs:
         run: |
           echo "127.0.0.1 aws-0-sim.pooler.supabase.com" | sudo tee -a /etc/hosts >/dev/null
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
-          git fetch -q --no-tags origin 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7
+          git fetch -q --no-tags origin 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
           psql -q -c "create role \"postgres.abcdefghijklmnopqrst\" login superuser password 'simpw'"
-          git show 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
+          git show 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
             add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
@@ -149,7 +149,7 @@ jobs:
           cp trusted/scripts/ot-testproject/e2e-summary.mjs "$RUNNER_TEMP/ot-e2e-summary.mjs"   # ใช้ฉบับจาก main ไม่ใช่จาก PR
           rm -rf trusted handoff-pub "$RUNNER_TEMP/handoff-sealed"
       - uses: actions/checkout@v4
-        with: { ref: '75d0d8f9b272841359d8a5a5e277b4c748b9a1c7', persist-credentials: false }
+        with: { ref: '88f3ec4b7e4816e443f30a55f07f4597efa5d4cd', persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -182,7 +182,7 @@ jobs:
     timeout-minutes: 10
     services:   # [SIM] PostgreSQL ชั่วคราวในเครื่อง runner แทน Supabase
       postgres:
-        image: postgres:17
+        image: postgis/postgis:17-3.5   # PostGIS เหมือน Supabase
         env: { POSTGRES_PASSWORD: postgres }
         ports: ['5432:5432']
         options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 30
@@ -190,7 +190,7 @@ jobs:
       REF: abcdefghijklmnopqrst
       DB_URL: postgresql://postgres.zyxwvutsrqponmlkjihg:simpw@aws-0-sim.pooler.supabase.com:5432/postgres
       PUB: sb_publishable_SIMONLY
-      INPUT_SHA: 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7
+      INPUT_SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -206,9 +206,9 @@ jobs:
         run: |
           echo "127.0.0.1 aws-0-sim.pooler.supabase.com" | sudo tee -a /etc/hosts >/dev/null
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
-          git fetch -q --no-tags origin 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7
+          git fetch -q --no-tags origin 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
           psql -q -c "create role \"postgres.abcdefghijklmnopqrst\" login superuser password 'simpw'"
-          git show 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
+          git show 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
             add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
@@ -242,7 +242,7 @@ jobs:
         with: { path: artifacts }
       - name: สรุปหลักฐาน
         env:
-          SHA: 75d0d8f9b272841359d8a5a5e277b4c748b9a1c7
+          SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
           R_AUTHORIZE: ${{ needs.authorize.result }}
           R_PREPARE: ${{ needs.db-prepare.result }}
           R_E2E: ${{ needs.e2e.result }}
