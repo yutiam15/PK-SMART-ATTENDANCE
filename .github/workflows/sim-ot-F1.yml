@@ -43,7 +43,7 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+          SHA: cc5ea9a7befa68a79bd6254932ec00a370e47667
           CONFIRM: RUN-OT-TEST-0000000
         run: |
           PR_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${OT_PR}" --jq '.head.sha')" bash scripts/ot-testproject/guard.sh authorize
@@ -65,7 +65,7 @@ jobs:
       REF: abcdefghijklmnopqrst
       DB_URL: postgresql://postgres.abcdefghijklmnopqrst:simpw@aws-0-sim.pooler.supabase.com:5432/postgres
       PUB: sb_publishable_SIMONLY
-      INPUT_SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+      INPUT_SHA: cc5ea9a7befa68a79bd6254932ec00a370e47667
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -77,10 +77,10 @@ jobs:
         run: |
           echo "127.0.0.1 aws-0-sim.pooler.supabase.com" | sudo tee -a /etc/hosts >/dev/null
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
-          git fetch -q --no-tags origin 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+          git fetch -q --no-tags origin cc5ea9a7befa68a79bd6254932ec00a370e47667
           psql -q -c "create role \"postgres.abcdefghijklmnopqrst\" login superuser password 'simpw'"
           psql -q -c "drop extension if exists postgis_tiger_geocoder cascade; drop extension if exists postgis_topology cascade; drop extension if exists fuzzystrmatch cascade; drop extension if exists postgis cascade"   # [SIM] image ติดตั้ง PostGIS ไว้ใน public · Supabase ใหม่ยังไม่มี
-          git show 1fe3f3520720224c969d2c8895f0be46b5bc2e11:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
+          git show cc5ea9a7befa68a79bd6254932ec00a370e47667:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
             add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
@@ -151,7 +151,7 @@ jobs:
           HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh open "$RUNNER_TEMP/handoff-sealed" "$GITHUB_ENV"
           rm -rf trusted handoff-pub "$RUNNER_TEMP/handoff-sealed"
       - uses: actions/checkout@v4
-        with: { ref: '1fe3f3520720224c969d2c8895f0be46b5bc2e11', persist-credentials: false }
+        with: { ref: 'cc5ea9a7befa68a79bd6254932ec00a370e47667', persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -194,7 +194,7 @@ jobs:
       REF: abcdefghijklmnopqrst
       DB_URL: postgresql://postgres.abcdefghijklmnopqrst:simpw@aws-0-sim.pooler.supabase.com:5432/postgres
       PUB: sb_publishable_SIMONLY
-      INPUT_SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+      INPUT_SHA: cc5ea9a7befa68a79bd6254932ec00a370e47667
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -210,10 +210,10 @@ jobs:
         run: |
           echo "127.0.0.1 aws-0-sim.pooler.supabase.com" | sudo tee -a /etc/hosts >/dev/null
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
-          git fetch -q --no-tags origin 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+          git fetch -q --no-tags origin cc5ea9a7befa68a79bd6254932ec00a370e47667
           psql -q -c "create role \"postgres.abcdefghijklmnopqrst\" login superuser password 'simpw'"
           psql -q -c "drop extension if exists postgis_tiger_geocoder cascade; drop extension if exists postgis_topology cascade; drop extension if exists fuzzystrmatch cascade; drop extension if exists postgis cascade"   # [SIM] image ติดตั้ง PostGIS ไว้ใน public · Supabase ใหม่ยังไม่มี
-          git show 1fe3f3520720224c969d2c8895f0be46b5bc2e11:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
+          git show cc5ea9a7befa68a79bd6254932ec00a370e47667:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
             add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
@@ -247,7 +247,7 @@ jobs:
         with: { path: artifacts }
       - name: สรุปหลักฐาน
         env:
-          SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+          SHA: cc5ea9a7befa68a79bd6254932ec00a370e47667
           R_AUTHORIZE: ${{ needs.authorize.result }}
           R_PREPARE: ${{ needs.db-prepare.result }}
           R_E2E: ${{ needs.e2e.result }}
