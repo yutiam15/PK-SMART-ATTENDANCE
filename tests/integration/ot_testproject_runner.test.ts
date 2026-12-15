@@ -27,6 +27,8 @@ const sh = (script: string, args: string[], env: Record<string, string | undefin
   const r = spawnSync('bash', [`scripts/ot-testproject/${script}`, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, PGPASSWORD: process.env.PGPASSWORD, ...env } as NodeJS.ProcessEnv });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
+// สคริปต์ที่ workflow ใช้จาก main — ต้องอยู่ใน PR ตัวเริ่มงาน (#26) ครบทุกไฟล์
+const RUNNER_SCRIPTS = ['db.sh', 'e2e-summary.mjs', 'evidence.mjs', 'guard.sh', 'handoff.sh'];
 const AUTH = { GH_REF: 'refs/heads/main', OWNER: 'owner-login', ACTOR: 'owner-login', TRIGGERING_ACTOR: 'owner-login', SHA, CONFIRM: `RUN-OT-TEST-${SHA.slice(0, 7)}`, PR_HEAD_SHA: SHA };
 const CONN = { REF, DB_URL: POOL(REF), PUB };
 const db = (stage: string, env: Record<string, string> = {}) =>
@@ -254,6 +256,17 @@ describe('workflow ot-testproject.yml — โครงสร้างควา�
     expect(wf.match(/^\s+[a-z_]+: \$\{\{ steps\.[^}]+\}\}$/gm)).toEqual(['      login_attempted: ${{ steps.login.outputs.attempted }}']);
     expect(job('db-prepare').indexOf('handoff.sh wait')).toBeLessThan(job('db-prepare').indexOf('db.sh login'));
     expect(job('db-prepare')).toMatch(/db\.sh login\n\s+bash scripts\/ot-testproject\/handoff\.sh seal/);
+  });
+  it('สคริปต์ที่ workflow เรียกจาก main มีอยู่จริงครบ และเป็นชุดเดียวกับที่ PR ตัวเริ่มงาน (#26) นำเข้า main', () => {
+    const refs = [...new Set([...wf.matchAll(/scripts\/ot-testproject\/([\w.-]+)/g)].map((m) => m[1]))].sort();
+    expect(refs).toEqual(RUNNER_SCRIPTS);
+    for (const f of refs) expect(existsSync(`scripts/ot-testproject/${f}`), f).toBe(true);
+    // e2e-summary.mjs ต้องใช้ฉบับจาก main (คัดลอกก่อนนำโค้ด PR เข้าเครื่อง) ไม่ใช่ฉบับใน commit ที่ทดสอบ
+    expect(job('e2e')).toContain('cp trusted/scripts/ot-testproject/e2e-summary.mjs "$RUNNER_TEMP/ot-e2e-summary.mjs"');
+    expect(job('e2e')).toContain('node "$RUNNER_TEMP/ot-e2e-summary.mjs"');
+    expect(job('e2e').indexOf('cp trusted/')).toBeLessThan(job('e2e').indexOf('rm -rf trusted'));
+    // ไฟล์จาก commit ที่ทดสอบ (PR #25): SQL + Playwright live config/spec
+    for (const f of ['supabase/testproject/1_schema_base.sql', 'supabase/testproject/5_ot_acceptance.sql', 'supabase/testproject/ci_demo_login.sql', 'supabase/testproject/ci_demo_logout.sql', 'playwright.live.config.ts', 'tests/e2e-live/ot-live.spec.ts']) expect(existsSync(f), f).toBe(true);
   });
   it('ค่า inputs ไม่ถูกแทรกลงในสคริปต์ run โดยตรง (ส่งผ่าน env / with เท่านั้น)', () => {
     const lines = wf.split('\n').filter((l) => l.includes('${{ inputs.'));
