@@ -308,6 +308,13 @@ describe('หลักฐาน — e2e-summary.mjs / evidence.mjs', () => {
     expect(md).toContain('CLEANUP_OK');
     expect(md).toContain('1-director-order.png');
     expect(md).not.toContain(pw);
+    // ล้างบัญชีไม่สำเร็จ: psql นำหน้าข้อความด้วยชื่อไฟล์/บรรทัด → หลักฐานต้องแสดง CLEANUP_FAIL ไม่ใช่ "ไม่มีผล"
+    writeFileSync(join(a, 'ot-db-cleanup/db.log'), 'PASS: x\n== ci_demo_logout.sql\npsql:/tmp/tmp.Ac3R7KG49Y:38: ERROR:  CLEANUP_FAIL: ยังเหลือรหัสผ่าน 4 บัญชี และ session/token/identity 0 รายการ\nSTOP: ไฟล์ ci_demo_logout.sql ไม่สำเร็จ — หยุดทั้งหมด\n');
+    execFileSync('node', ['scripts/ot-testproject/evidence.mjs', a, out], { env: { ...process.env, SHA, R_AUTHORIZE: 'success', R_PREPARE: 'success', R_E2E: 'success', R_CLEANUP: 'failure', GITHUB_STEP_SUMMARY: '' }, stdio: 'pipe' });
+    const md2 = readFileSync(out, 'utf8');
+    expect(md2).toContain('- CLEANUP_FAIL: ยังเหลือรหัสผ่าน 4 บัญชี');
+    expect(md2).toContain('| ล้างบัญชีสาธิต + ตรวจผล | ❌ failure |');
+    expect(md2).not.toContain('- ไม่มีผล');
   });
 });
 
