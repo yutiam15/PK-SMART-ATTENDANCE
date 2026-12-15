@@ -9,7 +9,7 @@ export interface GpsFallback {
   attempts: number | null; best_accuracy_m: number | null; platform: string | null; is_pwa: boolean | null; permission_state: string | null;
   work_type: string; work_detail: string | null; reason: string; evidence_note: string | null; idempotency_key: string;
   failure_reported_at: string | null; submitted_at: string; certified_basis: 'REPORTED' | 'SUBMITTED' | null; certified_time: string | null;
-  certified_by: string | null; certified_at: string | null; review_flags: string[]; device_verified: boolean | null; correction_request_id: string;
+  certified_by: string | null; certified_at: string | null; certified_reason: string | null; certified_evidence: string | null; review_flags: string[]; device_verified: boolean | null; correction_request_id: string;
 }
 
 export interface FailureInfo { eventType: 'CHECK_IN' | 'CHECK_OUT'; code: GeoErrorCode; attempts: number; bestAccuracy: number | null; diag: GpsDiag }
@@ -72,8 +72,9 @@ export async function listGpsFallbacks(filter: { date?: string; pendingOnly?: bo
 }
 
 /** ผู้อนุมัติเลือกเวลาที่รับรอง (Server คำนวณเวลาเองจากเวลาที่บันทึกไว้ — ผู้ใช้ส่งเวลาเองไม่ได้) */
-export async function certifyGpsFallback(id: string, basis: 'REPORTED' | 'SUBMITTED'): Promise<GpsFallback> {
-  const { data, error } = await sb().from('gps_fallback_requests').update({ certified_basis: basis }).eq('id', id).select('*').maybeSingle();
+export async function certifyGpsFallback(id: string, basis: 'REPORTED' | 'SUBMITTED', reason: string, evidence: string): Promise<GpsFallback> {
+  const { data, error } = await sb().from('gps_fallback_requests')
+    .update({ certified_basis: basis, certified_reason: reason.trim(), certified_evidence: evidence.trim() }).eq('id', id).select('*').maybeSingle();
   if (error) throw new Error(friendlyGpsError(error.message));
   if (!data) throw new Error('ไม่มีสิทธิ์รับรองคำขอนี้');
   return data as GpsFallback;

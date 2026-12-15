@@ -165,10 +165,13 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
       if (req.method() === 'PATCH') {
         const body = req.postDataJSON();
         const hit = st.gpsFallbacks.filter((r) => r.id === eq('id'));
+        if (String(body.certified_reason ?? '').trim().length < 10) return json(400, { code: 'P0001', message: 'GPS_CERTIFY_REASON_REQUIRED: กรุณาระบุเหตุผลการรับรองอย่างน้อย 10 ตัวอักษร', details: null, hint: null });
+        if (String(body.certified_evidence ?? '').trim().length < 5) return json(400, { code: 'P0001', message: 'GPS_CERTIFY_EVIDENCE_REQUIRED: กรุณาระบุหลักฐานที่ใช้ตรวจสอบ', details: null, hint: null });
         for (const r of hit) {
           r.certified_basis = body.certified_basis;
           r.certified_time = body.certified_basis === 'REPORTED' ? r.failure_reported_at : r.submitted_at;
           r.certified_by = st.user!.id; r.certified_at = new Date().toISOString();
+          r.certified_reason = body.certified_reason; r.certified_evidence = body.certified_evidence;
         }
         return json(200, one ? (out(hit)[0] ?? null) : out(hit));
       }

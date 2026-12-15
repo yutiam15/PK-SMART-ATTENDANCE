@@ -120,12 +120,18 @@ test.describe('ผู้อนุมัติ: รับรองเวลาก
     await expect(row.getByRole('button', { name: 'อนุมัติ', exact: true })).toBeDisabled();
     await expect(page.getByTestId('btn-gps-certify')).toBeDisabled();             // ไม่มีค่าเริ่มต้น
     await box.getByLabel('เวลารับแจ้งเหตุ (GPS ขัดข้อง)').check();
+    await expect(page.getByTestId('btn-gps-certify')).toBeDisabled();             // ยังไม่มีเหตุผล/หลักฐาน
+    await box.getByLabel(/เหตุผลการรับรอง/).fill('ตรวจสอบแล้วว่าปฏิบัติงานอยู่ที่สำนักงานจริง');
+    await expect(page.getByTestId('btn-gps-certify')).toBeDisabled();
+    await box.getByLabel(/หลักฐานที่ใช้ตรวจสอบ/).fill('หัวหน้ากลุ่มยืนยัน');
     await page.getByTestId('btn-gps-certify').click();
+    await expect(box).toContainText('หัวหน้ากลุ่มยืนยัน');
     await expect(page.getByTestId('gps-certified')).toContainText('08:05');
     await expect(row.getByRole('button', { name: 'อนุมัติ', exact: true })).toBeEnabled();
     await row.getByRole('button', { name: 'อนุมัติ', exact: true }).click();
     await expect.poll(() => st.decideCalls.length).toBe(1);
     expect(st.decideCalls[0]).toMatchObject({ p_id: 'c1', p_decision: 'APPROVED' });
+    expect(st.gpsFallbacks[0]).toMatchObject({ certified_basis: 'REPORTED', certified_evidence: 'หัวหน้ากลุ่มยืนยัน' });
   });
 
   test('Dashboard: GPS ขัดข้องรอพิจารณาแสดงแยก และไม่นับใน "ลงเวลาแล้ว"', async ({ page }) => {

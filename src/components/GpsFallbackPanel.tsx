@@ -45,11 +45,12 @@ export function GpsFallbackPanel(props: { orgId: string; failure: FailureInfo; o
       {done ? (
         <div className="alert info" data-testid="gps-fallback-done" style={{ marginTop: 8 }}>
           ส่งคำขอลงเวลาสำรอง ({EVENT_TYPE_LABEL[done.event_type]}) แล้ว — <b>สถานะ: รอผู้บังคับบัญชาพิจารณา</b> ยังไม่ถือเป็นการลงเวลาสำเร็จ
-          <dl className="kv" style={{ marginTop: 6 }}>
-            <dt>{GPS_TIME_LABEL.reported}</dt><dd data-testid="gps-reported">{done.failure_reported_at ? thaiTime(done.failure_reported_at) : 'ไม่มีบันทึก'}</dd>
-            <dt>{GPS_TIME_LABEL.submitted}</dt><dd data-testid="gps-submitted">{thaiTime(done.submitted_at)}</dd>
-            <dt>{GPS_TIME_LABEL.certified}</dt><dd>รอผู้อนุมัติรับรอง</dd>
-          </dl>
+          {/* แสดงแบบซ้อนบรรทัด (ป้ายยาว — ตาราง 2 คอลัมน์ทำให้ค่าตกขอบจอโทรศัพท์) */}
+          <div className="gps-times" style={{ marginTop: 6 }}>
+            <div><span className="hint">{GPS_TIME_LABEL.reported}</span><div data-testid="gps-reported"><b>{done.failure_reported_at ? thaiTime(done.failure_reported_at) : 'ไม่มีบันทึก'}</b></div></div>
+            <div><span className="hint">{GPS_TIME_LABEL.submitted}</span><div data-testid="gps-submitted"><b>{thaiTime(done.submitted_at)}</b></div></div>
+            <div><span className="hint">{GPS_TIME_LABEL.certified}</span><div><b>รอผู้อนุมัติรับรอง</b></div></div>
+          </div>
           {done.review_flags.length > 0 && <div className="hint">หมายเหตุถึงผู้อนุมัติ: {done.review_flags.map((x) => FLAG_LABEL[x] ?? x).join(' · ')}</div>}
         </div>
       ) : !open ? (

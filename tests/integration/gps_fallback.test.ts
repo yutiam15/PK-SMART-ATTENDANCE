@@ -22,8 +22,11 @@ const fallback = async (user: string, now: string, over: Record<string, unknown>
   [ORG, over.event_type ?? 'CHECK_IN', over.error_code ?? 'TIMEOUT', over.work_type ?? 'OFFICE', over.work_detail ?? null,
     over.reason ?? 'โทรศัพท์อ่านพิกัดไม่ได้ภายในอาคารสำนักงาน', over.idem ?? `gps-key-${Date.now()}-${n++}`], { now }))[0];
 
-const certify = (user: string, id: string, basis: string | null) =>
-  asUser(db, user, `update public.gps_fallback_requests set certified_basis = $2 where id = $1 returning *`, [id, basis]);
+const OK_REASON = 'ตรวจสอบกับหัวหน้ากลุ่มแล้วว่าอยู่ปฏิบัติงานจริง';
+const OK_EVIDENCE = 'หัวหน้ากลุ่มตรวจสอบที่ 1 ยืนยันทางโทรศัพท์';
+const certify = (user: string, id: string, basis: string | null, reason: string | null = OK_REASON, evidence: string | null = OK_EVIDENCE) =>
+  asUser(db, user, `update public.gps_fallback_requests set certified_basis = $2, certified_reason = $3, certified_evidence = $4 where id = $1 returning *`,
+    [id, basis, reason, evidence]);
 const decide = async (user: string, corr: string, d: string, now?: string) =>
   (await asUser(db, user, `select public.decide_correction_request($1,$2,'ตรวจสอบกับผู้บังคับบัญชาแล้ว') as r`, [corr, d], now ? { now } : {}))[0].r;
 const summary = async (user: string, date: string) =>
@@ -113,13 +116,29 @@ describe('เวลา 3 ค่าแยกกัน + ห้ามอนุม�
     await expect(asUser(db, U.director, `update public.gps_fallback_requests set certified_time = now() where id=$1`, [req.id])).rejects.toThrow(/permission denied/);
     await expect(asUser(db, U.director, `update public.gps_fallback_requests set submitted_at = now() where id=$1`, [req.id])).rejects.toThrow(/permission denied/);
   });
+  it('การรับรองต้องมีเหตุผล (≥10) และหลักฐาน (≥5) — ส่งว่าง/ช่องว่าง/สั้นไม่ได้', async () => {
+    await expect(certify(U.director, req.id, 'REPORTED', null)).rejects.toThrow(/GPS_CERTIFY_REASON_REQUIRED/);
+    await expect(certify(U.director, req.id, 'REPORTED', '          ')).rejects.toThrow(/GPS_CERTIFY_REASON_REQUIRED/);
+    await expect(certify(U.director, req.id, 'REPORTED', 'สั้นไป')).rejects.toThrow(/GPS_CERTIFY_REASON_REQUIRED/);
+    await expect(certify(U.director, req.id, 'REPORTED', OK_REASON, null)).rejects.toThrow(/GPS_CERTIFY_EVIDENCE_REQUIRED/);
+    await expect(certify(U.director, req.id, 'REPORTED', OK_REASON, 'ดู')).rejects.toThrow(/GPS_CERTIFY_EVIDENCE_REQUIRED/);
+    const r = (await db.query(`select certified_time, certified_reason from public.gps_fallback_requests where id=$1`, [req.id])).rows[0];
+    expect(r).toEqual({ certified_time: null, certified_reason: null });
+  });
   it('ผู้อนุมัติเลือก "เวลารับแจ้งเหตุ" → เวลารับรอง = 08:05 · บันทึก audit · คำขอเดิมยังรออนุมัติ', async () => {
     const [r] = await certify(U.director, req.id, 'REPORTED');
     expect(new Date(r.certified_time).toISOString()).toBe(T(D, '08:05'));
     expect(r.certified_by).toBe(U.director);
     expect(new Date(r.submitted_at).toISOString()).toBe(T(D, '08:20'));       // เวลารับคำขอไม่ถูกแก้
     expect(new Date(r.failure_reported_at).toISOString()).toBe(T(D, '08:05'));
+    expect(r.certified_reason).toBe(OK_REASON);
+    expect(r.certified_evidence).toBe(OK_EVIDENCE);
     expect(await audits('GPS_FALLBACK_CERTIFIED', req.id)).toBe(1);
+    const a = (await db.query(`select actor_id, details from public.audit_logs where action='GPS_FALLBACK_CERTIFIED' and entity_id=$1`, [req.id])).rows[0];
+    expect(a.actor_id).toBe(U.director);
+    expect(a.details).toMatchObject({ basis: 'REPORTED', reason: OK_REASON, evidence: OK_EVIDENCE });
+    expect(new Date(a.details.failure_reported_at).toISOString()).toBe(T(D, '08:05'));
+    expect(new Date(a.details.submitted_at).toISOString()).toBe(T(D, '08:20'));
     const c = (await db.query(`select status::text, requested_time from public.correction_requests where id=$1`, [req.correction_request_id])).rows[0];
     expect(c.status).toBe('PENDING');
     expect(new Date(c.requested_time).toISOString()).toBe(T(D, '08:05'));

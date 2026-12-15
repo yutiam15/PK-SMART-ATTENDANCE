@@ -14,6 +14,7 @@ export function Approvals() {
   // คำสั่ง 040/2569: คำขอลงเวลาสำรอง (GPS ขัดข้อง) — ผูกกับคำขอแก้ไขเดิม · ต้องรับรองเวลาก่อนอนุมัติ
   const [gps, setGps] = useState<Record<string, GpsFallback>>({});
   const [basis, setBasis] = useState<Record<string, 'REPORTED' | 'SUBMITTED'>>({});
+  const [cert, setCert] = useState<Record<string, { reason: string; evidence: string }>>({});
   const loadGps = () => listGpsFallbacks().then((rows) => setGps(Object.fromEntries(rows.map((r) => [r.correction_request_id, r])))).catch(() => setGps({}));
   // ป้องกันหน้าล้มถ้าได้ผลลัพธ์ที่ไม่มีรายการ (เช่น ข้อผิดพลาดจากเซิร์ฟเวอร์) — แสดงข้อความแทน
   const load = () => rpc<any>('list_pending_approvals').then((r) => {
@@ -33,26 +34,39 @@ export function Approvals() {
   }
   async function certify(g: GpsFallback) {
     const b = basis[g.id];
+    const c = cert[g.id] ?? { reason: '', evidence: '' };
     if (!b) { setMsg({ ok: false, t: 'กรุณาเลือกเวลาที่รับรองก่อน' }); return; }
     try {
-      const r = await certifyGpsFallback(g.id, b);
+      const r = await certifyGpsFallback(g.id, b, c.reason, c.evidence);
       setMsg({ ok: true, t: `รับรองเวลาปฏิบัติราชการ ${thaiDateTime(r.certified_time!)} แล้ว — กด "อนุมัติ" เพื่อบันทึกตามกระบวนการเดิม` });
       void load(); void loadGps();
     } catch (e) { setMsg({ ok: false, t: e instanceof Error ? e.message : String(e) }); }
   }
   const gpsBox = (g: GpsFallback) => (
     <div className="gps-certify" data-testid="gps-certify" style={{ marginTop: 6 }}>
-      <dl className="kv">
-        <dt>{GPS_TIME_LABEL.reported}</dt><dd>{g.failure_reported_at ? thaiDateTime(g.failure_reported_at) : 'ไม่มีบันทึก'}</dd>
-        <dt>{GPS_TIME_LABEL.submitted}</dt><dd>{thaiDateTime(g.submitted_at)}</dd>
-        <dt>{GPS_TIME_LABEL.certified}</dt><dd data-testid="gps-certified">{g.certified_time ? thaiDateTime(g.certified_time) : <b>ยังไม่รับรอง</b>}</dd>
-      </dl>
+      <div className="gps-times">
+        <div><span className="hint">{GPS_TIME_LABEL.reported}</span><div><b>{g.failure_reported_at ? thaiDateTime(g.failure_reported_at) : 'ไม่มีบันทึก'}</b></div></div>
+        <div><span className="hint">{GPS_TIME_LABEL.submitted}</span><div><b>{thaiDateTime(g.submitted_at)}</b></div></div>
+        <div><span className="hint">{GPS_TIME_LABEL.certified}</span><div data-testid="gps-certified"><b>{g.certified_time ? thaiDateTime(g.certified_time) : 'ยังไม่รับรอง'}</b></div></div>
+        {g.certified_time && <>
+          <div><span className="hint">เหตุผลการรับรอง</span><div>{g.certified_reason}</div></div>
+          <div><span className="hint">หลักฐานที่ใช้ตรวจสอบ</span><div>{g.certified_evidence}</div></div>
+        </>}
+      </div>
       <div className="hint">อุปกรณ์: {g.platform ?? '–'}{g.is_pwa ? ' (PWA)' : ''} · สิทธิ์ตำแหน่ง: {g.permission_state ?? '–'}{g.best_accuracy_m != null ? ` · ความแม่นยำดีที่สุด ±${Math.round(g.best_accuracy_m)} ม.` : ''} · ไม่มีพิกัด</div>
       {!g.certified_time && <fieldset style={{ border: 0, padding: 0, marginTop: 4 }}>
         <legend className="hint">เลือกเวลาที่รับรอง (ไม่มีค่าเริ่มต้น)</legend>
         {g.failure_reported_at && <label style={{ display: 'block' }}><input type="radio" name={`b-${g.id}`} checked={basis[g.id] === 'REPORTED'} onChange={() => setBasis({ ...basis, [g.id]: 'REPORTED' })} /> {GPS_TIME_LABEL.reported}</label>}
         <label style={{ display: 'block' }}><input type="radio" name={`b-${g.id}`} checked={basis[g.id] === 'SUBMITTED'} onChange={() => setBasis({ ...basis, [g.id]: 'SUBMITTED' })} /> {GPS_TIME_LABEL.submitted}</label>
-        <button className="btn small" data-testid="btn-gps-certify" disabled={!basis[g.id]} onClick={() => certify(g)}>บันทึกการรับรองเวลา</button>
+        <label htmlFor={`cr-${g.id}`} className="hint">เหตุผลการรับรอง (อย่างน้อย 10 ตัวอักษร)</label>
+        <input id={`cr-${g.id}`} value={cert[g.id]?.reason ?? ''} maxLength={500} placeholder="เช่น ตรวจสอบแล้วว่าปฏิบัติงานอยู่ที่สำนักงานจริง"
+          onChange={(e) => setCert({ ...cert, [g.id]: { reason: e.target.value, evidence: cert[g.id]?.evidence ?? '' } })} />
+        <label htmlFor={`ce-${g.id}`} className="hint">หลักฐานที่ใช้ตรวจสอบ (อย่างน้อย 5 ตัวอักษร)</label>
+        <input id={`ce-${g.id}`} value={cert[g.id]?.evidence ?? ''} maxLength={500} placeholder="เช่น หัวหน้ากลุ่มยืนยัน / สมุดลงเวลาสำรอง / กล้องวงจรปิด"
+          onChange={(e) => setCert({ ...cert, [g.id]: { reason: cert[g.id]?.reason ?? '', evidence: e.target.value } })} />
+        <button className="btn small" data-testid="btn-gps-certify" style={{ marginTop: 6 }}
+          disabled={!basis[g.id] || (cert[g.id]?.reason ?? '').trim().length < 10 || (cert[g.id]?.evidence ?? '').trim().length < 5}
+          onClick={() => certify(g)}>บันทึกการรับรองเวลา</button>
       </fieldset>}
     </div>
   );

@@ -62,11 +62,14 @@ create table if not exists public.gps_fallback_requests (
   certified_time        timestamptz,                 -- เวลาปฏิบัติราชการที่ผู้อนุมัติรับรอง
   certified_by          uuid references public.profiles(id),
   certified_at          timestamptz,
+  certified_reason      text check (length(btrim(certified_reason)) between 10 and 500),   -- เหตุผลของผู้รับรอง (บังคับ)
+  certified_evidence    text check (length(btrim(certified_evidence)) between 5 and 500),  -- หลักฐานที่ผู้รับรองใช้ตรวจสอบ (บังคับ)
   review_flags          text[] not null default '{}',
   device_verified       boolean,                     -- null = ระบบผูกอุปกรณ์ปิดอยู่
   correction_request_id uuid not null unique references public.correction_requests(id),
   unique (user_id, idempotency_key),
-  check ((certified_basis is null) = (certified_time is null) and (certified_time is null) = (certified_by is null)),
+  check ((certified_basis is null) = (certified_time is null) and (certified_time is null) = (certified_by is null)
+         and (certified_time is null) = (certified_reason is null) and (certified_time is null) = (certified_evidence is null)),
   check (certified_by is null or certified_by <> user_id),
   foreign key (organization_id, user_id) references public.profiles(organization_id, id)
 );
@@ -85,7 +88,7 @@ grant insert (organization_id, event_type, error_code, attempts, best_accuracy_m
 grant insert (organization_id, event_type, error_code, attempts, best_accuracy_m, platform, is_pwa, permission_state,
               work_type, work_detail, reason, evidence_note, idempotency_key)
   on public.gps_fallback_requests to authenticated;
-grant update (certified_basis) on public.gps_fallback_requests to authenticated;
+grant update (certified_basis, certified_reason, certified_evidence) on public.gps_fallback_requests to authenticated;
 
 drop policy if exists gps_fail_read on public.gps_failure_reports;
 create policy gps_fail_read on public.gps_failure_reports for select to authenticated
@@ -208,6 +211,7 @@ begin
   new.correction_request_id := (v_res ->> 'id')::uuid;
   new.review_flags := v_flags;
   new.certified_basis := null; new.certified_time := null; new.certified_by := null; new.certified_at := null;
+  new.certified_reason := null; new.certified_evidence := null;
   -- ให้ผู้อนุมัติเห็นธงในหน้าคำขอเดิมด้วย
   update public.correction_requests c set review_flags = c.review_flags || v_flags || array['GPS_' || new.error_code]
    where c.id = new.correction_request_id;
@@ -250,6 +254,15 @@ begin
   if new.certified_basis is null then
     raise exception 'GPS_CERTIFY_REQUIRED: กรุณาเลือกเวลาที่รับรอง' using errcode = 'P0001';
   end if;
+  -- การรับรองต้องมีเหตุผลและหลักฐานประกอบเสมอ (ผลตรวจรับรอบ PR #31 ข้อ 2)
+  new.certified_reason := nullif(btrim(new.certified_reason), '');
+  new.certified_evidence := nullif(btrim(new.certified_evidence), '');
+  if new.certified_reason is null or length(new.certified_reason) < 10 then
+    raise exception 'GPS_CERTIFY_REASON_REQUIRED: กรุณาระบุเหตุผลการรับรองอย่างน้อย 10 ตัวอักษร' using errcode = 'P0001';
+  end if;
+  if new.certified_evidence is null or length(new.certified_evidence) < 5 then
+    raise exception 'GPS_CERTIFY_EVIDENCE_REQUIRED: กรุณาระบุหลักฐานที่ใช้ตรวจสอบ (เช่น ผู้ยืนยัน/เอกสาร/สมุดลงเวลา)' using errcode = 'P0001';
+  end if;
   v_time := case new.certified_basis when 'REPORTED' then old.failure_reported_at else old.submitted_at end;
   if v_time is null then
     raise exception 'GPS_NO_REPORTED_TIME: คำขอนี้ไม่มีบันทึกเวลารับแจ้งเหตุ เลือกได้เฉพาะเวลารับคำขอ' using errcode = 'P0001';
@@ -259,7 +272,7 @@ begin
   new.certified_at := app.server_now();
   update public.correction_requests set requested_time = v_time where id = old.correction_request_id;
   perform app.audit(old.organization_id, 'GPS_FALLBACK_CERTIFIED', 'gps_fallback_requests', old.id::text,
-    jsonb_build_object('basis', new.certified_basis, 'certified_time', v_time,
+    jsonb_build_object('basis', new.certified_basis, 'certified_time', v_time, 'reason', new.certified_reason, 'evidence', new.certified_evidence,
                        'failure_reported_at', old.failure_reported_at, 'submitted_at', old.submitted_at));
   return new;
 end $$;
@@ -304,8 +317,9 @@ create or replace function gps_guard.day_status() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   -- ทั้งวันที่ยังไม่มีรายการเลย และวันที่ลงเวลาเข้าแล้วแต่ขาออกรอพิจารณา (ไม่นับวันลา)
-  -- เทียบเป็นข้อความ: ใช้ได้ทั้งก่อน/หลังติดตั้งคำสั่ง 039/2569 (FIELD_AUDIT_REVIEW เป็นสถานะรอพิจารณาอยู่แล้ว)
-  if new.attendance_status::text not in ('ON_LEAVE', 'PENDING_REVIEW', 'FIELD_AUDIT_REVIEW')
+  -- ทำงานหลัง Trigger ของคำสั่ง 039 (ชื่อเรียงตามตัวอักษร) จึงแสดง "รอพิจารณา" แทน "รอตรวจสอบประเภทการปฏิบัติงาน"
+  -- เพราะเหตุที่ค้างคือคำขอลงเวลาสำรอง · เทียบเป็นข้อความ ใช้ได้ทั้งก่อน/หลังติดตั้งคำสั่ง 039
+  if new.attendance_status::text not in ('ON_LEAVE', 'PENDING_REVIEW')
      and exists (select 1 from public.correction_requests c
                   where c.user_id = new.user_id and c.work_date = new.work_date
                     and c.request_type = 'GPS_UNAVAILABLE' and c.status = 'PENDING') then
