@@ -102,7 +102,7 @@ export async function sandboxFetch(input: RequestInfo | URL, init?: RequestInit)
     if (body.p_accuracy > 100) return res(200, { ok: false, code: 'ACCURACY_TOO_LOW', message: `พิกัดยังไม่แม่นยำพอ (±${Math.round(body.p_accuracy)} ม.)` });
     const ts = new Date().toISOString();
     const ev = { id: uid(), reference_no: `SBX-${ts.slice(0, 10).replace(/-/g, '')}-${String(s.events.length + 1).padStart(6, '0')}`, user_id: u.id, event_type: body.p_event_type, source: 'DEVICE_GPS',
-      server_timestamp: ts, effective_time: ts, work_date: today(), latitude: body.p_latitude, longitude: body.p_longitude, accuracy_meters: body.p_accuracy, distance_from_office: null,
+      server_timestamp: ts, effective_time: ts, work_date: today(), latitude: null, longitude: null, /* ไม่เก็บพิกัดจริงของผู้ทดสอบแม้ในเครื่อง */ accuracy_meters: body.p_accuracy, distance_from_office: null,
       location_status: 'LOCATION_UNCERTAIN', work_type: body.p_work_type, work_detail: body.p_work_detail, approval_status: 'NOT_REQUIRED', attendance_flags: ['OFFICE_NOT_CONFIGURED'],
       boundary_version: null, office_config_version: 'SANDBOX', idempotency_key: body.p_idempotency_key };
     s.events.push(ev); audit(s, 'GPS_RECORDED', { event_type: ev.event_type, accuracy_m: Math.round(body.p_accuracy) });

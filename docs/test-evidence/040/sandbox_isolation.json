@@ -1,0 +1,20 @@
+{
+ "sw": [
+  "http://127.0.0.1:8765/pksa-040-sandbox/"
+ ],
+ "caches": [
+  "pksa-static-1.0.1+REAL",
+  "pksa-sbx-static-1.0.1+202612152319"
+ ],
+ "realCacheIntact": true,
+ "dbs": [
+  "pksa-device"
+ ],
+ "realKey": "REAL-KEY",
+ "realSession": "REAL-SESSION-MARKER",
+ "realHide": "REAL",
+ "lsKeys": [
+  "sb-ldtzsacbkaoolyyvfyhw-auth-token",
+  "pksa-install-hide-until"
+ ]
+}

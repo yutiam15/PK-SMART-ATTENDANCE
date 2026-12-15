@@ -76,4 +76,8 @@
 | เปิดเฉพาะ build VITE_APP_ENV=sandbox | `src/lib/supabase.ts:5` | — |
 | CI ตรวจว่า build ปกติไม่มีโค้ด Sandbox | `.github/workflows/ci-deploy.yml:110` | `docs/test-evidence/040/gps_branch_full.txt` |
 | ออฟไลน์ = เรียกไม่ได้ (จำลองเน็ตหลุดบนเครื่องจริง) | `src/sandbox/backend.ts:72` | `docs/test-evidence/040/sandbox_smoke.txt` |
+| แยก IndexedDB จากระบบจริง (origin เดียวกัน) | `src/lib/device.ts:9` | `docs/test-evidence/040/sandbox_isolation.json` |
+| แยก cache Service Worker / manifest "SANDBOX" | `scripts/build-sandbox.sh:11` | `docs/test-evidence/040/sandbox_security_audit.txt` |
+| ไม่เก็บพิกัดจริงของผู้ทดสอบ | `src/sandbox/backend.ts:105` | `docs/test-evidence/040/sandbox_smoke.txt` |
+| ตรวจความปลอดภัยก่อนเผยแพร่ (FAIL = ไม่เผยแพร่) | `scripts/build-sandbox.sh:31` | `docs/test-evidence/040/sandbox_security_audit.txt` |
 | ส่งออกหลักฐานไม่มีพิกัด/ข้อความเหตุผล | `src/sandbox/backend.ts:39` | `docs/test-evidence/040/sandbox_smoke.txt` |
