@@ -68,7 +68,7 @@ Q2 ไม่เก็บพิกัด เก็บเฉพาะตัวเ�
 | Integration ทั้งหมด (Regression รวม Kiosk/Device Binding/ops sets) | 196/196 | `gps_branch_full.txt` |
 | Unit | 96/96 | `gps_branch_full.txt` |
 | E2E (Pixel 7 + Desktop, UA Samsung S25 Ultra จำลอง) | 116 ผ่าน / 8 ข้าม (เดิม) | `gps_branch_full.txt` |
-| ทดสอบรวม + OT + 039 | Integration 300/300 · Unit 113/113 · E2E 134 ผ่าน | `docs/test-evidence/040/combined_full.txt` |
+| ทดสอบรวม + OT + 039 | Integration 302/302 (รวมสถานการณ์ร่วม 3 ชุด) · Unit 113/113 · E2E 134 ผ่าน 3 ใน 4 รอบ (รอบแรกไม่ผ่าน 1 แบบครั้งคราว ทำซ้ำไม่ได้ — บันทึกไว้) | `docs/test-evidence/040/combined_full.txt` |
 | Build ปกติไม่มีโค้ด Sandbox / Build Sandbox + Smoke (S25 UA) | ผ่าน · Smoke 10/10 ขั้น | `gps_branch_full.txt`, `sandbox_smoke.txt` |
 | อ้างอิงไฟล์:บรรทัด ทุกข้อกำหนด | 41 รายการ | `docs/test-evidence/040/code_references.md` |
 | tsc / lint / scan-secrets | 0 error · warnings เท่าฐาน main (68) · ไม่พบคีย์ลับ | `gps_branch_full.txt` |

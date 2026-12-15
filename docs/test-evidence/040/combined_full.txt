@@ -1,13 +1,30 @@
-# ทดสอบร่วม: claude/gps-fallback + claude/ot-module + claude/field-audit-exemption (merge ในเครื่อง ไม่ push)
-# heads: gps=626e00c ot=02f1b36 039=c0d62a2 2026-12-15T21:36:18Z
-== integration
+# ทดสอบร่วม: claude/gps-fallback (6fd202c) + claude/ot-module (02f1b36) + claude/field-audit-exemption (c0d62a2) — merge ในเครื่อง ไม่ push
+## integration
  Test Files  17 passed (17)
-      Tests  300 passed (300)
-== unit
+      Tests  302 passed (302)
+## combo scenarios
+ ✓ tests/integration/zz_combo_040.test.ts > เข้า AUDIT_FIELD สาย (GPS) + ออกด้วยช่องทางสำรอง → รอพิจารณา → รับรอง+อนุมัติ → FIELD_AUDIT (ไม่มีสาย) 64ms
+ ✓ tests/integration/zz_combo_040.test.ts > วันปกติ (OFFICE) ไม่ลงเวลาเข้า + คำขอสำรองค้าง → PENDING_REVIEW · ยกเลิก → NOT_CHECKED_IN 7ms
+ ✓ tests/integration/zz_combo_040.test.ts > ตาราง OT และ GPS อยู่ร่วมกันได้ · P04 ยังเท่าเดิม (34) 2ms
+      Tests  3 passed (3)
+## unit
  Test Files  12 passed (12)
       Tests  113 passed (113)
-== e2e
-  ✓  141 [desktop] › tests/e2e/pwa-cache-responsive.spec.ts:102:5 › การแสดงผล windows-notebook (1366×768) › ทุกเมนูหลักไม่ต้องเลื่อนแนวนอน และปุ่มลงเวลาอยู่ในจอ (4.1s)
-  ✓  142 [desktop] › tests/e2e/pwa-cache-responsive.spec.ts:126:3 › ความทนทานของหน้าจอ › หน้าอนุมัติได้ผลลัพธ์ผิดรูปแบบ → แสดงข้อความ ไม่ล้ม · เปลี่ยนเมนูแล้วหน้าอื่นใช้ได้ตามปกติ (505ms)
+## tsc
+tsc: 0 errors
+## lint
+✖ 85 problems (0 errors, 85 warnings)
+## e2e
+  1 failed
   8 skipped
-  134 passed (1.3m)
+  133 passed (1.2m)
+
+## หมายเหตุ E2E (บันทึกตามจริง)
+- รอบที่ 1 (เต็มชุด): 133 ผ่าน / 1 ไม่ผ่าน (expect(locator).toHaveAttribute ไม่ตรงค่าที่คาด — รอบนั้นไม่ได้บันทึกชื่อชุดทดสอบ) / 8 ข้าม
+- รอบที่ 2–4 (เต็มชุด): 134 ผ่าน / 0 ไม่ผ่าน / 8 ข้าม ทุกรอบ
+- ทดสอบซ้ำชุดที่ใช้ toHaveAttribute (gps-fallback, attendance, device-binding, kiosk) × 5 รอบ: 300/300 ผ่าน
+- สรุป: ไม่ผ่านเป็นครั้งคราวเมื่อเครื่องรับภาระเต็มชุด ทำซ้ำไม่ได้ · ต้องเฝ้าดูใน CI ของการ merge จริง
+- การเชื่อมต่อออกไป e2e-mock.supabase.co / redirector.gvt1.com ถูกปฏิเสธโดยเครือข่ายเซสชัน (โดเมนสมมติของชุดทดสอบ / การอัปเดตส่วนประกอบของ Chromium) — ไม่กระทบผล
+
+## หมายเหตุ lint
+- 85 warnings / 0 errors · เพิ่มจากการรวม 039+040 เพียง 1 จุด (no-explicit-any ที่ src/pages/Dashboard.tsx:121 ในไฟล์รวม) — แต่ละ branch เดี่ยวเท่าฐาน main
