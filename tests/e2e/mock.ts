@@ -34,7 +34,15 @@ export interface MockState {
   legacyDeviceAuth?: boolean;
   /** สถานะ device-auth ร่วมกันระหว่างหลายเบราว์เซอร์/หลายเครื่องในการทดสอบเดียว (handler จริง + ที่เก็บในหน่วยความจำ) */
   device?: MemState;
+  /** โมดูล OT (คำสั่ง 037/2569) — ไม่กำหนด = จำลอง Production ที่ยังไม่ติดตั้ง (ตาราง ot_* ไม่มี → PGRST205) */
+  ot?: OtMock;
 }
+
+export interface OtMock {
+  settings: any | null; orders: any[]; slots: any[]; members: any[]; records: any[]; daily: any[];
+  posts: Record<string, any[]>; patches: Record<string, any[]>;
+}
+export const otMock = (o: Partial<OtMock> = {}): OtMock => ({ settings: null, orders: [], slots: [], members: [], records: [], daily: [], posts: {}, patches: {}, ...o });
 
 export function eventFor(body: any, over: Record<string, any> = {}) {
   const ts = new Date().toISOString();
@@ -196,6 +204,60 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         return route.fulfill({ status: 200, headers: { 'content-range': `*/${n}`, 'access-control-expose-headers': 'content-range' } });
       }
       return json(200, rows);
+    }
+    if (p.startsWith('/rest/v1/ot_')) {
+      const table = p.slice('/rest/v1/'.length);
+      if (!st.ot) return json(404, { code: 'PGRST205', message: `Could not find the table 'public.${table}' in the schema cache`, details: null, hint: null });
+      const ot = st.ot;
+      const one = /vnd\.pgrst\.object/.test(req.headers().accept ?? '');
+      const filt = (rows: any[]) => rows.filter((r) => [...url.searchParams.entries()].every(([k, v]) => {
+        if (['select', 'order', 'limit'].includes(k)) return true;
+        const [op, ...rest] = v.split('.'); const val = rest.join('.');
+        if (op === 'eq') return String(r[k]) === val;
+        if (op === 'neq') return String(r[k]) !== val;
+        if (op === 'gte') return String(r[k]) >= val;
+        if (op === 'lte') return String(r[k]) <= val;
+        if (op === 'in') return val.replace(/[()]/g, '').split(',').includes(String(r[k]));
+        return true;
+      }));
+      if (req.method() === 'GET') {
+        const src: Record<string, any[]> = { ot_settings: ot.settings ? [ot.settings] : [], ot_orders: ot.orders, ot_slots: ot.slots, ot_members: ot.members, ot_records: ot.records, ot_daily_totals: ot.daily };
+        const rows = filt(src[table] ?? []);
+        return one ? (rows[0] ? json(200, rows[0]) : json(406, { code: 'PGRST116', message: 'no rows' })) : json(200, rows);
+      }
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON();
+        const rows = Array.isArray(body) ? body : [body];
+        (ot.posts[table] ??= []).push(...rows);
+        if (table === 'ot_reviews' && rows.some((r) => r.decision === 'REJECTED' && !r.note))
+          return json(400, { code: '23514', message: 'new row for relation "ot_reviews" violates check constraint "ot_reviews_reject_note"' });
+        if (table === 'ot_events') {
+          const r = rows[0]; const u = st.user!;
+          if (!ot.settings?.enabled) return json(403, { code: '42501', message: 'OT_DISABLED: ระบบลงเวلา OT ปิดอยู่หรือสิ้นสุดระยะเวลาเปิดใช้แล้ว' });
+          const slot = ot.slots.find((x) => x.id === r.slot_id)!; const order = ot.orders.find((o) => o.id === slot.order_id)!;
+          const now = new Date().toISOString();
+          if (r.event_type === 'START') ot.records.push({ organization_id: 'o1', order_id: order.id, order_title: order.title, order_ref: order.order_ref, order_status: 'ACTIVE',
+            slot_id: slot.id, work_date: slot.work_date, slot_start: slot.start_at, slot_end: slot.end_at, user_id: u.id, employee_code: 'D-001', first_name: u.first, last_name: 'ทดสอบ',
+            start_at: now, end_at: null, start_note: null, work_detail: null, start_location_status: 'OFFICE', end_location_status: null, flags: [], status: 'OPEN',
+            decision: null, review_note: null, reviewed_by: null, reviewed_at: null, actual_minutes: null, within_minutes: null });
+          else Object.assign(ot.records.find((x) => x.slot_id === r.slot_id && x.user_id === u.id), { end_at: now, work_detail: r.work_detail, end_location_status: 'OFFICE', status: 'SUBMITTED', actual_minutes: 0, within_minutes: 0 });
+        }
+        if (table === 'ot_reviews') for (const r of rows) Object.assign(ot.records.find((x) => x.slot_id === r.slot_id && x.user_id === r.user_id) ?? {}, { status: r.decision, review_note: r.note });
+        if (table === 'ot_orders') {
+          const o = { id: `ord${ot.orders.length + 1}`, status: 'ACTIVE', approved_by: st.user!.id, approved_at: new Date().toISOString(), cancel_reason: null, cancelled_at: null, ...rows[0] };
+          ot.orders.unshift(o);
+          return one ? json(201, o) : json(201, [o]);
+        }
+        if (table === 'ot_settings') ot.settings = { ...rows[0] };
+        return route.fulfill({ status: 201 });
+      }
+      if (req.method() === 'PATCH') {
+        const body = req.postDataJSON();
+        (ot.patches[table] ??= []).push(body);
+        if (table === 'ot_settings') ot.settings = { ...ot.settings, ...body };
+        if (table === 'ot_orders') filt(ot.orders).forEach((o) => Object.assign(o, body));
+        return route.fulfill({ status: 204 });
+      }
     }
     if (p.startsWith('/rest/v1/')) return json(200, []);
     return json(404, {});
