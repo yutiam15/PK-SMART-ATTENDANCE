@@ -264,7 +264,8 @@ describe('workflow ot-testproject.yml — โครงสร้างควา�
     // e2e-summary.mjs ต้องใช้ฉบับจาก main (คัดลอกก่อนนำโค้ด PR เข้าเครื่อง) ไม่ใช่ฉบับใน commit ที่ทดสอบ
     expect(job('e2e')).toContain('cp trusted/scripts/ot-testproject/e2e-summary.mjs "$RUNNER_TEMP/ot-e2e-summary.mjs"');
     expect(job('e2e')).toContain('node "$RUNNER_TEMP/ot-e2e-summary.mjs"');
-    expect(job('e2e').indexOf('cp trusted/')).toBeLessThan(job('e2e').indexOf('rm -rf trusted'));
+    expect(job('e2e').indexOf('cp trusted/')).toBeLessThan(job('e2e').indexOf('handoff.sh wait'));
+    expect(job('e2e')).toContain('[[ -f evidence/e2e-live-results.json ]] || {');
     // ไฟล์จาก commit ที่ทดสอบ (PR #25): SQL + Playwright live config/spec
     for (const f of ['supabase/testproject/1_schema_base.sql', 'supabase/testproject/5_ot_acceptance.sql', 'supabase/testproject/ci_demo_login.sql', 'supabase/testproject/ci_demo_logout.sql', 'playwright.live.config.ts', 'tests/e2e-live/ot-live.spec.ts']) expect(existsSync(f), f).toBe(true);
   });
