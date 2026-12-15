@@ -43,8 +43,8 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
-          CONFIRM: RUN-OT-TEST-88f3ec4
+          SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
+          CONFIRM: RUN-OT-TEST-1fe3f35
         run: |
           PR_HEAD_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${OT_PR}" --jq '.head.sha')" bash scripts/ot-testproject/guard.sh authorize
 
@@ -65,7 +65,7 @@ jobs:
       REF: abcdefghijklmnopqrst
       DB_URL: postgresql://postgres.zyxwvutsrqponmlkjihg:simpw@aws-0-sim.pooler.supabase.com:5432/postgres
       PUB: sb_publishable_SIMONLY
-      INPUT_SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
+      INPUT_SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -77,9 +77,10 @@ jobs:
         run: |
           echo "127.0.0.1 aws-0-sim.pooler.supabase.com" | sudo tee -a /etc/hosts >/dev/null
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
-          git fetch -q --no-tags origin 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
+          git fetch -q --no-tags origin 1fe3f3520720224c969d2c8895f0be46b5bc2e11
           psql -q -c "create role \"postgres.abcdefghijklmnopqrst\" login superuser password 'simpw'"
-          git show 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
+          psql -q -c "drop extension if exists postgis_tiger_geocoder cascade; drop extension if exists postgis_topology cascade; drop extension if exists fuzzystrmatch cascade; drop extension if exists postgis cascade"   # [SIM] image ติดตั้ง PostGIS ไว้ใน public · Supabase ใหม่ยังไม่มี
+          git show 1fe3f3520720224c969d2c8895f0be46b5bc2e11:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
             add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
@@ -138,7 +139,9 @@ jobs:
         with: { ref: claude/ot-testproject-runner,   # [SIM] = เนื้อหา main หลัง merge PR #26
           persist-credentials: false, path: trusted }
       - name: สร้างกุญแจรับรหัสผ่านใช้ครั้งเดียว
-        run: HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh keygen handoff-pub
+        run: |
+          HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh keygen handoff-pub
+          cp trusted/scripts/ot-testproject/e2e-summary.mjs "$RUNNER_TEMP/ot-e2e-summary.mjs"   # ใช้ฉบับจาก main ไม่ใช่จาก PR
       - uses: actions/upload-artifact@v4
         with: { name: 'ot-handoff-pub-${{ github.run_attempt }}', path: handoff-pub/handoff.pub, retention-days: 1 }
       - name: รับรหัสผ่านชั่วคราวแบบเข้ารหัส ถอดรหัส และซ่อนใน log
@@ -146,10 +149,9 @@ jobs:
         run: |
           bash trusted/scripts/ot-testproject/handoff.sh wait "ot-handoff-sealed-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/handoff-sealed" db-prepare 1200
           HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh open "$RUNNER_TEMP/handoff-sealed" "$GITHUB_ENV"
-          cp trusted/scripts/ot-testproject/e2e-summary.mjs "$RUNNER_TEMP/ot-e2e-summary.mjs"   # ใช้ฉบับจาก main ไม่ใช่จาก PR
           rm -rf trusted handoff-pub "$RUNNER_TEMP/handoff-sealed"
       - uses: actions/checkout@v4
-        with: { ref: '88f3ec4b7e4816e443f30a55f07f4597efa5d4cd', persist-credentials: false }
+        with: { ref: '1fe3f3520720224c969d2c8895f0be46b5bc2e11', persist-credentials: false }
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
@@ -164,7 +166,9 @@ jobs:
           true
       - name: สรุปผล E2E (ชื่อขั้นและผลเท่านั้น)
         if: always()
-        run: node "$RUNNER_TEMP/ot-e2e-summary.mjs" evidence/e2e-live-results.json evidence/e2e-summary.json
+        run: |
+          [[ -f evidence/e2e-live-results.json ]] || { echo "ไม่มีผล E2E (งานหยุดก่อนเริ่มทดสอบ)"; exit 0; }
+          node "$RUNNER_TEMP/ot-e2e-summary.mjs" evidence/e2e-live-results.json evidence/e2e-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -190,7 +194,7 @@ jobs:
       REF: abcdefghijklmnopqrst
       DB_URL: postgresql://postgres.zyxwvutsrqponmlkjihg:simpw@aws-0-sim.pooler.supabase.com:5432/postgres
       PUB: sb_publishable_SIMONLY
-      INPUT_SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
+      INPUT_SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
       SQL_DIR: approved/supabase/testproject
       OUT: evidence
     steps:
@@ -206,9 +210,10 @@ jobs:
         run: |
           echo "127.0.0.1 aws-0-sim.pooler.supabase.com" | sudo tee -a /etc/hosts >/dev/null
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
-          git fetch -q --no-tags origin 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
+          git fetch -q --no-tags origin 1fe3f3520720224c969d2c8895f0be46b5bc2e11
           psql -q -c "create role \"postgres.abcdefghijklmnopqrst\" login superuser password 'simpw'"
-          git show 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
+          psql -q -c "drop extension if exists postgis_tiger_geocoder cascade; drop extension if exists postgis_topology cascade; drop extension if exists fuzzystrmatch cascade; drop extension if exists postgis cascade"   # [SIM] image ติดตั้ง PostGIS ไว้ใน public · Supabase ใหม่ยังไม่มี
+          git show 1fe3f3520720224c969d2c8895f0be46b5bc2e11:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
             add column if not exists aud text, add column if not exists role text, add column if not exists instance_id uuid,
@@ -242,7 +247,7 @@ jobs:
         with: { path: artifacts }
       - name: สรุปหลักฐาน
         env:
-          SHA: 88f3ec4b7e4816e443f30a55f07f4597efa5d4cd
+          SHA: 1fe3f3520720224c969d2c8895f0be46b5bc2e11
           R_AUTHORIZE: ${{ needs.authorize.result }}
           R_PREPARE: ${{ needs.db-prepare.result }}
           R_E2E: ${{ needs.e2e.result }}

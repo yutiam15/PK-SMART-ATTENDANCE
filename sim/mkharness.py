@@ -49,6 +49,7 @@ setup = f'''      - name: "[SIM] เตรียมฐานข้อมูล�
           psql --version; jq --version; openssl version; unzip -v | head -1; gh --version | head -1
           git fetch -q --no-tags origin {sha}
           psql -q -c "create role \\"postgres.{REF}\\" login superuser password 'simpw'"
+          psql -q -c "drop extension if exists postgis_tiger_geocoder cascade; drop extension if exists postgis_topology cascade; drop extension if exists fuzzystrmatch cascade; drop extension if exists postgis cascade"   # [SIM] image ติดตั้ง PostGIS ไว้ใน public · Supabase ใหม่ยังไม่มี
           git show {sha}:supabase/local/00_supabase_stub.sql | psql -q -v ON_ERROR_STOP=1
           psql -q -v ON_ERROR_STOP=1 <<'SQL'
           alter table auth.users add column if not exists encrypted_password text, add column if not exists email_confirmed_at timestamptz,
