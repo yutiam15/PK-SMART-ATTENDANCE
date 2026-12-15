@@ -1,0 +1,10 @@
+# จำลองชั่วคราว: ตรวจว่า squash merge ที่หัวข้อมี [skip ci] ไม่เริ่ม workflow ที่ทริกเกอร์ด้วย push (แทน ci-deploy) · ไม่แตะ Production
+name: skip-ci squash probe
+on:
+  push: { branches: [claude/ot-skip-base] }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "push workflow ran for $GITHUB_SHA — would have been a deploy"
