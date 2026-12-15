@@ -77,3 +77,4 @@
 | #27 | SIM: squash merge test [skip ci] | c6c2b75 | ไม่มี |
 | #28 (กลุ่มควบคุม) | SIM: squash merge control (no marker) | d9efb2f | 49616499823 (เกิด) |
 # ทดสอบด้วย push ตรง: cebfd02 [skip ci] = ไม่มี run · 3b8a54a ปกติ = run 49546311895 · 57c9036 [skip ci] = ไม่มี run
+# หลักฐานเพิ่มโดยไม่ได้ตั้งใจ: commit ce4a4c7 ใน PR #25 มีคำว่า [skip ci] ในข้อความ → GitHub ไม่เริ่ม CI ใด ๆ (0 run รวมงาน pull_request) · commit ถัดไปไม่มีคำนี้ → CI ทำงานตามปกติ
