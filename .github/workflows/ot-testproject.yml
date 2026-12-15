@@ -128,6 +128,7 @@ jobs:
         run: |
           bash trusted/scripts/ot-testproject/handoff.sh wait "ot-handoff-sealed-$GITHUB_RUN_ATTEMPT" "$RUNNER_TEMP/handoff-sealed" db-prepare 1200
           HANDOFF_KEY="$RUNNER_TEMP/handoff.key" bash trusted/scripts/ot-testproject/handoff.sh open "$RUNNER_TEMP/handoff-sealed" "$GITHUB_ENV"
+          cp trusted/scripts/ot-testproject/e2e-summary.mjs "$RUNNER_TEMP/ot-e2e-summary.mjs"   # ใช้ฉบับจาก main ไม่ใช่จาก PR
           rm -rf trusted handoff-pub "$RUNNER_TEMP/handoff-sealed"
       - uses: actions/checkout@v4
         with: { ref: '${{ inputs.sha }}', persist-credentials: false }
@@ -141,7 +142,7 @@ jobs:
           npx playwright test -c playwright.live.config.ts --trace off
       - name: สรุปผล E2E (ชื่อขั้นและผลเท่านั้น)
         if: always()
-        run: node scripts/ot-testproject/e2e-summary.mjs evidence/e2e-live-results.json evidence/e2e-summary.json
+        run: node "$RUNNER_TEMP/ot-e2e-summary.mjs" evidence/e2e-live-results.json evidence/e2e-summary.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
