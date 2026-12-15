@@ -7,6 +7,12 @@ on:
   pull_request:
     paths: ['tools/backup/**', 'scripts/build-backup-tool.py', 'scripts/backup-sim-pg17.sh', 'tests/backup/**', '.github/workflows/backup-tool.yml', 'supabase/ops/**']
   workflow_dispatch:
+    inputs:
+      selftest:
+        description: 'ทดสอบตัวเองของ defender-scan (none = ปกติ · threat/scan-error = ต้องได้ FAIL)'
+        type: choice
+        options: [none, threat, scan-error]
+        default: none
 permissions: { contents: read }
 
 jobs:
@@ -195,17 +201,35 @@ jobs:
       - uses: actions/checkout@v4
       - name: อัปเดตฐานข้อมูลไวรัสและสแกนด้วย Microsoft Defender
         shell: pwsh
+        env:
+          SELFTEST: ${{ github.event_name == 'workflow_dispatch' && inputs.selftest || 'none' }}
         run: |
+          # หลักการ: แยก 3 ผลให้ชัด — สะอาด (exit 0 + "found no threats") / พบภัยคุกคาม (มีบรรทัด Threat → ล้มทันที ไม่ลองซ้ำ)
+          # / สแกนไม่สำเร็จ (เช่น CmdTool: Failed with hr = …) → ลองใหม่ได้ไม่เกิน 3 ครั้ง ถ้ายังไม่สำเร็จ → ล้ม · ไม่มีการปิด Defender หรือยกเว้นไฟล์
           $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
           & $mp -SignatureUpdate | Select-Object -Last 3
           Get-MpComputerStatus | Format-List AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMServiceEnabled, AntivirusEnabled
           $dir = Join-Path $env:RUNNER_TEMP 'scan'; New-Item -ItemType Directory -Force $dir | Out-Null
-          # ตัวควบคุมผลบวก: ไฟล์ทดสอบมาตรฐาน EICAR (ไม่เป็นอันตราย) — ต้องถูกตรวจพบ เพื่อยืนยันว่าเครื่องยนต์สแกนทำงานจริง
-          $eicar = Join-Path $dir 'eicar-control.txt'
-          [IO.File]::WriteAllText($eicar, 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
-          & $mp -Scan -ScanType 3 -File $eicar -DisableRemediation | Select-Object -Last 4
-          $eicarRc = $LASTEXITCODE
-          "EICAR control exit=$eicarRc (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)"
+          # ตัวควบคุม EICAR อยู่คนละแฟ้มกับไฟล์ที่ตรวจ และสแกนหลังสุด เพื่อไม่ให้ปนกับผลของไฟล์จริง
+          $ctl = Join-Path $env:RUNNER_TEMP 'scan-control'; New-Item -ItemType Directory -Force $ctl | Out-Null
+          $eicarText = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+          function Invoke-Scan([string]$t, [int]$max = 3) {
+            for ($i = 1; $i -le $max; $i++) {
+              $out = (& $mp -Scan -ScanType 3 -File $t -DisableRemediation 2>&1 | Out-String)
+              $rc = $LASTEXITCODE
+              $out.TrimEnd().Split("`n") | Select-Object -Last 6 | ForEach-Object { Write-Host "  $($_.TrimEnd())" }
+              if ($out -match '(?m)^Threat\s+:') { return @{ kind = 'THREAT'; rc = $rc; attempt = $i } }
+              if ($rc -eq 0 -and $out -match 'found no threats') { return @{ kind = 'CLEAN'; rc = $rc; attempt = $i } }
+              Write-Host "  SCAN_ERROR attempt=$i/$max exit=$rc :: $t"
+              $log = Join-Path $env:TEMP 'MpCmdRun.log'
+              if (Test-Path $log) { Get-Content $log -Tail 15 | ForEach-Object { Write-Host "  [MpCmdRun.log] $_" } }
+              if ($i -lt $max) {
+                Start-Sleep -Seconds 30
+                $svc = Get-Service WinDefend; Write-Host "  WinDefend=$($svc.Status)"
+              }
+            }
+            return @{ kind = 'SCAN_ERROR'; rc = $rc; attempt = $max }
+          }
           # ไฟล์ PostgreSQL ที่เครื่องมือดาวน์โหลด (เวอร์ชันเดียวกับที่ใช้จริง)
           $zip = Join-Path $dir 'postgresql-17.12-1-windows-x64-binaries.zip'
           Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip' -OutFile $zip -UseBasicParsing
@@ -214,16 +238,37 @@ jobs:
           if ($zh -ne 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C') { 'STOP: ไฟล์จาก EnterpriseDB ไม่ตรงกับค่าที่ตรึงไว้'; exit 1 }
           Expand-Archive $zip (Join-Path $dir 'edb') -Force
           $bin = Join-Path $dir 'edb\pgsql\bin'
-          $fails = 0
           $targets = @("$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip, $bin)
+          # ทดสอบตัวเอง (สั่งด้วยมือเท่านั้น): threat = วางไฟล์ EICAR ในแฟ้มที่ตรวจ ต้องได้ FAIL · scan-error = ใส่เป้าที่ไม่มีอยู่ ต้องได้ FAIL
+          if ($env:SELFTEST -eq 'threat') { $p = Join-Path $bin 'selftest-eicar.txt'; [IO.File]::WriteAllText($p, $eicarText); "SELFTEST: วาง $p" }
+          if ($env:SELFTEST -eq 'scan-error') { $targets += (Join-Path $dir 'selftest-missing\none.exe'); 'SELFTEST: เพิ่มเป้าที่ไม่มีอยู่' }
+          $threats = 0; $errors = 0
           foreach ($t in $targets) {
-            & $mp -Scan -ScanType 3 -File $t -DisableRemediation | Select-Object -Last 3
-            $rc = $LASTEXITCODE
-            "RESULT exit=$rc :: $t"
-            if ($rc -ne 0) { $fails++ }
+            $r = Invoke-Scan $t
+            "RESULT $($r.kind) exit=$($r.rc) attempt=$($r.attempt) :: $t"
+            if ($r.kind -eq 'THREAT') { $threats++ } elseif ($r.kind -ne 'CLEAN') { $errors++ }
           }
           Get-FileHash "$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip -Algorithm SHA256 | Format-Table -AutoSize Hash, Path
           foreach ($f in 'pg_dump.exe', 'pg_restore.exe', 'psql.exe') { $s = Get-AuthenticodeSignature (Join-Path $bin $f); "$f signature=$($s.Status) signer=$($s.SignerCertificate.Subject)" }
-          if ($eicarRc -ne 2) { 'STOP: ตัวควบคุม EICAR ไม่ถูกตรวจพบ — ผลสแกนเชื่อถือไม่ได้'; exit 1 }
-          if ($fails) { "FAIL: พบภัยคุกคามหรือสแกนไม่สำเร็จ $fails รายการ"; exit 1 }
-          'PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์'
+          # ตัวควบคุมผลบวก (สแกนหลังสุด แยกแฟ้ม): ต้องถูกตรวจพบ เพื่อยืนยันว่าเครื่องยนต์สแกนทำงานจริง แล้วลบทิ้ง
+          $eicar = Join-Path $ctl 'eicar-control.txt'
+          [IO.File]::WriteAllText($eicar, $eicarText)
+          $c = Invoke-Scan $eicar
+          "EICAR control: $($c.kind) exit=$($c.rc) (ต้องเป็น THREAT)"
+          Remove-Item $eicar -Force -ErrorAction SilentlyContinue
+          # รายการตรวจพบทั้งหมดของเครื่องนี้ — นอกจากไฟล์ควบคุม ต้องไม่มีรายการอื่น
+          $det = @(Get-MpThreatDetection -ErrorAction SilentlyContinue)
+          "Defender detections ทั้งหมด: $($det.Count)"
+          $other = 0
+          foreach ($d in $det) {
+            $name = (Get-MpThreat -ThreatID $d.ThreatID -ErrorAction SilentlyContinue).ThreatName
+            foreach ($res in $d.Resources) {
+              $ok = $res -like "*$ctl*"
+              "  DETECTION $name :: $res" + $(if ($ok) { ' (ตัวควบคุม)' } else { ' (นอกตัวควบคุม)' })
+              if (-not $ok) { $other++ }
+            }
+          }
+          if ($c.kind -ne 'THREAT') { 'STOP: ตัวควบคุม EICAR ไม่ถูกตรวจพบ — ผลสแกนเชื่อถือไม่ได้'; exit 1 }
+          if ($threats -or $other) { "FAIL: พบภัยคุกคาม $threats ไฟล์ / รายการตรวจพบนอกตัวควบคุม $other"; exit 1 }
+          if ($errors) { "FAIL: สแกนไม่สำเร็จ $errors รายการ (ไม่ใช่การพบภัยคุกคาม แต่ยังรับรองไม่ได้)"; exit 1 }
+          'PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์ และรายการตรวจพบมีเพียงตัวควบคุม EICAR'
