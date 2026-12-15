@@ -14,7 +14,8 @@ const env = process.env;
 
 const acc = read('acceptance.psv').trim().split('\n').filter(Boolean).map((l) => l.split('|'));
 const e2e = read('e2e-summary.json') ? JSON.parse(read('e2e-summary.json')) : null;
-const cleanup = read('db.log').split('\n').filter((l) => /^(CLEANUP_OK|CLEANUP_FAIL|ERROR:.*CLEANUP_FAIL)/.test(l));
+// psql พิมพ์ข้อผิดพลาดเป็น "psql:<ไฟล์>:<บรรทัด>: ERROR:  CLEANUP_FAIL: …" → ตัดส่วนนำหน้าออก เก็บเฉพาะข้อความผล
+const cleanup = [...new Set(read('db.log').split('\n').filter((l) => /CLEANUP_(OK|FAIL): /.test(l)).map((l) => l.slice(l.search(/CLEANUP_(OK|FAIL): /))))];
 const shots = files.filter((f) => f.endsWith('.png')).map((f) => f.split('/').pop()).sort();
 const sqlSha = read('sql-sha256.txt').trim().split('\n').filter(Boolean).map((l) => l.split(/\s+/)).map(([h, f]) => `| ${f.split('/').pop()} | ${h.slice(0, 16)}… |`);
 const summary = acc.find((r) => r[0] === '100');
