@@ -1,0 +1,200 @@
+﻿2026-12-15T18:36:02.4660515Z Current runner version: '2.338.2'
+2026-12-15T18:36:02.4686021Z ##[group]Runner Image Provisioner
+2026-12-15T18:36:02.4686887Z Hosted Compute Agent
+2026-12-15T18:36:02.4687450Z Version: 20261207.648
+2026-12-15T18:36:02.4688041Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-15T18:36:02.4688728Z Build Date: 2026-12-07T12:11:09Z
+2026-12-15T18:36:02.4689389Z Worker ID: {1b1779bd-cfe0-43de-b67f-a9d44110f946}
+2026-12-15T18:36:02.4690090Z Region: westus3
+2026-12-15T18:36:02.4690633Z Cloud: Azure
+2026-12-15T18:36:02.4691160Z ##[endgroup]
+2026-12-15T18:36:02.4692441Z ##[group]Operating System
+2026-12-15T18:36:02.4693014Z Microsoft Windows Server 2025
+2026-12-15T18:36:02.4693581Z 10.0.26100
+2026-12-15T18:36:02.4694078Z Datacenter
+2026-12-15T18:36:02.4694532Z ##[endgroup]
+2026-12-15T18:36:02.4695132Z ##[group]Runner Image
+2026-12-15T18:36:02.4695663Z Image: windows-2025-vs2026
+2026-12-15T18:36:02.4696268Z Version: 20261213.340.1
+2026-12-15T18:36:02.4697835Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261213.340/images/windows/Windows2025-VS2026-Readme.md
+2026-12-15T18:36:02.4699424Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261213.340
+2026-12-15T18:36:02.4700384Z ##[endgroup]
+2026-12-15T18:36:02.4702062Z ##[group]GITHUB_TOKEN Permissions
+2026-12-15T18:36:02.4704346Z Contents: read
+2026-12-15T18:36:02.4704932Z Metadata: read
+2026-12-15T18:36:02.4705470Z ##[endgroup]
+2026-12-15T18:36:02.4707326Z Secret source: Actions
+2026-12-15T18:36:02.4708230Z Cache mode: write
+2026-12-15T18:36:02.4708866Z Prepare workflow directory
+2026-12-15T18:36:02.5031425Z Prepare all required actions
+2026-12-15T18:36:02.5134727Z Getting action download info
+2026-12-15T18:36:02.8825901Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-15T18:36:03.0879049Z Complete job name: defender-scan
+2026-12-15T18:36:03.2343666Z ##[group]Run actions/checkout@v4
+2026-12-15T18:36:03.2347056Z with:
+2026-12-15T18:36:03.2348132Z   repository: yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T18:36:03.2354537Z   token: ***
+2026-12-15T18:36:03.2355090Z   ssh-strict: true
+2026-12-15T18:36:03.2355991Z   ssh-user: git
+2026-12-15T18:36:03.2356677Z   persist-credentials: true
+2026-12-15T18:36:03.2357263Z   clean: true
+2026-12-15T18:36:03.2357812Z   sparse-checkout-cone-mode: true
+2026-12-15T18:36:03.2358905Z   fetch-depth: 1
+2026-12-15T18:36:03.2360395Z   fetch-tags: false
+2026-12-15T18:36:03.2361437Z   show-progress: true
+2026-12-15T18:36:03.2361995Z   lfs: false
+2026-12-15T18:36:03.2362534Z   submodules: false
+2026-12-15T18:36:03.2363077Z   set-safe-directory: true
+2026-12-15T18:36:03.2363972Z   allow-unsafe-pr-checkout: false
+2026-12-15T18:36:03.2365038Z ##[endgroup]
+2026-12-15T18:36:03.3850889Z Syncing repository: yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T18:36:03.3853869Z ##[group]Getting Git version info
+2026-12-15T18:36:03.3854826Z Working directory is 'D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE'
+2026-12-15T18:36:03.4710707Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-15T18:36:03.8358017Z git version 2.56.1.windows.2
+2026-12-15T18:36:03.8408724Z ##[endgroup]
+2026-12-15T18:36:03.8429680Z Temporarily overriding HOME='D:\a\_temp\563773c1-c3f7-4199-98ec-681fe01638cd' before making global git config changes
+2026-12-15T18:36:03.8431252Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T18:36:03.8440231Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE
+2026-12-15T18:36:03.9107609Z Deleting the contents of 'D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE'
+2026-12-15T18:36:03.9114007Z ##[group]Initializing the repository
+2026-12-15T18:36:03.9124296Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE
+2026-12-15T18:36:03.9920561Z Initialized empty Git repository in D:/a/PK-SMART-ATTENDANCE/PK-SMART-ATTENDANCE/.git/
+2026-12-15T18:36:03.9968255Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T18:36:04.0693754Z ##[endgroup]
+2026-12-15T18:36:04.0695644Z ##[group]Disabling automatic garbage collection
+2026-12-15T18:36:04.0702492Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-12-15T18:36:04.1070556Z ##[endgroup]
+2026-12-15T18:36:04.1071915Z ##[group]Setting up auth
+2026-12-15T18:36:04.1082371Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T18:36:04.1418975Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-15T18:36:05.6146637Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T18:36:05.6502959Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-15T18:36:06.1640145Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T18:36:06.1990138Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-15T18:36:06.7119886Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-15T18:36:06.7506781Z ##[endgroup]
+2026-12-15T18:36:06.7508248Z ##[group]Fetching the repository
+2026-12-15T18:36:06.7526094Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +e5a5e57f5ce12a7b1f5c3880a85c6fa665420207:refs/remotes/pull/25/merge
+2026-12-15T18:36:08.4472264Z From https://github.com/yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T18:36:08.4473273Z  * [new ref]         e5a5e57f5ce12a7b1f5c3880a85c6fa665420207 -> pull/25/merge
+2026-12-15T18:36:08.4517073Z ##[endgroup]
+2026-12-15T18:36:08.4517719Z ##[group]Determining the checkout info
+2026-12-15T18:36:08.4519812Z ##[endgroup]
+2026-12-15T18:36:08.4533935Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-12-15T18:36:08.5045286Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-15T18:36:08.5437451Z ##[group]Checking out the ref
+2026-12-15T18:36:08.5447604Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force refs/remotes/pull/25/merge
+2026-12-15T18:36:08.7200553Z Note: switching to 'refs/remotes/pull/25/merge'.
+2026-12-15T18:36:08.7201119Z 
+2026-12-15T18:36:08.7201544Z You are in 'detached HEAD' state. You can look around, make experimental
+2026-12-15T18:36:08.7202210Z changes and commit them, and you can discard any commits you make in this
+2026-12-15T18:36:08.7202814Z state without impacting any branches by switching back to a branch.
+2026-12-15T18:36:08.7203109Z 
+2026-12-15T18:36:08.7203405Z If you want to create a new branch to retain commits you create, you may
+2026-12-15T18:36:08.7204385Z do so (now or later) by using -c with the switch command. Example:
+2026-12-15T18:36:08.7204790Z 
+2026-12-15T18:36:08.7204965Z   git switch -c <new-branch-name>
+2026-12-15T18:36:08.7205324Z 
+2026-12-15T18:36:08.7205488Z Or undo this operation with:
+2026-12-15T18:36:08.7205823Z 
+2026-12-15T18:36:08.7206046Z   git switch -
+2026-12-15T18:36:08.7206253Z 
+2026-12-15T18:36:08.7206603Z Turn off this advice by setting config variable advice.detachedHead to false
+2026-12-15T18:36:08.7206879Z 
+2026-12-15T18:36:08.7207311Z HEAD is now at e5a5e57 Merge 1fe3f3520720224c969d2c8895f0be46b5bc2e11 into eaf7b86cdf7e8e264d52b08533e2080cce5aa851
+2026-12-15T18:36:08.7326800Z ##[endgroup]
+2026-12-15T18:36:08.7827391Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-12-15T18:36:08.8149596Z e5a5e57f5ce12a7b1f5c3880a85c6fa665420207
+2026-12-15T18:36:08.8597316Z ##[group]Run $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+2026-12-15T18:36:08.8598280Z $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+2026-12-15T18:36:08.8598792Z & $mp -SignatureUpdate | Select-Object -Last 3
+2026-12-15T18:36:08.8599569Z Get-MpComputerStatus | Format-List AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMServiceEnabled, AntivirusEnabled
+2026-12-15T18:36:08.8600445Z $dir = Join-Path $env:RUNNER_TEMP 'scan'; New-Item -ItemType Directory -Force $dir | Out-Null
+2026-12-15T18:36:08.8601121Z # ตัวควบคุมผลบวก: ไฟล์ทดสอบมาตรฐาน EICAR (ไม่เป็นอันตราย) — ต้องถูกตรวจพบ เพื่อยืนยันว่าเครื่องยนต์สแกนทำงานจริง
+2026-12-15T18:36:08.8601715Z $eicar = Join-Path $dir 'eicar-control.txt'
+2026-12-15T18:36:08.8602324Z [IO.File]::WriteAllText($eicar, 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*')
+2026-12-15T18:36:08.8603107Z & $mp -Scan -ScanType 3 -File $eicar -DisableRemediation | Select-Object -Last 4
+2026-12-15T18:36:08.8603588Z $eicarRc = $LASTEXITCODE
+2026-12-15T18:36:08.8603994Z "EICAR control exit=$eicarRc (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)"
+2026-12-15T18:36:08.8604524Z # ไฟล์ PostgreSQL ที่เครื่องมือดาวน์โหลด (เวอร์ชันเดียวกับที่ใช้จริง)
+2026-12-15T18:36:08.8605048Z $zip = Join-Path $dir 'postgresql-17.12-1-windows-x64-binaries.zip'
+2026-12-15T18:36:08.8605862Z Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip' -OutFile $zip -UseBasicParsing
+2026-12-15T18:36:08.8606643Z $zh = (Get-FileHash $zip -Algorithm SHA256).Hash
+2026-12-15T18:36:08.8607203Z "zip SHA256 $zh (ค่าที่ตรึงในเครื่องมือ A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C)"
+2026-12-15T18:36:08.8608070Z if ($zh -ne 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C') { 'STOP: ไฟล์จาก EnterpriseDB ไม่ตรงกับค่าที่ตรึงไว้'; exit 1 }
+2026-12-15T18:36:08.8608763Z Expand-Archive $zip (Join-Path $dir 'edb') -Force
+2026-12-15T18:36:08.8609171Z $bin = Join-Path $dir 'edb\pgsql\bin'
+2026-12-15T18:36:08.8609542Z $fails = 0
+2026-12-15T18:36:08.8610044Z $targets = @("$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip, $bin)
+2026-12-15T18:36:08.8610576Z foreach ($t in $targets) {
+2026-12-15T18:36:08.8611029Z   & $mp -Scan -ScanType 3 -File $t -DisableRemediation | Select-Object -Last 3
+2026-12-15T18:36:08.8611483Z   $rc = $LASTEXITCODE
+2026-12-15T18:36:08.8612204Z   "RESULT exit=$rc :: $t"
+2026-12-15T18:36:08.8612703Z   if ($rc -ne 0) { $fails++ }
+2026-12-15T18:36:08.8613405Z }
+2026-12-15T18:36:08.8614072Z Get-FileHash "$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip -Algorithm SHA256 | Format-Table -AutoSize Hash, Path
+2026-12-15T18:36:08.8615089Z foreach ($f in 'pg_dump.exe', 'pg_restore.exe', 'psql.exe') { $s = Get-AuthenticodeSignature (Join-Path $bin $f); "$f signature=$($s.Status) signer=$($s.SignerCertificate.Subject)" }
+2026-12-15T18:36:08.8615955Z if ($eicarRc -ne 2) { 'STOP: ตัวควบคุม EICAR ไม่ถูกตรวจพบ — ผลสแกนเชื่อถือไม่ได้'; exit 1 }
+2026-12-15T18:36:08.8616514Z if ($fails) { "FAIL: พบภัยคุกคามหรือสแกนไม่สำเร็จ $fails รายการ"; exit 1 }
+2026-12-15T18:36:08.8617112Z 'PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์'
+2026-12-15T18:36:08.9219495Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-15T18:36:08.9219962Z ##[endgroup]
+2026-12-15T18:36:51.7428465Z AntiSpyware Signature Version: 1.465.81.0
+2026-12-15T18:36:51.7431690Z AntiVirus Signature Version: 1.465.81.0
+2026-12-15T18:36:51.7452701Z Signature update finished.
+2026-12-15T18:36:57.6260670Z 
+2026-12-15T18:36:57.6310705Z AMEngineVersion               : 1.1.26110.10
+2026-12-15T18:36:57.6311621Z AntivirusSignatureVersion     : 1.467.11.0
+2026-12-15T18:36:57.6312191Z AntivirusSignatureLastUpdated : 12/15/2026 11:30:07 AM
+2026-12-15T18:36:57.6312678Z AMServiceEnabled              : True
+2026-12-15T18:36:57.6313079Z AntivirusEnabled              : True
+2026-12-15T18:36:57.6313332Z 
+2026-12-15T18:36:57.7335824Z Threat                  : Virus:DOS/EICAR_Test_File
+2026-12-15T18:36:57.7336438Z Resources               : 1 total
+2026-12-15T18:36:57.7337125Z     file                : D:\a\_temp\scan\eicar-control.txt
+2026-12-15T18:36:57.7338255Z -------------------------------------------------------------------------------
+2026-12-15T18:36:57.7350729Z EICAR control exit=2 (2 = พบภัยคุกคาม = เครื่องยนต์ทำงาน)
+2026-12-15T18:36:59.9758228Z zip SHA256 A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C (ค่าที่ตรึงในเครื่องมือ A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C)
+2026-12-15T18:37:27.8313150Z Scan starting...
+2026-12-15T18:37:27.8314582Z Scan finished.
+2026-12-15T18:37:27.8315318Z Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd found no threats.
+2026-12-15T18:37:27.8322656Z RESULT exit=0 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd
+2026-12-15T18:37:27.8775332Z Scan starting...
+2026-12-15T18:37:27.8776526Z Scan finished.
+2026-12-15T18:37:27.8778273Z Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1 found no threats.
+2026-12-15T18:37:27.8779488Z RESULT exit=0 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1
+2026-12-15T18:41:35.7108037Z Scan starting...
+2026-12-15T18:41:35.7109259Z CmdTool: Failed with hr = 0x800106ba. Check C:\Users\RUNNER~1\AppData\Local\Temp\MpCmdRun.log for more information
+2026-12-15T18:41:35.7140468Z RESULT exit=2 :: D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip
+2026-12-15T18:41:35.7381893Z Scan starting...
+2026-12-15T18:41:35.7383090Z CmdTool: Failed with hr = 0x800106ba. Check C:\Users\RUNNER~1\AppData\Local\Temp\MpCmdRun.log for more information
+2026-12-15T18:41:35.7384337Z RESULT exit=2 :: D:\a\_temp\scan\edb\pgsql\bin
+2026-12-15T18:41:35.7473072Z 
+2026-12-15T18:41:36.2372728Z Hash                                                             Path
+2026-12-15T18:41:36.2373579Z ----                                                             ----
+2026-12-15T18:41:36.2374595Z 35492B0CD3C5D9625D731FCC5AB62A3AB21C6907A78365E17AD0C01F32DA01BD D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\ba…
+2026-12-15T18:41:36.2375878Z D85ED007FED9AE4B1055C701E7D485FB19ACD678520E56F21AAB9997DFFBBF0D D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\ba…
+2026-12-15T18:41:36.2378319Z A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binari…
+2026-12-15T18:41:36.2380562Z 
+2026-12-15T18:41:36.5455358Z pg_dump.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+2026-12-15T18:41:36.6383985Z pg_restore.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+2026-12-15T18:41:36.7100349Z psql.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+2026-12-15T18:41:36.7118911Z FAIL: พบภัยคุกคามหรือสแกนไม่สำเร็จ 2 รายการ
+2026-12-15T18:41:36.7825954Z ##[error]Process completed with exit code 1.
+2026-12-15T18:41:36.8114841Z Post job cleanup.
+2026-12-15T18:41:37.0072301Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-15T18:41:37.0473705Z git version 2.56.1.windows.2
+2026-12-15T18:41:37.0551345Z Temporarily overriding HOME='D:\a\_temp\ea033b32-0570-468a-9d8c-98086eab9685' before making global git config changes
+2026-12-15T18:41:37.0552930Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T18:41:37.0562242Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE
+2026-12-15T18:41:37.1021502Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T18:41:37.1476616Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-15T18:41:37.8879690Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T18:41:37.9289565Z http.https://github.com/.extraheader
+2026-12-15T18:41:37.9358837Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-15T18:41:38.0455670Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-15T18:41:39.0068125Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T18:41:39.1903510Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-15T18:41:39.8179288Z Cleaning up orphan processes
+2026-12-15T18:41:39.9982594Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
