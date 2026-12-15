@@ -1,0 +1,13 @@
+# ทดสอบร่วม: claude/gps-fallback + claude/ot-module + claude/field-audit-exemption (merge ในเครื่อง ไม่ push)
+# heads: gps=626e00c ot=02f1b36 039=c0d62a2 2026-12-15T21:36:18Z
+== integration
+ Test Files  17 passed (17)
+      Tests  300 passed (300)
+== unit
+ Test Files  12 passed (12)
+      Tests  113 passed (113)
+== e2e
+  ✓  141 [desktop] › tests/e2e/pwa-cache-responsive.spec.ts:102:5 › การแสดงผล windows-notebook (1366×768) › ทุกเมนูหลักไม่ต้องเลื่อนแนวนอน และปุ่มลงเวลาอยู่ในจอ (4.1s)
+  ✓  142 [desktop] › tests/e2e/pwa-cache-responsive.spec.ts:126:3 › ความทนทานของหน้าจอ › หน้าอนุมัติได้ผลลัพธ์ผิดรูปแบบ → แสดงข้อความ ไม่ล้ม · เปลี่ยนเมนูแล้วหน้าอื่นใช้ได้ตามปกติ (505ms)
+  8 skipped
+  134 passed (1.3m)
