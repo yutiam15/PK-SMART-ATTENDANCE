@@ -3,6 +3,26 @@
 > ใช้กับเว็บแอป PK Smart Attendance ที่ `https://yutiam15.github.io/PK-SMART-ATTENDANCE/` · จัดทำตามคำสั่งตรวจรับก่อน merge PR #26
 > เอกสารนี้ไม่เกี่ยวกับฐานข้อมูล: การ Deploy หน้าเว็บไม่เปลี่ยนข้อมูลใน Supabase และไม่รัน SQL ใด ๆ
 
+## 0. หยุดทันที เมื่อเห็น Workflow ที่ไม่ได้คาดไว้
+
+ใช้เมื่อเห็นรายการใหม่ในแท็บ **Actions** ที่ไม่ได้สั่ง (เช่น `ci-deploy` เริ่มหลัง Merge ที่ใส่ `[skip ci]` แล้ว หรือ `OT test project` เริ่มโดยไม่ได้กด)
+
+| ลำดับ | ทำอะไร | ที่ไหน |
+|---|---|---|
+| 1 | กด **Cancel workflow** ทันที | Actions ▸ คลิก run นั้น ▸ ปุ่ม Cancel workflow มุมขวาบน |
+| 2 | กันไม่ให้เริ่มซ้ำ: **Disable workflow** | Actions ▸ เลือก workflow ด้านซ้าย ▸ ปุ่ม `…` ▸ Disable workflow (เปิดคืนได้ด้วย Enable workflow) |
+| 3 | ถ้าเป็น `OT test project`: ตัดสิทธิ์ฐานข้อมูลทดสอบ | Settings ▸ Environments ▸ `supabase-test` ▸ ลบ Secret `SUPABASE_TEST_DB_URL` |
+| 4 | แคปหน้าจอ run แล้วแจ้งผู้พัฒนา | — ห้ามกด Re-run เอง |
+
+ข้อสังเกต
+- `ci-deploy`: งาน `deploy` เริ่มหลัง `test` และ `pg17-compat` ผ่าน (ประมาณ 3–4 นาที) — ยกเลิกภายในช่วงนี้ = ไม่มีการ Deploy · ถ้า Deploy ไปแล้ว ดูข้อ 3
+- `OT test project`: งานล้างบัญชีสาธิต (`db-cleanup`) ตั้งเป็น `always()` เพื่อให้ทำงานแม้งานอื่นล้มหรือถูกยกเลิก (ทำงานกับโครงการทดสอบเท่านั้น) · หลัง Cancel ให้ดูว่างานนี้เป็นสีเขียว ถ้าไม่ได้ทำงานหรือเป็นสีแดง แจ้งผู้พัฒนา (ยังไม่ได้ทดสอบกรณีกด Cancel จริง)
+
+## การ Merge PR ที่ไม่เปลี่ยนหน้าเว็บ โดยไม่ Deploy
+
+ใช้ **Squash and merge** และให้หัวข้อ commit มี `[skip ci]` → GitHub ไม่เริ่ม workflow ที่ทริกเกอร์ด้วย push สำหรับ commit นั้น (รวม `ci-deploy`)
+หลัง Merge ตรวจ: Actions ไม่มี run ของ `ci-deploy` สำหรับ commit นั้น และ `version.json` ยังเป็นค่าเดิม · ถ้ามี run เกิดขึ้น → ทำข้อ 0
+
 ## 1. Deploy ทำงานอย่างไร
 
 | ขั้น | งานใน `ci-deploy.yml` | ถ้าล้ม |
