@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { sb } from '../lib/supabase';
 import { useAuth } from '../lib/session';
 import { thaiDateTime, workDateThai, bangkokDateISO } from '../lib/thaiDate';
-import { EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPE_LABEL } from '../lib/labels';
+import { EVENT_TYPE_LABEL, WORK_TYPE_LABEL, flagText } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapDialog, mapError, type MapDialogState } from '../components/MapDialog';
 import { rpc, type AttendanceEvent } from '../lib/api';
@@ -46,7 +46,7 @@ export function History() {
                   <td>{thaiDateTime(r.effective_time)}</td>
                   <td><StatusBadge kind="location" value={r.location_status} /></td>
                   <td>{WORK_TYPE_LABEL[r.work_type]}{r.work_detail && <div className="hint">{r.work_detail}</div>}</td>
-                  <td><StatusBadge kind="approval" value={r.approval_status} /><div className="hint">{r.attendance_flags.map((f) => FLAG_LABEL[f] ?? f).join(' · ')}</div></td>
+                  <td><StatusBadge kind="approval" value={r.approval_status} /><div className="hint">{flagText(r.attendance_flags, r.work_type)}</div></td>
                   <td className="mono">{r.reference_no}</td>
                   <td>{r.latitude != null && <button className="btn small secondary" onClick={() => open(r.id)}>แผนที่</button>}</td>
                 </tr>

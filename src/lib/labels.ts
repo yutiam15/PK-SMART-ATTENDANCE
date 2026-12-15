@@ -20,6 +20,9 @@ export const ATTENDANCE_STATUS: Record<string, { label: string; tone: Tone }> = 
   PENDING_REVIEW: { label: 'รอพิจารณา', tone: 'gold' },
   NOT_APPROVED: { label: 'ไม่ได้รับอนุมัติ', tone: 'danger' },
   NON_WORKING_DAY: { label: 'วันหยุด/ไม่ใช่วันทำงาน', tone: 'neutral' },
+  // คำสั่ง 039/2569: ออกตรวจ ณ หน่วยรับตรวจ — บันทึกตามข้อเท็จจริง ไม่ประเมินมาสาย/ออกก่อน (สีกลาง ไม่ใช่สีเตือน)
+  FIELD_AUDIT: { label: 'ออกตรวจ ณ หน่วยรับตรวจ', tone: 'info' },
+  FIELD_AUDIT_REVIEW: { label: 'รอตรวจสอบประเภทการปฏิบัติงาน', tone: 'neutral' },
 };
 
 export const APPROVAL_STATUS: Record<string, { label: string; tone: Tone }> = {
@@ -65,6 +68,13 @@ export const FLAG_LABEL: Record<string, string> = {
   EARLIER_THAN_RECORDED: 'ขอเวลาเข้าก่อนเวลาที่บันทึกจริง', LATER_THAN_RECORDED: 'ขอเวลาออกหลังเวลาที่บันทึกจริง',
   ORIGINAL_WAS_LATE: 'รายการเดิมลงเวลาหลังกำหนด',
 };
+/** ธงที่เป็นการประเมินเวลา — ไม่แสดงกับรายการ "ออกตรวจ ณ หน่วยรับตรวจ" (คำสั่ง 039/2569 · รวมรายการเก่าที่บันทึกก่อนปรับปรุง) */
+export const TIME_EVAL_FLAGS = ['LATE', 'EARLY_LEAVE', 'NON_WORKING_DAY', 'ORIGINAL_WAS_LATE'];
+export const visibleFlags = (flags: string[] | null | undefined, workType?: string | null) =>
+  (flags ?? []).filter((f) => workType !== 'AUDIT_FIELD' || !TIME_EVAL_FLAGS.includes(f));
+export const flagText = (flags: string[] | null | undefined, workType?: string | null) =>
+  visibleFlags(flags, workType).map((f) => FLAG_LABEL[f] ?? f).join(' · ');
+
 export const label = (m: Record<string, { label: string } | string>, k?: string | null) => {
   if (!k) return '–';
   const v = m[k];

@@ -21,6 +21,8 @@ const KPIS: [string, string, ((r: any) => boolean) | null][] = [
   ['on_leave', 'ลาราชการ', (r) => r.attendance_status === 'ON_LEAVE'],
   ['offsite', 'ปฏิบัติราชการนอกสถานที่', (r) => Boolean(r.check_in_at) && OFFSITE.includes(r.work_type)],
   ['official_duty', 'เดินทางไปราชการ', (r) => r.attendance_status === 'OFFICIAL_DUTY'],
+  ['field_audit', 'ออกตรวจ ณ หน่วยรับตรวจ', (r) => r.attendance_status === 'FIELD_AUDIT'],
+  ['field_audit_review', 'รอตรวจสอบประเภทการปฏิบัติงาน', (r) => r.attendance_status === 'FIELD_AUDIT_REVIEW'],
   ['pending_today', 'รออนุมัติ (วันที่เลือก)', (r) => Number(r.pending_items) > 0],
   ['pending_total', 'รออนุมัติสะสมทั้งหมด', null],
   ['not_approved', 'ไม่ได้รับอนุมัติ', (r) => r.attendance_status === 'NOT_APPROVED'],
@@ -70,7 +72,7 @@ export function Dashboard() {
         {err && <div className="alert error">{err}</div>}
         {d && <div className="grid grid-kpi">{KPIS.map(([k, t, f]) => f
           ? <button type="button" className={`kpi kpi-btn${kpi === k ? ' active' : ''}`} key={k} data-kpi={k} aria-pressed={kpi === k}
-              onClick={() => setKpi(k)}><b>{d.counts[k] ?? 0}</b><span>{t}</span></button>
+              onClick={() => setKpi(k)}><b>{d.counts[k] ?? d.rows.filter(f).length}</b><span>{t}</span></button>
           : <div className="kpi" key={k} data-kpi={k}><b>{d.counts[k] ?? 0}</b><span>{t}</span>
               {k === 'pending_total' && <a className="hint" href="#/approvals">ดูรายการ</a>}</div>)}</div>}
         <p className="hint">แตะตัวเลขเพื่อแสดงรายชื่อด้านล่าง</p>

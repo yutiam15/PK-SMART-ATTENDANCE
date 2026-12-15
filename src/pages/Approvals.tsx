@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { rpc } from '../lib/api';
 import { thaiDateTime, workDateThai } from '../lib/thaiDate';
-import { CORRECTION_TYPE_LABEL, EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPE_LABEL } from '../lib/labels';
+import { CORRECTION_TYPE_LABEL, EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPE_LABEL, flagText } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapView } from '../components/MapView';
 
@@ -46,7 +46,7 @@ export function Approvals() {
                 <td><StatusBadge kind="location" value={e.location_status} /><div className="hint">{e.distance_from_office != null ? `ห่างสำนักงาน ${Math.round(e.distance_from_office)} ม.` : ''} ±{Math.round(e.accuracy_meters ?? 0)} ม.</div>
                   {e.latitude != null && <button className="btn small secondary" onClick={() => setMapEv(e)}>แผนที่</button>}</td>
                 <td>{WORK_TYPE_LABEL[e.work_type]}<div className="hint">{e.work_detail}</div>{e.outside_reason && <div className="hint">เหตุผล: {e.outside_reason}</div>}{e.approval_ref && <div className="hint">อ้างอิง: {e.approval_ref}</div>}</td>
-                <td className="hint">{(e.attendance_flags ?? []).map((f: string) => FLAG_LABEL[f] ?? f).join(' · ')}</td>
+                <td className="hint">{flagText(e.attendance_flags, e.work_type)}</td>
                 <td style={{ minWidth: 220 }}>{reasonBox(e.id)}<div className="row" style={{ marginTop: 6 }}>
                   <button className="btn small success" onClick={() => decide('event', e.id, 'APPROVED')}>อนุมัติ</button>
                   <button className="btn small danger" onClick={() => decide('event', e.id, 'REJECTED')}>ไม่อนุมัติ</button></div></td>
