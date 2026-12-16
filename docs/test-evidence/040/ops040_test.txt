@@ -1,0 +1,117 @@
+# ทดสอบชุด SQL 040 บนฐานจำลอง Production (Repository @ origin/main eaf7b86 + ข้อมูลตัวอย่าง: ลงเวลา 2 · อนุมัติ 2 · audit 31) — 2026-12-16T00:55:19Z
+# ส่งทั้งไฟล์เป็นคำสั่งเดียว (simple query) เหมือน Supabase SQL Editor · สคริปต์: t040.sh
+##### A: ติดตั้งข้ามชุด 1
+---- apply ก่อน precheck (ต้อง STOP)
+ERROR:  STOP: ยังไม่มีสำเนา backup_040 — ต้องรันชุด 040-1 ให้ผ่านก่อน (ไม่มีการเปลี่ยนแปลงใด ๆ)
+CONTEXT:  PL/pgSQL function inline_code_block line 4 at RAISE
+gps_guard=false backup_040=false events=2
+##### B: เส้นทางปกติ
+---- precheck
+ ข้อ  |                       รายการ                        | ผล  |                                                              รายละเอียด                                                               
+-----+-----------------------------------------------------+-----+--------------------------------------------------------------------------------------------------------------------------------------
+ B00 | โปรเจกต์ PK Smart Attendance                         | ผ่าน | 
+ B01 | ยังไม่ได้ติดตั้ง 040                                      | ผ่าน | 
+ B02 | ฟังก์ชันที่ 040 ใช้ตรงกับ Repository (11 ตัว)               | ผ่าน | ครบ
+ B03 | ตารางที่ 040 ใช้มีครบ (9)                               | ผ่าน | ครบ
+ B04 | คอลัมน์ Device Binding ที่ใช้มีครบ (8)                    | ผ่าน | 
+ B05 | ค่า enum ที่ใช้มีครบ                                     | ผ่าน | 
+ B06 | สำเนาจุดย้อนกลับ backup_040                            | ผ่าน | สร้างเมื่อ 2026-12-16 07:55 · attendance_events=2; audit_logs=31; approval_records=2; correction_requests=2; attendance_daily_summary=2
+ B07 | ฟังก์ชัน public/app · Policy (ไม่นับ gps_*) — ตัวเลขอ้างอิง | ผ่าน | 48 · 38
+(8 rows)
+gps_guard=false backup_040=true events=2
+---- precheck ซ้ำ (ข้าม backup)
+ ข้อ  |                       รายการ                        | ผล  |                                                              รายละเอียด                                                               
+-----+-----------------------------------------------------+-----+--------------------------------------------------------------------------------------------------------------------------------------
+ B00 | โปรเจกต์ PK Smart Attendance                         | ผ่าน | 
+ B01 | ยังไม่ได้ติดตั้ง 040                                      | ผ่าน | 
+ B02 | ฟังก์ชันที่ 040 ใช้ตรงกับ Repository (11 ตัว)               | ผ่าน | ครบ
+ B03 | ตารางที่ 040 ใช้มีครบ (9)                               | ผ่าน | ครบ
+ B04 | คอลัมน์ Device Binding ที่ใช้มีครบ (8)                    | ผ่าน | 
+ B05 | ค่า enum ที่ใช้มีครบ                                     | ผ่าน | 
+ B06 | สำเนาจุดย้อนกลับ backup_040                            | ผ่าน | สร้างเมื่อ 2026-12-16 07:55 · attendance_events=2; audit_logs=31; approval_records=2; correction_requests=2; attendance_daily_summary=2
+ B07 | ฟังก์ชัน public/app · Policy (ไม่นับ gps_*) — ตัวเลขอ้างอิง | ผ่าน | 48 · 38
+(8 rows)
+---- apply
+            ผล             | trigger_040 | ฟังก์ชัน_public_app 
+---------------------------+-------------+------------------
+ ติดตั้งสำเร็จ — รันชุด 040-3 ต่อ |           8 |               48
+(1 row)
+gps_guard=true backup_040=true events=2
+---- apply ซ้ำ (ต้อง STOP)
+ERROR:  STOP: ติดตั้งคำสั่ง 040 แล้ว (พบ gps_guard / ตาราง gps_*) — ห้ามติดตั้งซ้ำ ให้รันชุด 040-3 ตรวจผล
+CONTEXT:  PL/pgSQL function inline_code_block line 5 at RAISE
+---- postcheck
+ ข้อ  |                                       รายการ                                        | ผล  |                                                รายละเอียด                                                
+-----+-------------------------------------------------------------------------------------+-----+---------------------------------------------------------------------------------------------------------
+ G01 | ตารางใหม่ 2 ตาราง + เปิด RLS                                                          | ผ่าน | 
+ G02 | ไม่มีคอลัมน์พิกัดในตารางใหม่                                                               | ผ่าน | 
+ G03 | Policy ครบ 5 (gps_fail_ins, gps_fail_read, gps_fb_certify, gps_fb_ins, gps_fb_read) | ผ่าน | gps_fail_ins:INSERT, gps_fail_read:SELECT, gps_fb_certify:UPDATE, gps_fb_ins:INSERT, gps_fb_read:SELECT
+ G04 | anon ไม่มีสิทธิ์ใดกับตารางใหม่                                                             | ผ่าน | 
+ G05 | authenticated: ระดับตารางมีเฉพาะ SELECT (ไม่มี DELETE/UPDATE/INSERT ทั้งตาราง)            | ผ่าน | 
+ G06 | authenticated: สิทธิ์รายคอลัมน์ INSERT/UPDATE ตรงกับที่ออกแบบ                               | ผ่าน | ตรง
+ G07 | ฟังก์ชัน gps_guard 7 ตัว: SECURITY DEFINER + search_path · ไม่มีใครเรียกผ่าน API ได้         | ผ่าน | ตรง
+ G08 | Trigger ครบ 8 ตัว และเปิดใช้งาน                                                        | ผ่าน | 
+ G09 | Audit Log: Trigger บันทึกการเปลี่ยนแปลงคำขอสำรอง                                        | ผ่าน | 
+ G10 | ฟังก์ชันเดิมที่ 040 ใช้ไม่ถูกแก้ (11 ตัว)                                                      | ผ่าน | ตรง
+ G11 | ไม่เพิ่มฟังก์ชันใน public/app                                                             | ผ่าน | 48 (ก่อนติดตั้ง 48)
+ G12 | Policy เดิม (ไม่นับ gps_*) เท่าก่อนติดตั้ง                                                  | ผ่าน | 38 (ก่อนติดตั้ง 38)
+ G13 | ประวัติลงเวลา / อนุมัติ / Audit ไม่หายและไม่ถูกแก้ (เทียบ backup_040)                         | ผ่าน | attendance_events ต่าง 0, audit_logs ต่าง 0, approval_records ต่าง 0
+ G14 | คำขอแก้ไข / สรุปรายวัน — แถวที่เปลี่ยนตั้งแต่สำรอง (ข้อมูลประกอบ: เปลี่ยนได้จากการใช้งานปกติ)        | ผ่าน | correction_requests 0, attendance_daily_summary 0
+ G15 | จำนวนรายการในตารางใหม่ (ข้อมูลประกอบ)                                                  | ผ่าน | gps_failure_reports=0; gps_fallback_requests=0
+(15 rows)
+##### C: ใช้งานจริงจำลอง → postcheck → rollback (มีข้อมูล = เก็บไว้)
+INSERT 0 1
+COMMIT
+สรุปรายวัน=PENDING_REVIEW
+---- postcheck หลังใช้งาน
+ ข้อ  |                                       รายการ                                        | ผล  |                                                รายละเอียด                                                
+-----+-------------------------------------------------------------------------------------+-----+---------------------------------------------------------------------------------------------------------
+ G01 | ตารางใหม่ 2 ตาราง + เปิด RLS                                                          | ผ่าน | 
+ G02 | ไม่มีคอลัมน์พิกัดในตารางใหม่                                                               | ผ่าน | 
+ G03 | Policy ครบ 5 (gps_fail_ins, gps_fail_read, gps_fb_certify, gps_fb_ins, gps_fb_read) | ผ่าน | gps_fail_ins:INSERT, gps_fail_read:SELECT, gps_fb_certify:UPDATE, gps_fb_ins:INSERT, gps_fb_read:SELECT
+ G04 | anon ไม่มีสิทธิ์ใดกับตารางใหม่                                                             | ผ่าน | 
+ G05 | authenticated: ระดับตารางมีเฉพาะ SELECT (ไม่มี DELETE/UPDATE/INSERT ทั้งตาราง)            | ผ่าน | 
+ G06 | authenticated: สิทธิ์รายคอลัมน์ INSERT/UPDATE ตรงกับที่ออกแบบ                               | ผ่าน | ตรง
+ G07 | ฟังก์ชัน gps_guard 7 ตัว: SECURITY DEFINER + search_path · ไม่มีใครเรียกผ่าน API ได้         | ผ่าน | ตรง
+ G08 | Trigger ครบ 8 ตัว และเปิดใช้งาน                                                        | ผ่าน | 
+ G09 | Audit Log: Trigger บันทึกการเปลี่ยนแปลงคำขอสำรอง                                        | ผ่าน | 
+ G10 | ฟังก์ชันเดิมที่ 040 ใช้ไม่ถูกแก้ (11 ตัว)                                                      | ผ่าน | ตรง
+ G11 | ไม่เพิ่มฟังก์ชันใน public/app                                                             | ผ่าน | 48 (ก่อนติดตั้ง 48)
+ G12 | Policy เดิม (ไม่นับ gps_*) เท่าก่อนติดตั้ง                                                  | ผ่าน | 38 (ก่อนติดตั้ง 38)
+ G13 | ประวัติลงเวลา / อนุมัติ / Audit ไม่หายและไม่ถูกแก้ (เทียบ backup_040)                         | ผ่าน | attendance_events ต่าง 0, audit_logs ต่าง 0, approval_records ต่าง 0
+ G14 | คำขอแก้ไข / สรุปรายวัน — แถวที่เปลี่ยนตั้งแต่สำรอง (ข้อมูลประกอบ: เปลี่ยนได้จากการใช้งานปกติ)        | ผ่าน | correction_requests 0, attendance_daily_summary 0
+ G15 | จำนวนรายการในตารางใหม่ (ข้อมูลประกอบ)                                                  | ผ่าน | gps_failure_reports=0; gps_fallback_requests=1
+(15 rows)
+---- rollback
+         ผล         | trigger_040_เหลือ (ต้อง 0) | ถอด_gps_guard | attendance_events 
+--------------------+--------------------------+---------------+-------------------
+ ย้อนกลับฝั่งฐานข้อมูลแล้ว |                        0 | t             |                 2
+(1 row)
+gps_guard=false backup_040=true events=2
+หลัง rollback: ตาราง gps เก็บไว้=true แถว=1 insert ได้?=false คำขอยัง=PENDING สรุปรายวัน=NOT_CHECKED_IN
+##### D: ติดตั้ง → rollback ตอนยังว่าง (ลบตาราง) → ติดตั้งใหม่ได้
+---- rollback
+         ผล         | trigger_040_เหลือ (ต้อง 0) | ถอด_gps_guard | attendance_events 
+--------------------+--------------------------+---------------+-------------------
+ ย้อนกลับฝั่งฐานข้อมูลแล้ว |                        0 | t             |                 2
+(1 row)
+ตาราง gps หลัง rollback=ไม่มี
+---- apply ใหม่หลัง rollback
+            ผล             | trigger_040 | ฟังก์ชัน_public_app 
+---------------------------+-------------+------------------
+ ติดตั้งสำเร็จ — รันชุด 040-3 ต่อ |           8 |               48
+(1 row)
+0
+##### E: ฟังก์ชันใน Production ไม่ตรง Repository → precheck STOP
+---- precheck
+ERROR:  STOP: ฟังก์ชันที่ 040 ใช้ไม่ตรงกับ Repository: app.server_now() (ไม่มีการเปลี่ยนแปลงใด ๆ)
+CONTEXT:  PL/pgSQL function inline_code_block line 22 at RAISE
+gps_guard=false backup_040=false events=2
+##### F: ไม่มีตาราง device_passes → STOP
+---- precheck
+ERROR:  STOP: ไม่พบตาราง: device_passes (ไม่มีการเปลี่ยนแปลงใด ๆ)
+CONTEXT:  PL/pgSQL function inline_code_block line 24 at RAISE
+gps_guard=false backup_040=false events=2
+##### G: ข้อมูลเดิมถูกแก้หลังติดตั้ง → postcheck ต้องไม่ผ่าน G13
+---- postcheck (ต้องไม่ผ่าน G13)
+ G13 | ประวัติลงเวลา / อนุมัติ / Audit ไม่หายและไม่ถูกแก้ (เทียบ backup_040)                         | ไม่ผ่าน | attendance_events ต่าง 0, audit_logs ต่าง 1, approval_records ต่าง 0

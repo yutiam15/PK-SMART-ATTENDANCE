@@ -1,0 +1,45 @@
+// ทดสอบร่วม (เฉพาะใน worktree รวม ไม่ commit): GPS สำรอง × ออกตรวจ ณ หน่วยรับตรวจ (039) × OT
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import type pg from 'pg';
+import { U, ack, asUser, attend, createDb, installTestClock, pool } from './db';
+const ORG = '10000000-0000-4000-a000-000000000001';
+const T = (d: string, h: string) => new Date(`${d}T${h}:00+07:00`).toISOString();
+let db: pg.Pool;
+beforeAll(async () => { createDb('pksa_combo040'); db = pool('pksa_combo040'); await installTestClock(db); for (const u of [U.staff1, U.director]) await ack(db, u); }, 120_000);
+afterAll(async () => { await db?.end(); });
+const st = async (d: string) => (await db.query(`select attendance_status::text s from public.attendance_daily_summary where user_id=$1 and work_date=$2`, [U.staff1, d])).rows[0]?.s;
+it('เข้า AUDIT_FIELD สาย (GPS) + ออกด้วยช่องทางสำรอง → รอพิจารณา → รับรอง+อนุมัติ → FIELD_AUDIT (ไม่มีสาย)', async () => {
+  const D = '2026-12-16';
+  const otBefore = Number((await db.query(`select count(*) from public.ot_events`)).rows[0].count);
+  const a = await attend(db, U.staff1, T(D, '09:30'), { workType: 'AUDIT_FIELD', detail: 'ตรวจ อบต.ตัวอย่าง' });
+  expect(a.ok).toBe(true);
+  expect(await st(D)).toBe('FIELD_AUDIT_REVIEW');                 // รายการเข้าเองรออนุมัติตามกติกาเดิม
+  const e = await asUser(db, U.director, `select public.decide_attendance_event($1,'APPROVED','ตรวจแล้ว') r`, [a.event.id], { now: T(D, '10:00') });
+  expect(e[0].r.ok).toBe(true);
+  expect(await st(D)).toBe('FIELD_AUDIT');
+  const [r] = await asUser(db, U.staff1, `insert into public.gps_fallback_requests(organization_id,event_type,error_code,work_type,work_detail,reason,idempotency_key)
+    values ($1,'CHECK_OUT','TIMEOUT','AUDIT_FIELD','ตรวจ อบต.ตัวอย่าง','อ่านพิกัดไม่ได้ที่หน่วยรับตรวจ','combo-key-0001') returning *`, [ORG], { now: T(D, '16:40') });
+  expect(await st(D)).toBe('PENDING_REVIEW');                    // เหตุค้างคือคำขอสำรอง → "รอพิจารณา" (Trigger 040 ทำงานหลัง 039)
+  expect(Number((await db.query(`select count(*) from public.ot_events`)).rows[0].count)).toBe(otBefore);   // ไม่สร้างรายการ OT
+  await asUser(db, U.director, `update public.gps_fallback_requests set certified_basis='SUBMITTED', certified_reason='ตรวจสอบกับหัวหน้ากลุ่มแล้ว', certified_evidence='หัวหน้ากลุ่มยืนยัน' where id=$1`, [r.id]);
+  const d = await asUser(db, U.director, `select public.decide_correction_request($1,'APPROVED','ตรวจแล้ว') r`, [r.correction_request_id], { now: T(D, '17:00') });
+  expect(d[0].r.ok).toBe(true);
+  expect(await st(D)).toBe('FIELD_AUDIT');
+  const ev = (await db.query(`select source::text, latitude, work_type::text, attendance_flags from public.attendance_events where user_id=$1 and work_date=$2 and event_type='CHECK_OUT'`, [U.staff1, D])).rows[0];
+  expect(ev).toMatchObject({ source: 'CORRECTION', latitude: null, work_type: 'AUDIT_FIELD' });
+  expect(ev.attendance_flags).not.toContain('EARLY_LEAVE');        // 039 ยังยกเว้นการประเมินเวลาให้รายการที่มาจากคำขอสำรอง
+});
+it('วันปกติ (OFFICE) ไม่ลงเวลาเข้า + คำขอสำรองค้าง → PENDING_REVIEW · ยกเลิก → NOT_CHECKED_IN', async () => {
+  const D = '2026-12-17';
+  const [r] = await asUser(db, U.staff1, `insert into public.gps_fallback_requests(organization_id,event_type,error_code,work_type,reason,idempotency_key)
+    values ($1,'CHECK_IN','PERMISSION_DENIED','OFFICE','ไม่ได้อนุญาตตำแหน่งในเครื่องใหม่','combo-key-0002') returning *`, [ORG], { now: T(D, '08:10') });
+  expect(await st(D)).toBe('PENDING_REVIEW');
+  await asUser(db, U.staff1, `select public.cancel_correction_request($1)`, [r.correction_request_id], { now: T(D, '08:20') });
+  expect(await st(D)).toBe('NOT_CHECKED_IN');
+});
+it('ตาราง OT และ GPS อยู่ร่วมกันได้ · P04 ยังเท่าเดิม (34)', async () => {
+  const r = await db.query(`select count(*) n from pg_policies where schemaname='public' and tablename <> 'leave_requests' and tablename not like 'gps\\_%' and tablename not like 'ot\\_%'`);
+  expect(r.rows[0].n).toBe('34');
+  const t = await db.query(`select count(*) n from pg_tables where schemaname='public' and (tablename like 'ot\\_%' or tablename like 'gps\\_%')`);
+  expect(Number(t.rows[0].n)).toBeGreaterThan(2);
+});

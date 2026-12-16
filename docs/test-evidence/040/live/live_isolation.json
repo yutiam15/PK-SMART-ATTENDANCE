@@ -1,0 +1,20 @@
+{
+ "sw": [
+  "https://yutiam15.github.io/pksa-040-sandbox/"
+ ],
+ "caches": [
+  "pksa-static-1.0.1+REAL",
+  "pksa-sbx-static-1.0.1+b161a15"
+ ],
+ "realCacheIntact": true,
+ "dbs": [
+  "pksa-device"
+ ],
+ "realKey": "REAL-KEY",
+ "realSession": "REAL-SESSION-MARKER",
+ "realHide": "REAL",
+ "lsKeys": [
+  "sb-ldtzsacbkaoolyyvfyhw-auth-token",
+  "pksa-install-hide-until"
+ ]
+}

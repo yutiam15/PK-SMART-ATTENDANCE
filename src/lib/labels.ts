@@ -64,7 +64,19 @@ export const FLAG_LABEL: Record<string, string> = {
   ACCURACY_IMPLAUSIBLE: 'ค่าความแม่นยำผิดธรรมชาติ (รอตรวจสอบ)', INVALID_POSITION: 'ข้อมูลพิกัดไม่ถูกต้อง',
   EARLIER_THAN_RECORDED: 'ขอเวลาเข้าก่อนเวลาที่บันทึกจริง', LATER_THAN_RECORDED: 'ขอเวลาออกหลังเวลาที่บันทึกจริง',
   ORIGINAL_WAS_LATE: 'รายการเดิมลงเวลาหลังกำหนด',
+  // คำสั่ง 040/2569: ลงเวลาสำรองกรณี GPS ขัดข้อง (ธงให้ผู้อนุมัติพิจารณา ไม่ใช่การปฏิเสธอัตโนมัติ)
+  NO_PRIOR_GPS_FAILURE: 'ไม่พบบันทึกเหตุขัดข้องก่อนยื่น', GPS_FALLBACK_FREQUENT: 'ใช้ช่องทางสำรองบ่อย (≥3 ครั้งใน 30 วัน)',
+  DEVICE_NOT_VERIFIED: 'ยังไม่ได้ยืนยันโทรศัพท์ที่ลงทะเบียน',
+  GPS_PERMISSION_DENIED: 'GPS: ไม่ได้อนุญาตตำแหน่ง', GPS_TIMEOUT: 'GPS: อ่านไม่ทันเวลา', GPS_POSITION_UNAVAILABLE: 'GPS: อ่านตำแหน่งไม่ได้',
+  GPS_ACCURACY_TOO_LOW: 'GPS: ความแม่นยำไม่พอ', GPS_STALE: 'GPS: พิกัดเก่า', GPS_UNSUPPORTED: 'GPS: อุปกรณ์ไม่รองรับ', GPS_INSECURE_CONTEXT: 'GPS: ไม่ได้เปิดผ่าน HTTPS',
 };
+
+/** คำสั่ง 040/2569 — ป้ายเวลา 3 ค่าที่แยกจากกัน */
+export const GPS_TIME_LABEL = {
+  reported: 'เวลารับแจ้งเหตุ (GPS ขัดข้อง)',
+  submitted: 'เวลารับคำขอ',
+  certified: 'เวลาปฏิบัติราชการที่ได้รับการรับรอง',
+} as const;
 export const label = (m: Record<string, { label: string } | string>, k?: string | null) => {
   if (!k) return '–';
   const v = m[k];

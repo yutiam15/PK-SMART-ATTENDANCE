@@ -1,0 +1,23 @@
+# ตรวจไฟล์ที่เผยแพร่จริงเทียบกับไฟล์ที่ผ่าน audit — 2026-12-16T00:37:55Z
+ตรง  assets/Sarabun-Bold-BgATxLmo.ttf
+ตรง  assets/Sarabun-Regular-Dax1MQhh.ttf
+ตรง  assets/exceljs.min-DExgiXfc.js
+ตรง  assets/index-DDpX9IyN.css
+ตรง  assets/index-DNaOoAZ_.js
+ตรง  branding/sao-emblem.webp
+ตรง  favicon.png
+ตรง  icons/apple-touch-icon.png
+ตรง  icons/icon-192.png
+ตรง  icons/icon-512.png
+ตรง  icons/maskable-512.png
+ตรง  icons/pk-logo.webp
+ตรง  index.html
+ตรง  manifest.webmanifest
+ตรง  robots.txt
+ตรง  sw.js
+ตรง  version.json
+## version.json
+{"version":"1.0.1","build":"b161a15"}
+## install.html (ต้อง 404)
+404
+{"version":"1.0.1","build":"eaf7b86"}
