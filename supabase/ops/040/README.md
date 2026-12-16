@@ -61,3 +61,8 @@
 
 ## หลักฐานทดสอบบน PostgreSQL 17 (รุ่นเดียวกับ Production)
 `scripts/pg17-040-ops.sh` ใช้ image `supabase/postgres:17.12.0.006` ติดตั้ง migration ของ main แล้วรัน 040-1 → 040-2 → 040-3 → 040-9 ด้วยบทบาท `postgres` ที่ไม่ใช่ superuser (เหมือน SQL Editor) · ผลอยู่ที่ `docs/test-evidence/040/ops040_pg17.txt`
+
+## ใช้จากมือถือ: ไฟล์ใน `mobile/` (บรรทัดเดียว)
+พบว่าการคัดลอกไฟล์จากเบราว์เซอร์มือถือทำให้ขึ้นบรรทัดหาย ทั้งไฟล์กลายเป็นคอมเมนต์ บรรทัดแรก และ SQL Editor ขึ้น "Success. No rows returned" โดยไม่ได้ทำอะไรเลย
+- ใช้ `mobile/040_*.sql` แทน (สร้างด้วย `scripts/sql-oneline.py` · ผลลัพธ์ตรงกับไฟล์ต้นฉบับทุกแถว)
+- **ผลที่ถูกต้องต้องเป็นตาราง** · ถ้าขึ้น "No rows returned" แปลว่าไม่ได้รัน
