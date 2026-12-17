@@ -16,10 +16,9 @@ begin
   if to_regclass('backup_041._meta') is null then
     raise exception 'STOP: ยังไม่มีจุดย้อนกลับ backup_041 — รันชุด 041-1 ก่อน';
   end if;
-  if to_regnamespace('field_audit') is not null then
-    raise exception 'STOP: ติดตั้งแล้ว — ไม่ต้องรันซ้ำ (รันชุด 041-3 เพื่อตรวจ)';
-  end if;
 end $$;
+-- รันซ้ำได้อย่างปลอดภัย (ทุกคำสั่งเป็น if not exists / create or replace / drop if exists · คำนวณสรุปซ้ำได้ผลเดิม)
+-- ไม่ใช้ตารางชั่วคราว: SQL Editor ของ Supabase อาจ commit ทีละคำสั่ง (ตาราง on commit drop หายทันที)
 
 -- ขั้น ก: ค่า enum ใหม่ (ต้อง commit ก่อนนำไปใช้)
 begin;
@@ -93,9 +92,8 @@ drop trigger if exists attendance_daily_summary_field_audit on public.attendance
 create trigger attendance_daily_summary_field_audit before insert or update on public.attendance_daily_summary
   for each row execute function field_audit.day_status();
 
-create temp table _fa_days on commit drop as
-  select distinct e.user_id, e.work_date from public.attendance_events e where e.work_type = 'AUDIT_FIELD';
-select count(app.recompute_daily_summary(user_id, work_date)) from _fa_days;
+select count(app.recompute_daily_summary(d.user_id, d.work_date))
+  from (select distinct e.user_id, e.work_date from public.attendance_events e where e.work_type = 'AUDIT_FIELD') d;
 commit;
 
 select 'ติดตั้งสำเร็จ — รันชุด 041-3 ต่อ' as "ผล",
