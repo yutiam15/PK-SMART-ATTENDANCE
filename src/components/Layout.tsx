@@ -15,13 +15,13 @@ export function Header() {
   const base = import.meta.env.BASE_URL;
   return (
     <header className="header">
-      <img className="logo" src={`${base}${BRAND.logoSrc}`} alt="โลโก้ PK" />
+      {!BRAND.emblemSrc && <img className="logo" src={`${base}${BRAND.logoSrc}`} alt="โลโก้ PK" />}
       <div className="title">
         <b>{BRAND.appName}</b>
         <small>{status?.organization.name_th ?? BRAND.organization}</small>
       </div>
-      <div className={`emblem-slot${BRAND.emblemSrc ? ' has-img' : ''}`} title="สำนักงานการตรวจเงินแผ่นดิน">
-        {BRAND.emblemSrc ? <img src={`${base}${BRAND.emblemSrc}`} alt="ตราสำนักงานการตรวจเงินแผ่นดิน" width={50} height={50} /> : <span>ตรา<br />สตง.</span>}
+      <div className={`emblem-slot${BRAND.emblemSrc ? ' has-img' : ''}`} title={BRAND.appName} data-testid="header-emblem">
+        {BRAND.emblemSrc ? <img src={`${base}${BRAND.emblemSrc}`} alt={`โลโก้ ${BRAND.appName}`} width={52} height={52} /> : <span>ตรา<br />สตง.</span>}
       </div>
     </header>
   );
