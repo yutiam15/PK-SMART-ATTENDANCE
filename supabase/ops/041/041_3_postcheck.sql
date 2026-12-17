@@ -34,7 +34,7 @@ chk(no, item, ok, detail) as (
     (select count(*) from pg_policies where schemaname = 'public')::text
   union all select 'G07', 'ฟังก์ชันเดิมที่ 041 ใช้ไม่ถูกแก้ (4)',
     not exists (select 1 from exp_dep e where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                 where n.nspname || '.' || p.proname = e.fn and md5(p.prosrc) = e.md5)), 'ตรง'
+                 where n.nspname || '.' || p.proname = e.fn and md5(regexp_replace(p.prosrc, E'\r\n?', E'\n', 'g')) = e.md5)), 'ตรง'
   union all select 'G08', 'ข้อมูลลงเวลาเดิมไม่หายและไม่ถูกแก้ (เทียบ backup_041)',
     not exists (select * from backup_041.attendance_events except select * from public.attendance_events),
     'attendance_events ต่าง ' || (select count(*) from (select * from backup_041.attendance_events except select * from public.attendance_events) x)

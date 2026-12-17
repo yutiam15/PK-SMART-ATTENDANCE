@@ -24,7 +24,7 @@ begin
   ('app.effective_event', '1287a680438185a1176a742aad346200'),
   ('app.recompute_daily_summary', '70bd7fbf0f2ab4c1bafabf8941bbe7b7'),
   ('public.get_dashboard', 'a2ec3d8db03c3640b3b9f30f37e62ec1'),
-  ('public.get_report', 'cfd82737e414bfdc286b7c82758a4de6')) select string_agg(e.fn, ', ') from exp_dep e where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname || '.' || p.proname = e.fn and md5(p.prosrc) = e.md5) into v_bad;
+  ('public.get_report', 'cfd82737e414bfdc286b7c82758a4de6')) select string_agg(e.fn, ', ') from exp_dep e where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname || '.' || p.proname = e.fn and md5(regexp_replace(p.prosrc, E'\r\n?', E'\n', 'g')) = e.md5) into v_bad;
   if v_bad is not null then
     raise exception 'STOP: ฟังก์ชันไม่ตรงกับ Repository: %', v_bad;
   end if;

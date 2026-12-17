@@ -26,14 +26,14 @@ def body_only(sql):
 
 
 def main(db):
-    rows = psql(db, "select n.nspname || '.' || p.proname, md5(p.prosrc) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where "
+    rows = psql(db, "select n.nspname || '.' || p.proname, md5(regexp_replace(p.prosrc, E'\\r\\n?', E'\\n', 'g')) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where "
                 + ' or '.join(f"(n.nspname = '{s}' and p.proname = '{f}')" for s, f in DEPS) + ' order by 1')
     dep = [tuple(r.split('|')) for r in rows.splitlines()]
     assert len(dep) == len(DEPS), dep
     dep_values = ',\n  '.join(f"('{k}', '{v}')" for k, v in dep)
     dep_cte = f"exp_dep(fn, md5) as (values\n  {dep_values})"
     dep_bad = (f"with {dep_cte} select string_agg(e.fn, ', ') from exp_dep e where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace "
-               "where n.nspname || '.' || p.proname = e.fn and md5(p.prosrc) = e.md5)")
+               "where n.nspname || '.' || p.proname = e.fn and md5(regexp_replace(p.prosrc, E'\\r\\n?', E'\\n', 'g')) = e.md5)")
     head = lambda title, use, expect: f"""-- =====================================================================
 -- PK Smart Attendance — คำสั่ง 039/2569 + 041/2569 (ออกตรวจ ณ หน่วยรับตรวจ) — {title}
 -- วิธีใช้: {use}
@@ -162,7 +162,7 @@ chk(no, item, ok, detail) as (
     (select count(*) from pg_policies where schemaname = 'public')::text
   union all select 'G07', 'ฟังก์ชันเดิมที่ 041 ใช้ไม่ถูกแก้ ({len(dep)})',
     not exists (select 1 from exp_dep e where not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-                 where n.nspname || '.' || p.proname = e.fn and md5(p.prosrc) = e.md5)), 'ตรง'
+                 where n.nspname || '.' || p.proname = e.fn and md5(regexp_replace(p.prosrc, E'\\r\\n?', E'\\n', 'g')) = e.md5)), 'ตรง'
   union all select 'G08', 'ข้อมูลลงเวลาเดิมไม่หายและไม่ถูกแก้ (เทียบ backup_041)',
     not exists (select * from backup_041.attendance_events except select * from public.attendance_events),
     'attendance_events ต่าง ' || (select count(*) from (select * from backup_041.attendance_events except select * from public.attendance_events) x)
