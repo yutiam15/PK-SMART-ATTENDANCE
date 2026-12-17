@@ -1,0 +1,18 @@
+# ตรวจก่อนเผยแพร่ Sandbox — 2026-12-15T23:21:49Z — working tree ที่ commit ถัดจาก fa16d4e
+## prod build
+✓ built in 383ms
+OK: ไม่พบโค้ด Sandbox ใน build ปกติ (8 ไฟล์ · 4 เครื่องหมาย)
+prod มี `pksa-device`: 1 (ตรวจแบบไม่มีเครื่องหมายคำพูด) · มี pksa-sandbox-device: 0 · sw ใช้ pksa-static-: 2
+## sandbox build
+OK: build Sandbox มีโค้ด Sandbox (5 จุด) ใน 8 ไฟล์
+OK: แยก cache/manifest/title ของ Sandbox แล้ว
+ไม่พบคีย์ลับใน: ../srv/pksa-040-sandbox
+OK: ../srv/pksa-040-sandbox (base /pksa-040-sandbox/)
+## tsc: 0 errors · lint: 68 warnings / 0 errors (= main) · unit 96/96
+## e2e
+  8 skipped
+  116 passed (1.1m)
+## แยก storage (ทดสอบ origin เดียวกัน — sandbox_isolation.json)
+- ใส่ cache/IndexedDB/localStorage จำลองของระบบจริงก่อน แล้วเปิด Sandbox + Service Worker ทำงาน → ของระบบจริงคงเดิมทั้งหมด (realCacheIntact=true, realKey/realSession/realHide ไม่เปลี่ยน)
+## smoke (sandbox_smoke.txt): 10/10
+## audit (sandbox_security_audit.txt): RESULT: PASS

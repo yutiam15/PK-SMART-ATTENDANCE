@@ -19,8 +19,8 @@
 
 ## ไฟล์
 
-- `supabase/migrations/20261216000000_field_audit_enum.sql` — ค่า enum `FIELD_AUDIT`, `FIELD_AUDIT_REVIEW`
-- `supabase/migrations/20261216000100_field_audit_exemption.sql` — trigger 2 ตัวใน schema `field_audit` (ไม่เปิดผ่าน API)
+- `supabase/migrations/20261218000000_field_audit_enum.sql` — ค่า enum `FIELD_AUDIT`, `FIELD_AUDIT_REVIEW`
+- `supabase/migrations/20261218000100_field_audit_exemption.sql` — trigger 2 ตัวใน schema `field_audit` (ไม่เปิดผ่าน API)
   ไม่แก้ฟังก์ชันชุด v1.0.1 (P01 ตรงทุกไบต์ 48/48 เหมือนเดิม) · ไม่เปลี่ยน GRANT/RLS
 - `supabase/ops/039_recompute_field_audit.sql` — คำนวณสรุปรายวันเดิมใหม่ (แก้เฉพาะตารางสรุป ไม่แตะข้อมูลดิบ) ต้องได้รับอนุมัติก่อนรัน
 - Frontend: `src/lib/labels.ts`, `src/lib/reports.ts`, `src/pages/{Home,History,Approvals,Dashboard}.tsx`

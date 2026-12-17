@@ -5,6 +5,8 @@ import { bangkokDateISO, thaiTimeShort, workDateThaiLong } from '../lib/thaiDate
 import { ATTENDANCE_STATUS, LOCATION_STATUS, WORK_TYPE_LABEL } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapDialog, mapError, type MapDialogState } from '../components/MapDialog';
+import { listGpsFallbacks, type GpsFallbackRow } from '../lib/gpsApi';
+import { EVENT_TYPE_LABEL, FLAG_LABEL, GPS_TIME_LABEL } from '../lib/labels';
 
 const OFFSITE = ['AUDIT_FIELD', 'EXTERNAL_MEETING', 'OFFSITE', 'WFH', 'OTHER'];
 const UNVERIFIED = ['LOCATION_UNCERTAIN', 'LOCATION_UNAVAILABLE'];
@@ -40,6 +42,10 @@ export function Dashboard() {
   const [d, setD] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
   const [mapEv, setMapEv] = useState<MapDialogState>(null);
+  // คำสั่ง 040/2569: รายการ GPS ขัดข้องที่รอพิจารณา — แยกจากรายการลงเวลาสำเร็จ (ไม่นับใน "ลงเวลาแล้ว")
+  const [gpsPending, setGpsPending] = useState<GpsFallbackRow[] | null>(null);
+  useEffect(() => { listGpsFallbacks({ date, pendingOnly: true }).then(setGpsPending).catch(() => setGpsPending(null)); }, [date]);
+  const nameOf = (uid: string) => { const r = ((d?.rows ?? []) as { id: string; first_name: string; last_name: string }[]).find((x) => x.id === uid); return r ? `${r.first_name} ${r.last_name}` : uid.slice(0, 8); };
 
   useEffect(() => { sb().from('work_groups').select('id,name').eq('is_active', true).order('name').then(({ data }) => setGroups(data ?? [])); }, []);
   useEffect(() => {
@@ -78,6 +84,28 @@ export function Dashboard() {
         <p className="hint">แตะตัวเลขเพื่อแสดงรายชื่อด้านล่าง</p>
         <p className="hint">"ยังไม่ลงเวลา" ไม่ได้หมายถึงขาดราชการ — ต้องตรวจสอบการลา การไปราชการ และเหตุจำเป็นก่อน · ระบบไม่มีการติดตามตำแหน่งแบบ Live Tracking</p>
       </section>
+      {gpsPending && gpsPending.length > 0 && (
+        <section className="card" data-testid="gps-pending">
+          <h2>GPS ขัดข้อง — รอพิจารณา ({gpsPending.length} รายการ)</h2>
+          <p className="hint">รายการเหล่านี้ <b>ยังไม่ถือเป็นการลงเวลาสำเร็จ</b> และไม่นับใน "ลงเวลาแล้ว" จนกว่าผู้บังคับบัญชาจะรับรองเวลาและอนุมัติ</p>
+          <div className="table-wrap"><table>
+            <thead><tr><th>ชื่อ–นามสกุล</th><th>รายการ</th><th>{GPS_TIME_LABEL.reported}</th><th>{GPS_TIME_LABEL.submitted}</th><th>{GPS_TIME_LABEL.certified}</th><th>หมายเหตุ</th></tr></thead>
+            <tbody>
+              {gpsPending.map((g) => (
+                <tr key={g.id}>
+                  <td>{nameOf(g.user_id)}</td>
+                  <td>{EVENT_TYPE_LABEL[g.event_type]}<div className="hint">{FLAG_LABEL[`GPS_${g.error_code}`] ?? g.error_code}</div></td>
+                  <td>{g.failure_reported_at ? thaiTimeShort(g.failure_reported_at) : '–'}</td>
+                  <td>{thaiTimeShort(g.submitted_at)}</td>
+                  <td>{g.certified_time ? thaiTimeShort(g.certified_time) : 'ยังไม่รับรอง'}</td>
+                  <td className="hint">{g.review_flags.map((f) => FLAG_LABEL[f] ?? f).join(' · ') || '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          <a className="hint" href="#/approvals">ไปหน้าพิจารณา</a>
+        </section>
+      )}
       <section className="card">
         <h2 data-testid="dash-list-title">รายชื่อ: {KPIS.find(([k]) => k === kpi)?.[1]} ({rows.length} คน)</h2>
         <div className="grid grid-2">
