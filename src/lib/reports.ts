@@ -1,6 +1,6 @@
 // นิยามรายงาน 8 ประเภท: คอลัมน์และการแปลงค่าเป็นข้อความภาษาไทย (ใช้ร่วมกันทั้งหน้าจอ Excel และหน้าพิมพ์)
 import { thaiDateTime, thaiTimeShort, workDateThai } from './thaiDate';
-import { APPROVAL_STATUS, ATTENDANCE_STATUS, CORRECTION_TYPE_LABEL, EVENT_TYPE_LABEL, FLAG_LABEL, LOCATION_STATUS, WORK_TYPE_LABEL, label } from './labels';
+import { APPROVAL_STATUS, ATTENDANCE_STATUS, CORRECTION_TYPE_LABEL, EVENT_TYPE_LABEL, LOCATION_STATUS, WORK_TYPE_LABEL, flagText, isFieldAuditDay, label } from './labels';
 
 export type ReportKind = 'DAILY' | 'MONTHLY' | 'INDIVIDUAL' | 'BY_GROUP' | 'OUTSIDE_OFFICE' | 'OUTSIDE_PROVINCE' | 'ANOMALY' | 'CORRECTIONS';
 export interface Column { key: string; header: string; width?: number; value: (r: any) => string | number }
@@ -21,7 +21,7 @@ const dayCols: Column[] = [
   { key: 'location_status_out', header: 'สถานที่ลงเวลาออก', width: 24, value: (r) => label(LOCATION_STATUS, r.location_status_out) },
   { key: 'attendance_status', header: 'สถานะ', width: 22, value: (r) => label(ATTENDANCE_STATUS, r.attendance_status) },
   { key: 'approval_status', header: 'การอนุมัติ', width: 14, value: (r) => (r.check_in_at ? label(APPROVAL_STATUS, r.approval_status) : '–') },
-  { key: 'holiday_name', header: 'หมายเหตุ', width: 22, value: (r) => t(r.holiday_name) },
+  { key: 'holiday_name', header: 'หมายเหตุ', width: 30, value: (r) => [r.holiday_name, isFieldAuditDay(r) ? 'เวลาจริง ไม่ประเมินเวลาอัตโนมัติ (ผู้อำนวยการพิจารณา)' : null].filter(Boolean).join(' · ') || '–' },
 ];
 
 const eventCols: Column[] = [
@@ -39,7 +39,7 @@ const eventCols: Column[] = [
   { key: 'accuracy_meters', header: 'ความแม่นยำ (ม.)', width: 12, value: (r) => (r.accuracy_meters == null ? '–' : Math.round(r.accuracy_meters)) },
   { key: 'distance_from_office', header: 'ระยะจากสำนักงาน (ม.)', width: 14, value: (r) => (r.distance_from_office == null ? '–' : Math.round(r.distance_from_office)) },
   { key: 'approval_status', header: 'การอนุมัติ', width: 14, value: (r) => label(APPROVAL_STATUS, r.approval_status) },
-  { key: 'flags', header: 'ข้อสังเกต', width: 32, value: (r) => (r.flags ?? []).map((f: string) => FLAG_LABEL[f] ?? f).join(' · ') || '–' },
+  { key: 'flags', header: 'ข้อสังเกต', width: 32, value: (r) => flagText(r.flags, r.work_type) || '–' },
 ];
 
 export const REPORTS: Record<ReportKind, { title: string; columns: Column[]; hasCoordinates: boolean }> = {

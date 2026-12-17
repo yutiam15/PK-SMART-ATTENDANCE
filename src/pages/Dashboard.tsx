@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { sb } from '../lib/supabase';
 import { rpc } from '../lib/api';
 import { bangkokDateISO, thaiTimeShort, workDateThaiLong } from '../lib/thaiDate';
-import { ATTENDANCE_STATUS, LOCATION_STATUS, WORK_TYPE_LABEL } from '../lib/labels';
+import { ATTENDANCE_STATUS, FIELD_AUDIT_TIME_NOTE, LOCATION_STATUS, WORK_TYPE_LABEL, isFieldAuditDay } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapDialog, mapError, type MapDialogState } from '../components/MapDialog';
 import { listGpsFallbacks, type GpsFallbackRow } from '../lib/gpsApi';
@@ -23,6 +23,8 @@ const KPIS: [string, string, ((r: any) => boolean) | null][] = [
   ['on_leave', 'ลาราชการ', (r) => r.attendance_status === 'ON_LEAVE'],
   ['offsite', 'ปฏิบัติราชการนอกสถานที่', (r) => Boolean(r.check_in_at) && OFFSITE.includes(r.work_type)],
   ['official_duty', 'เดินทางไปราชการ', (r) => r.attendance_status === 'OFFICIAL_DUTY'],
+  ['field_audit', 'ออกตรวจ ณ หน่วยรับตรวจ', (r) => r.attendance_status === 'FIELD_AUDIT'],
+  ['field_audit_review', 'รอตรวจสอบประเภทการปฏิบัติงาน', (r) => r.attendance_status === 'FIELD_AUDIT_REVIEW'],
   ['pending_today', 'รออนุมัติ (วันที่เลือก)', (r) => Number(r.pending_items) > 0],
   ['pending_total', 'รออนุมัติสะสมทั้งหมด', null],
   ['not_approved', 'ไม่ได้รับอนุมัติ', (r) => r.attendance_status === 'NOT_APPROVED'],
@@ -76,10 +78,11 @@ export function Dashboard() {
         {err && <div className="alert error">{err}</div>}
         {d && <div className="grid grid-kpi">{KPIS.map(([k, t, f]) => f
           ? <button type="button" className={`kpi kpi-btn${kpi === k ? ' active' : ''}`} key={k} data-kpi={k} aria-pressed={kpi === k}
-              onClick={() => setKpi(k)}><b>{d.counts[k] ?? 0}</b><span>{t}</span></button>
+              onClick={() => setKpi(k)}><b>{d.counts[k] ?? d.rows.filter(f).length}</b><span>{t}</span></button>
           : <div className="kpi" key={k} data-kpi={k}><b>{d.counts[k] ?? 0}</b><span>{t}</span>
               {k === 'pending_total' && <a className="hint" href="#/approvals">ดูรายการ</a>}</div>)}</div>}
         <p className="hint">แตะตัวเลขเพื่อแสดงรายชื่อด้านล่าง</p>
+        <p className="hint" data-testid="fa-dash-note">ออกตรวจ ณ หน่วยรับตรวจ: แสดงเวลาเข้า–ออกจริงจาก Server ระบบไม่ประเมินเวลาอัตโนมัติ — ผู้อำนวยการพิจารณาเอง</p>
         <p className="hint">"ยังไม่ลงเวลา" ไม่ได้หมายถึงขาดราชการ — ต้องตรวจสอบการลา การไปราชการ และเหตุจำเป็นก่อน · ระบบไม่มีการติดตามตำแหน่งแบบ Live Tracking</p>
       </section>
       {gpsPending && gpsPending.length > 0 && (
@@ -120,8 +123,8 @@ export function Dashboard() {
               <tr key={r.id}>
                 <td>{r.first_name} {r.last_name}<div className="hint">{r.employee_code}</div></td>
                 <td>{r.group_name ?? '–'}</td>
-                <td>{thaiTimeShort(r.check_in_at)}{r.check_in_event_id && <> <button className="btn small secondary" onClick={() => openMap(r.check_in_event_id)}>แผนที่</button></>}</td>
-                <td>{thaiTimeShort(r.check_out_at)}{r.check_out_event_id && <> <button className="btn small secondary" onClick={() => openMap(r.check_out_event_id)}>แผนที่</button></>}</td>
+                <td>{thaiTimeShort(r.check_in_at)}{r.check_in_event_id && <> <button className="btn small secondary" onClick={() => openMap(r.check_in_event_id)}>แผนที่</button></>}{isFieldAuditDay(r) && r.check_in_at && <div className="hint" data-testid="fa-time-note" title={FIELD_AUDIT_TIME_NOTE}>เวลาจริง</div>}</td>
+                <td>{thaiTimeShort(r.check_out_at)}{r.check_out_event_id && <> <button className="btn small secondary" onClick={() => openMap(r.check_out_event_id)}>แผนที่</button></>}{isFieldAuditDay(r) && r.check_out_at && <div className="hint" data-testid="fa-time-note" title={FIELD_AUDIT_TIME_NOTE}>เวลาจริง</div>}</td>
                 <td>{WORK_TYPE_LABEL[r.work_type] ?? '–'}</td>
                 <td><StatusBadge kind="location" value={r.location_status_in} />{r.location_status_out && r.location_status_out !== r.location_status_in && <div style={{ marginTop: 4 }}><StatusBadge kind="location" value={r.location_status_out} /></div>}</td>
                 <td><StatusBadge kind="attendance" value={r.attendance_status} /></td>

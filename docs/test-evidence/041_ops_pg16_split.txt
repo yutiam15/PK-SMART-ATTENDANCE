@@ -1,0 +1,21 @@
+##### D: จำลอง SQL Editor แยกการเชื่อมต่อทีละคำสั่ง
+---- precheck
+B05 | ในจำนวนนี้ สถานะเดิมเป็นมาสาย/ออกก่อน — ข้อมูลประกอบ | ผ่าน | 1 วัน
+B06 | ฟังก์ชัน public/app · Policy — ตัวเลขอ้างอิง | ผ่าน | 48 · 43
+   สถานะ: field_audit=false trigger=0 วันออกตรวจเดิม=LATE
+---- apply รุ่นเดิม (0f2cede)
+ERROR:  relation "_fa_days" does not exist
+LINE 1: ...p.recompute_daily_summary(user_id, work_date)) from _fa_days
+                                                               ^
+ติดตั้งสำเร็จ — รันชุด 041-3 ต่อ | 2 | 1
+   สถานะ: field_audit=true trigger=2 วันออกตรวจเดิม=LATE
+---- apply รุ่นแก้ไข
+1
+ติดตั้งสำเร็จ — รันชุด 041-3 ต่อ | 2 | 1
+   สถานะ: field_audit=true trigger=2 วันออกตรวจเดิม=FIELD_AUDIT
+---- postcheck: ไม่ผ่าน = 0
+---- rollback
+drop cascades to function field_audit.day_status()
+1
+ย้อนกลับฝั่งฐานข้อมูลแล้ว | 0 | 0 | t
+   สถานะ: field_audit=false trigger=0 วันออกตรวจเดิม=LATE

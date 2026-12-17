@@ -6,7 +6,7 @@ import { acquirePosition, GeoError, type Reading } from '../lib/geo';
 import { NetworkError, recordAttendance, reverseGeocode, rpc, type AttendanceEvent } from '../lib/api';
 import { newIdempotencyKey } from '../lib/idempotency';
 import { thaiDateLong, thaiTime, thaiTimeShort } from '../lib/thaiDate';
-import { EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPES, WORK_TYPE_LABEL } from '../lib/labels';
+import { EVENT_TYPE_LABEL, WORK_TYPES, WORK_TYPE_LABEL, flagText } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapView, type MapOffice } from '../components/MapView';
 import { deviceStatus, verifyForAttendance } from '../lib/device';
@@ -196,7 +196,7 @@ export function Home() {
         </select>
         {(needsDetail || showForm) && (
           <>
-            <label htmlFor="detail">รายละเอียดภารกิจ / สถานที่ {needsDetail && <span className="muted">(จำเป็น)</span>}</label>
+            <label htmlFor="detail">{workType === 'AUDIT_FIELD' ? 'หน่วยรับตรวจ / รายละเอียดภารกิจ' : 'รายละเอียดภารกิจ / สถานที่'} {needsDetail && <span className="muted">(จำเป็น)</span>}</label>
             <input id="detail" value={detail} maxLength={500} onChange={(e) => setDetail(e.target.value)} placeholder="เช่น ตรวจสอบ อบต. … / ประชุมที่ …" disabled={busy} />
           </>
         )}
@@ -255,7 +255,7 @@ export function Home() {
             {placeName && <><dt>พื้นที่</dt><dd>{placeName}</dd></>}
             <dt>ประเภทงาน</dt><dd>{WORK_TYPE_LABEL[receipt.work_type]}</dd>
             <dt>การอนุมัติ</dt><dd><StatusBadge kind="approval" value={receipt.approval_status} /></dd>
-            {receipt.attendance_flags.length > 0 && <><dt>หมายเหตุ</dt><dd>{receipt.attendance_flags.map((f) => FLAG_LABEL[f] ?? f).join(' · ')}</dd></>}
+            {flagText(receipt.attendance_flags, receipt.work_type) && <><dt>หมายเหตุ</dt><dd>{flagText(receipt.attendance_flags, receipt.work_type)}</dd></>}
           </dl>
           <p className="hint">ข้อมูลอ้างอิง: ขอบเขตจังหวัด {receipt.boundary_version ?? '–'} · สำนักงาน {receipt.office_config_version ?? '–'}</p>
           {points.length > 0 && <MapView points={points} offices={layers?.offices ?? []} province={layers?.province} />}

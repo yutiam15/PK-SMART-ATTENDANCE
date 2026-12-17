@@ -20,6 +20,9 @@ export const ATTENDANCE_STATUS: Record<string, { label: string; tone: Tone }> = 
   PENDING_REVIEW: { label: 'รอพิจารณา', tone: 'gold' },
   NOT_APPROVED: { label: 'ไม่ได้รับอนุมัติ', tone: 'danger' },
   NON_WORKING_DAY: { label: 'วันหยุด/ไม่ใช่วันทำงาน', tone: 'neutral' },
+  // คำสั่ง 039/2569: ออกตรวจ ณ หน่วยรับตรวจ — บันทึกตามข้อเท็จจริง ไม่ประเมินมาสาย/ออกก่อน (สีกลาง ไม่ใช่สีเตือน)
+  FIELD_AUDIT: { label: 'ออกตรวจ ณ หน่วยรับตรวจ', tone: 'info' },
+  FIELD_AUDIT_REVIEW: { label: 'รอตรวจสอบประเภทการปฏิบัติงาน', tone: 'neutral' },
 };
 
 export const APPROVAL_STATUS: Record<string, { label: string; tone: Tone }> = {
@@ -70,6 +73,18 @@ export const FLAG_LABEL: Record<string, string> = {
   GPS_PERMISSION_DENIED: 'GPS: ไม่ได้อนุญาตตำแหน่ง', GPS_TIMEOUT: 'GPS: อ่านไม่ทันเวลา', GPS_POSITION_UNAVAILABLE: 'GPS: อ่านตำแหน่งไม่ได้',
   GPS_ACCURACY_TOO_LOW: 'GPS: ความแม่นยำไม่พอ', GPS_STALE: 'GPS: พิกัดเก่า', GPS_UNSUPPORTED: 'GPS: อุปกรณ์ไม่รองรับ', GPS_INSECURE_CONTEXT: 'GPS: ไม่ได้เปิดผ่าน HTTPS',
 };
+/** ธงที่เป็นการประเมินเวลา — ไม่แสดงกับรายการ "ออกตรวจ ณ หน่วยรับตรวจ" (คำสั่ง 039/2569 · รวมรายการเก่าที่บันทึกก่อนปรับปรุง) */
+export const TIME_EVAL_FLAGS = ['LATE', 'EARLY_LEAVE', 'NON_WORKING_DAY', 'ORIGINAL_WAS_LATE'];
+export const visibleFlags = (flags: string[] | null | undefined, workType?: string | null) =>
+  (flags ?? []).filter((f) => workType !== 'AUDIT_FIELD' || !TIME_EVAL_FLAGS.includes(f));
+export const flagText = (flags: string[] | null | undefined, workType?: string | null) =>
+  visibleFlags(flags, workType).map((f) => FLAG_LABEL[f] ?? f).join(' · ');
+/** คำสั่ง 041/2569: วันที่สถานะเป็นการออกตรวจ ณ หน่วยรับตรวจ — แสดงเวลาจริง ไม่ประเมินเวลาอัตโนมัติ (ผู้อำนวยการพิจารณาเอง) */
+export const FIELD_AUDIT_STATUSES = ['FIELD_AUDIT', 'FIELD_AUDIT_REVIEW'];
+export const isFieldAuditDay = (r: { attendance_status?: string | null } | null | undefined) =>
+  FIELD_AUDIT_STATUSES.includes(r?.attendance_status ?? '');
+export const FIELD_AUDIT_TIME_NOTE = 'เวลาจริงจาก Server · ไม่ประเมินเวลาอัตโนมัติ · ผู้อำนวยการพิจารณา';
+
 
 /** คำสั่ง 040/2569 — ป้ายเวลา 3 ค่าที่แยกจากกัน */
 export const GPS_TIME_LABEL = {
