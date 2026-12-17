@@ -57,6 +57,11 @@ test('Dashboard: ออกตรวจไม่ถูกนับเป็นม
   await expect(somchai).toContainText('09:15');
   await expect(somchai).not.toContainText(/หลังเวลา|ก่อนเวลา|มาสาย/);
   await expect(somchai.locator('.tone-warning, .tone-danger')).toHaveCount(0);
+  // คำสั่ง 041/2569: เวลาเข้า–ออกจริง พร้อมหมายเหตุให้ผู้อำนวยการพิจารณาเอง (ไม่จัดเป็นมาสาย/ออกก่อนอัตโนมัติ)
+  await expect(somchai).toContainText('15:45');
+  await expect(somchai.getByTestId('fa-time-note')).toHaveCount(2);
+  await expect(page.getByTestId('fa-dash-note')).toContainText('ผู้อำนวยการพิจารณาเอง');
+  await expect(page.getByRole('row').filter({ hasText: 'สมหญิง' }).getByTestId('fa-time-note')).toHaveCount(0);
   await expect(page.getByRole('row').filter({ hasText: 'มานะ' })).toContainText('รอตรวจสอบประเภทการปฏิบัติงาน');
   await page.locator('[data-kpi="late"]').click();
   await expect(page.getByTestId('dash-list-title')).toContainText('(1 คน)');

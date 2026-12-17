@@ -1,0 +1,70 @@
+##### A: ติดตั้งข้ามชุด 1 (ต้อง STOP)
+---- apply
+ERROR:  STOP: ยังไม่มีจุดย้อนกลับ backup_041 — รันชุด 041-1 ก่อน
+CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE
+field_audit=false backup_041=false summary(staff2 12-15)=LATE
+##### B: เส้นทางปกติ
+---- precheck
+DO
+DO
+B00 | โปรเจกต์ PK Smart Attendance และติดตั้ง 040 แล้ว | ผ่าน | 
+B01 | ยังไม่ได้ติดตั้ง 039/041 | ผ่าน | 
+B02 | ฟังก์ชันที่ 041 ใช้ตรงกับ Repository (4) | ผ่าน | ครบ
+B03 | สำเนาจุดย้อนกลับ backup_041 | ผ่าน | สร้างเมื่อ <เวลา> · attendance_events=2; attendance_daily_summary=2
+B04 | วันที่มีรายการออกตรวจ (จะคำนวณสรุปใหม่) — ข้อมูลประกอบ | ผ่าน | 1 วัน
+B05 | ในจำนวนนี้ สถานะเดิมเป็นมาสาย/ออกก่อน — ข้อมูลประกอบ | ผ่าน | 1 วัน
+B06 | ฟังก์ชัน public/app · Policy — ตัวเลขอ้างอิง | ผ่าน | 48 · 43
+field_audit=false backup_041=true summary(staff2 12-15)=LATE
+---- apply
+DO
+BEGIN
+ALTER TYPE
+ALTER TYPE
+COMMIT
+BEGIN
+CREATE SCHEMA
+REVOKE
+CREATE FUNCTION
+DROP TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+REVOKE
+DROP TRIGGER
+CREATE TRIGGER
+SELECT 1
+1
+COMMIT
+ติดตั้งสำเร็จ — รันชุด 041-3 ต่อ | 2 | 1
+field_audit=true backup_041=true summary(staff2 12-15)=FIELD_AUDIT
+---- apply ซ้ำ (ต้อง STOP)
+ERROR:  STOP: ติดตั้งแล้ว — ไม่ต้องรันซ้ำ (รันชุด 041-3 เพื่อตรวจ)
+CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE
+---- precheck ซ้ำ (ต้อง STOP)
+ERROR:  STOP: ติดตั้งคำสั่ง 039/041 แล้ว — ไม่ต้องรันซ้ำ
+CONTEXT:  PL/pgSQL function inline_code_block line 1 at RAISE
+---- postcheck
+G01 | schema field_audit + ฟังก์ชัน 2 ตัว: search_path ว่าง · ไม่มีใครเรียกผ่าน API ได้ | ผ่าน | 
+G02 | Trigger 039/041 ครบ 2 ตัว และเปิดใช้งาน | ผ่าน | 
+G03 | สถานะรายวันใหม่ FIELD_AUDIT / FIELD_AUDIT_REVIEW | ผ่าน | 
+G04 | ระบบ GPS ขัดข้อง (040) ยังครบ: ฟังก์ชัน 7 · Trigger 8 เปิดใช้งาน | ผ่าน | 
+G05 | ไม่เพิ่ม/ลดฟังก์ชันใน public/app | ผ่าน | 48 (ก่อนติดตั้ง 48)
+G06 | Policy เดิมเท่าก่อนติดตั้ง · RLS ตารางลงเวลา/สรุปยังเปิด | ผ่าน | 43
+G07 | ฟังก์ชันเดิมที่ 041 ใช้ไม่ถูกแก้ (4) | ผ่าน | ตรง
+G08 | ข้อมูลลงเวลาเดิมไม่หายและไม่ถูกแก้ (เทียบ backup_041) | ผ่าน | attendance_events ต่าง 0
+G09 | สรุปรายวันวันก่อนหน้าที่ไม่มีรายการออกตรวจ ไม่เปลี่ยน | ผ่าน | 
+G10 | วันที่ออกตรวจทั้งวัน ไม่เหลือสถานะมาสาย/ออกก่อน | ผ่าน | 
+G11 | วันออกตรวจ: สถานะก่อน → หลัง (ข้อมูลประกอบ ไม่มีชื่อบุคคล) | ผ่าน | LATE→FIELD_AUDIT 1
+G12 | คำขอ GPS ขัดข้องที่รอพิจารณา ยังเป็น "รอพิจารณา" (ไม่นับเป็นลงเวลาสำเร็จ) | ผ่าน | 0 รายการรอพิจารณา
+##### C: rollback
+---- rollback
+BEGIN
+DETAIL:  drop cascades to function field_audit.event_flags()
+drop cascades to function field_audit.day_status()
+DROP TRIGGER
+DROP TRIGGER
+DROP SCHEMA
+SELECT 1
+1
+COMMIT
+ย้อนกลับฝั่งฐานข้อมูลแล้ว | 0 | 0 | t
+field_audit=false backup_041=true summary(staff2 12-15)=LATE

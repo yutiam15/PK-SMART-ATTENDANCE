@@ -79,6 +79,11 @@ export const visibleFlags = (flags: string[] | null | undefined, workType?: stri
   (flags ?? []).filter((f) => workType !== 'AUDIT_FIELD' || !TIME_EVAL_FLAGS.includes(f));
 export const flagText = (flags: string[] | null | undefined, workType?: string | null) =>
   visibleFlags(flags, workType).map((f) => FLAG_LABEL[f] ?? f).join(' · ');
+/** คำสั่ง 041/2569: วันที่สถานะเป็นการออกตรวจ ณ หน่วยรับตรวจ — แสดงเวลาจริง ไม่ประเมินเวลาอัตโนมัติ (ผู้อำนวยการพิจารณาเอง) */
+export const FIELD_AUDIT_STATUSES = ['FIELD_AUDIT', 'FIELD_AUDIT_REVIEW'];
+export const isFieldAuditDay = (r: { attendance_status?: string | null } | null | undefined) =>
+  FIELD_AUDIT_STATUSES.includes(r?.attendance_status ?? '');
+export const FIELD_AUDIT_TIME_NOTE = 'เวลาจริงจาก Server · ไม่ประเมินเวลาอัตโนมัติ · ผู้อำนวยการพิจารณา';
 
 
 /** คำสั่ง 040/2569 — ป้ายเวลา 3 ค่าที่แยกจากกัน */
