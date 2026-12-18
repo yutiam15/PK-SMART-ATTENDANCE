@@ -55,6 +55,7 @@ export function Login() {
         </button>
       </p>
       <p className="hint center">ระบบนี้ไม่เปิดให้สมัครสมาชิกเอง — บัญชีสร้างโดยผู้ดูแลระบบของหน่วยงานเท่านั้น</p>
+      <p className="center"><a href={`${import.meta.env.BASE_URL}manual.html`} data-testid="login-manual">คู่มือการใช้งาน</a></p>
     </div>
   );
 }

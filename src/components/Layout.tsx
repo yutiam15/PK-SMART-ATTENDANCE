@@ -34,6 +34,7 @@ export function Footer() {
     <footer className="footer">
       <div><b>{BRAND.appName}</b> v{__APP_VERSION__} ({__BUILD_ID__}) · {BRAND.concept}</div>
       <div>{BRAND.organization} · พัฒนาโดย {BRAND.developer}</div>
+      <div><a href={`${import.meta.env.BASE_URL}manual.html`} data-testid="footer-manual">คู่มือการใช้งาน</a></div>
       <div>แผนที่ © ผู้ร่วมให้ข้อมูล OpenStreetMap · ขอบเขตจังหวัด: geoBoundaries (ODbL)</div>
     </footer>
   );
@@ -99,6 +100,7 @@ export function Nav() {
           {to === '/devices' && pendingDevices > 0 && <span className="nav-count" aria-label={`อุปกรณ์รออนุมัติ ${pendingDevices}`}>{pendingDevices}</span>}
         </NavLink>
       ))}
+      <a href={`${import.meta.env.BASE_URL}manual.html`} data-testid="nav-manual">คู่มือ</a>
     </nav>
   );
 }
