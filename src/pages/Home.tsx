@@ -5,6 +5,7 @@ import { useOnline } from '../lib/useOnline';
 import { acquirePosition, GeoError, type Reading } from '../lib/geo';
 import { NetworkError, recordAttendance, reverseGeocode, rpc, type AttendanceEvent } from '../lib/api';
 import { newIdempotencyKey } from '../lib/idempotency';
+import { removedOfficeIds } from '../lib/directorRemove';
 import { thaiDateLong, thaiTime, thaiTimeShort } from '../lib/thaiDate';
 import { EVENT_TYPE_LABEL, WORK_TYPES, WORK_TYPE_LABEL, flagText } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
@@ -50,8 +51,8 @@ export function Home() {
   const serverNow = new Date(now + offset);
 
   useEffect(() => {
-    rpc<{ ok: boolean; province: any; offices: MapOffice[] }>('get_map_layers')
-      .then((r) => r.ok && setLayers({ province: r.province?.geojson ?? null, offices: (r.offices ?? []).filter((o) => o.is_confirmed) }))
+    Promise.all([rpc<{ ok: boolean; province: any; offices: (MapOffice & { id?: string })[] }>('get_map_layers'), removedOfficeIds()])
+      .then(([r, gone]) => r.ok && setLayers({ province: r.province?.geojson ?? null, offices: (r.offices ?? []).filter((o) => o.is_confirmed && !(o.id && gone.has(o.id))) }))
       .catch(() => setLayers(null));
   }, []);
 
