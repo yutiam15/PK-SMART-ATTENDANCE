@@ -9,13 +9,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="PK-SA" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <link rel="icon" type="image/png" href="favicon.png" />
-    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" href="pk-favicon.png" />
+    <link rel="apple-touch-icon" href="icons/pk-apple-touch-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <title>PK Smart Attendance</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#F8F5ED;color:#26364A;font-family:Sarabun,'Noto Sans Thai',Tahoma,sans-serif">
+        <img src="icons/pk-smart-logo.webp" alt="โลโก้ PK Smart Attendance" width="160" height="160" style="border-radius:28px;background:#fff;border:2px solid #C5A059;object-fit:contain" />
+        <div>กำลังเปิด PK Smart Attendance…</div>
+      </div>
+    </div>
     <noscript>กรุณาเปิดใช้งาน JavaScript เพื่อใช้ระบบ PK Smart Attendance</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
