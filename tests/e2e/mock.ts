@@ -41,6 +41,9 @@ export interface MockState {
   gpsSubmitHandler?: (body: any, route: Route) => Promise<void> | void;
   corrections: any[];
   decideCalls: any[];
+  /** คำสั่ง 042/2569: พิกัดสำนักงาน (get_map_layers + office_locations) และบันทึกการลบของผู้อำนวยการ (จำลอง Trigger) */
+  offices?: any[];
+  removals: any[];
 }
 
 export function eventFor(body: any, over: Record<string, any> = {}) {
@@ -54,7 +57,7 @@ export function eventFor(body: any, over: Record<string, any> = {}) {
 }
 
 export async function installMock(page: Page, opts: Partial<MockState> = {}) {
-  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], requests: [], profileCalls: [], privacyAck: true, gpsReports: [], gpsFallbacks: [], gpsCalls: [], corrections: [], decideCalls: [], ...opts };
+  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], requests: [], profileCalls: [], privacyAck: true, gpsReports: [], gpsFallbacks: [], gpsCalls: [], corrections: [], decideCalls: [], removals: [], ...opts };
   await page.route('https://*.tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://e2e-mock.supabase.co/**', async (route) => {
@@ -89,7 +92,31 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         privacy_acknowledged: st.privacyAck, is_working_day: true, holiday: null, today: st.today, summary: null, can_approve: u.roles.includes('DIRECTOR'),
       });
     }
-    if (p === '/rest/v1/rpc/get_map_layers') return json(200, { ok: true, province: null, offices: [] });
+    if (p === '/rest/v1/rpc/get_map_layers') return json(200, { ok: true, province: null, offices: st.offices ?? [] });
+    if (p === '/rest/v1/office_locations' && st.offices) return json(200, st.offices.filter((o) => o.removed_at).map((o) => ({ id: o.id })));
+    if (p === '/rest/v1/director_removals' && req.method() === 'POST') {
+      const b = req.postDataJSON();
+      st.removals.push(b);
+      const fail = (code: string, t: string) => json(400, { code: 'P0001', message: `${code}: ${t}`, details: null, hint: null });
+      if (!st.user?.roles.includes('DIRECTOR')) return fail('RM_NOT_AUTHORIZED', 'การลบรายชื่อ/พิกัดสำนักงานเป็นอำนาจของผู้อำนวยการ');
+      if (String(b.reason ?? '').trim().length < 5) return fail('RM_REASON_REQUIRED', 'กรุณาระบุเหตุผลการลบอย่างน้อย 5 ตัวอักษร');
+      if (b.target_kind === 'PERSON') {
+        const u = (st.profiles ?? []).find((x) => x.id === b.target_id);
+        if (!u) return fail('RM_NOT_FOUND', 'ไม่พบรายชื่อ');
+        if (u.employee_code === 'DIR001') return fail('RM_PROTECTED', 'รายชื่อนี้เป็นบัญชีหลักของระบบ ลบไม่ได้');
+        const name = `${u.first_name} ${u.last_name}`;
+        if (u.has_history) { Object.assign(u, { status: 'DISABLED', removed_at: new Date().toISOString() });
+          return json(201, { result_mode: 'HIDDEN', result_message: `นำ ${name} ออกจากรายชื่อแล้ว (มีประวัติในระบบ จึงเก็บประวัติไว้และปิดการใช้งานบัญชี)` }); }
+        st.profiles = (st.profiles ?? []).filter((x) => x.id !== u.id);
+        return json(201, { result_mode: 'DELETED', result_message: `ลบรายชื่อ ${name} ออกจากระบบแล้ว` });
+      }
+      const o = (st.offices ?? []).find((x) => x.id === b.target_id && !x.removed_at);
+      if (!o) return fail('RM_NOT_FOUND', 'ไม่พบพิกัดสำนักงาน');
+      if ((st.offices ?? []).filter((x) => !x.removed_at && x.is_confirmed).length <= 1) return fail('RM_LAST_ACTIVE_OFFICE', 'ต้องเหลือพิกัดสำนักงานที่ใช้งานอยู่อย่างน้อย 1 รายการ');
+      if (o.has_history) { o.removed_at = new Date().toISOString(); return json(201, { result_mode: 'HIDDEN', result_message: `นำพิกัด ${o.office_code} v${o.version} ออกแล้ว (มีประวัติการลงเวลาอ้างอิง จึงเก็บไว้และยุติการใช้งาน)` }); }
+      st.offices = (st.offices ?? []).filter((x) => x.id !== o.id);
+      return json(201, { result_mode: 'DELETED', result_message: `ลบพิกัด ${o.office_code} v${o.version} แล้ว` });
+    }
     if (p === '/rest/v1/rpc/acknowledge_privacy_notice') { st.privacyAck = true; return json(200, { ok: true }); }
     if (p === '/rest/v1/rpc/record_attendance') {
       const body = req.postDataJSON();
