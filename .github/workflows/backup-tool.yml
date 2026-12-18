@@ -44,6 +44,8 @@ jobs:
           pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test
           cat "$PKSA_ROOT"/reports/restore-test-*.txt
           grep -q "ผลรวม: PASS" "$PKSA_ROOT"/reports/restore-test-*.txt
+          grep -q "PASS ด่านป้องกัน Production 4 ชั้น" "$PKSA_ROOT"/reports/restore-test-*.txt
+          grep -q '"server_id"' "$PKSA_ROOT"/backups/2*/info.json
       - name: ฐานที่กู้คืนผ่านชุดตรวจรับ (ชุดที่ 3) — P01–P13, P01b, P11b PASS
         run: |
           PGPASSWORD="$SIM_PW" /usr/lib/postgresql/17/bin/psql -X -At -F ' | ' -h 127.0.0.1 -p 54432 -U postgres -d postgres -f supabase/ops/set3_postcheck.sql | tee post.txt
@@ -59,11 +61,24 @@ jobs:
           B=$(ls -d "$PKSA_ROOT"/backups/2*/ | head -1); cp -r "$B" "$PKSA_ROOT/tampered"
           printf 'X' | dd of="$PKSA_ROOT/tampered/02_database.dump" bs=1 seek=5000 conv=notrunc status=none
           pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode verify -BackupDir "$PKSA_ROOT/tampered" > g3.txt 2>&1; r3=$?
+          POOL='aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres'
+          PKSA_TARGET_URL='postgresql://postgres@localhost:54431/postgres?sslmode=disable' PKSA_TARGET_PASSWORD="$SIM_PW" PKSA_ASSUME_YES=1 \
+            pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test > g4.txt 2>&1; r4=$?
+          PKSA_TARGET_URL="postgresql://postgres.abcdefghijklmnopqrst@$POOL" PKSA_TARGET_PASSWORD=x PKSA_ASSUME_YES=1 \
+            pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test > g5.txt 2>&1; r5=$?
+          PKSA_TARGET_URL="postgresql://postgres.abcdefghijklmnopqrst@$POOL" PKSA_TARGET_REF=ldtzsacbkaoolyyvfyhw PKSA_TARGET_PASSWORD=x PKSA_ASSUME_YES=1 \
+            pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test > g6.txt 2>&1; r6=$?
+          PKSA_TARGET_URL="postgresql://postgres.abcdefghijklmnopqrst@$POOL" PKSA_TARGET_REF=zzzzzzzzzzzzzzzzzzzz PKSA_TARGET_PASSWORD=x PKSA_ASSUME_YES=1 \
+            pwsh -NoProfile -File tools/backup/pksa-backup.ps1 -Mode restore-test > g7.txt 2>&1; r7=$?
           set -e
-          cat g1.txt g2.txt g3.txt
+          cat g1.txt g2.txt g3.txt g4.txt g5.txt g6.txt g7.txt
           [ $r1 -ne 0 ] && grep -q "ฐานปลายทางไม่ว่าง" g1.txt
           [ $r2 -ne 0 ] && grep -q "ไม่อนุญาตให้กู้คืนทับ Production" g2.txt
           [ $r3 -ne 0 ] && grep -q "SHA256 ไม่ตรง" g3.txt
+          [ $r4 -ne 0 ] && grep -q "ปลายทางคือเซิร์ฟเวอร์/ฐานเดียวกับที่สำรองมา" g4.txt   # คนละชื่อโฮสต์ แต่เป็นเซิร์ฟเวอร์เดียวกับต้นทาง
+          [ $r5 -ne 0 ] && grep -q "ต้องพิมพ์ Project ID" g5.txt                          # ไม่พิมพ์ Project ID ยืนยัน
+          [ $r6 -ne 0 ] && grep -q "ไม่อนุญาตให้กู้คืนทับ Production" g6.txt               # พิมพ์ Project ID ของ Production
+          [ $r7 -ne 0 ] && grep -q "ไม่ตรงกับ Connection string" g7.txt                    # Project ID ไม่ตรงกับ Connection string
           rm -rf "$PKSA_ROOT/tampered"
           ! grep -rl "$SIM_PW" "$PKSA_ROOT" && echo "ไม่พบรหัสผ่านในไฟล์สำรอง/บันทึก"
       - name: selftest บน Linux (ตัดข้อมูลลับ/ข้อมูลส่วนบุคคล + นโยบายการเข้ารหัสดิสก์)
