@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 Set-StrictMode -Version 2
 
-$ToolVersion = '1.0.2'
+$ToolVersion = '1.0.3'
 $ProductionRef = 'ldtzsacbkaoolyyvfyhw'
 $TaskName = 'PK Smart Attendance - สำรองข้อมูลอัตโนมัติ'
 $KeepBackups = 30
@@ -615,9 +615,11 @@ function Invoke-Backup {
     } else { Warn 'อ่านตาราง Authentication ไม่ได้ — ข้ามส่วนนี้' }
   } finally { Stop-SnapshotHolder $h }
 
+  $sid = $null
+  try { $sid = Get-ServerIdentity $c } catch { Warn 'อ่านรหัสประจำเซิร์ฟเวอร์ไม่ได้ (ใช้ตรวจปลายทางตอนทดสอบกู้คืน)' }
   $dumpVer = (Invoke-Pg 'pg_dump' @('--version') '').Out.Trim()
   $info = [ordered]@{
-    tool_version = $ToolVersion; created_at = (Get-Date -Format 's'); host = $c.Host; project_ref = $c.Ref; server_version = $m.server_version
+    tool_version = $ToolVersion; created_at = (Get-Date -Format 's'); host = $c.Host; project_ref = $c.Ref; server_version = $m.server_version; server_id = $sid
     pg_dump = $dumpVer; snapshot_consistent = [bool]$h; schemas = $m.schemas; auth_tables = $AuthInclude
     auth_not_included = @($m.auth.PSObject.Properties | Where-Object { $AuthInclude -notcontains $_.Name } | ForEach-Object { $_.Name })
     computer = [Environment]::MachineName
@@ -677,6 +679,42 @@ function Compare-Manifest($a, $b) {
   return $rows
 }
 
+# ───────────────────────── ตัวป้องกันปลายทางการกู้คืน (คำสั่งที่ 036/2569 ข้อ 4) ─────────────────────────
+# ตรวจหลายชั้น ไม่ใช่เฉพาะชื่อฐานข้อมูล: (1) Project ID ใน URL/ชื่อผู้ใช้/โฮสต์ + Project ID ที่ผู้ใช้พิมพ์ยืนยัน
+# (2) ที่อยู่ IP ของโฮสต์ (3) รหัสประจำเซิร์ฟเวอร์ (system identifier) เทียบกับต้นทาง/Production (4) ฐานปลายทางต้องว่าง
+function Test-SupabaseHost([string]$h) { return ($h -match '(\.pooler\.supabase\.com|\.supabase\.co)$') }
+
+function Get-TargetConnBlock($t, [string]$typedRef, $src) {
+  $prod = $ProductionRef; $typedRef = ($typedRef + '').Trim().ToLower()
+  foreach ($v in @($t.Url, $t.Ref, $t.User, $t.Host, $typedRef)) { if ($v -and ($v.ToLower()).Contains($prod)) { return "ปลายทางคือ Production ($prod)" } }
+  if ($src -and $src.Host -eq $t.Host -and $src.Port -eq $t.Port -and $src.Db -eq $t.Db -and $src.User -eq $t.User) { return 'ปลายทางเป็นฐานข้อมูลเดียวกับต้นทาง (โฮสต์ พอร์ต ฐาน และผู้ใช้ตรงกัน)' }
+  if (Test-SupabaseHost $t.Host) {
+    if (-not $t.Ref) { return 'อ่าน Project ID ของปลายทางจาก Connection string ไม่ได้ — คัดลอก "Session pooler" จาก Project ทดสอบใหม่' }
+    if ($typedRef -notmatch '^[a-z0-9]{20}$') { return 'ต้องพิมพ์ Project ID ของ Project ทดสอบ (ตัวอักษร 20 ตัว) เพื่อยืนยันปลายทาง' }
+    if ($typedRef -ne $t.Ref) { return ("Project ID ที่พิมพ์ ({0}) ไม่ตรงกับ Connection string ({1})" -f $typedRef, $t.Ref) }
+  }
+  return ''
+}
+
+function Get-HostAddrs([string]$h) {
+  try { return @([System.Net.Dns]::GetHostAddresses($h) | ForEach-Object { $_.IPAddressToString }) } catch { return @() }
+}
+function Test-AddrOverlap([string[]]$a, [string[]]$b) { return @($a | Where-Object { $_ -and ($b -contains $_) }).Count -gt 0 }
+
+# รหัสประจำเซิร์ฟเวอร์ — อ่านอย่างเดียว ไม่มีข้อมูลบุคลากร: sys = system identifier ของคลัสเตอร์ (ถ้ามีสิทธิ์อ่าน) · pm = เวลาเริ่มเซิร์ฟเวอร์ + OID ฐาน
+function Get-ServerIdentity($c) {
+  $canSys = Invoke-Sql $c "select has_function_privilege('pg_control_system()', 'execute')::text"
+  $sys = ''
+  if ($canSys -eq 'true') { $sys = Invoke-Sql $c "select system_identifier::text || ':' || current_database() from pg_control_system()" }
+  $pm = Invoke-Sql $c "select to_char(pg_postmaster_start_time() at time zone 'UTC', 'YYYYMMDDHH24MISSUS') || ':' || d.oid::text || ':' || d.datname from pg_database d where d.datname = current_database()"
+  return [pscustomobject]@{ sys = $sys; pm = $pm }
+}
+function Test-SameServer($a, $b) {
+  if (-not $a -or -not $b) { return $false }
+  if ($a.sys -and $b.sys -and $a.sys -eq $b.sys) { return $true }
+  return [bool]($a.pm -and $b.pm -and $a.pm -eq $b.pm)
+}
+
 function Invoke-RestoreTest {
   Initialize-Root
   Initialize-PgTools
@@ -685,18 +723,46 @@ function Invoke-RestoreTest {
   Step "ทดสอบกู้คืนจาก $dir"
   $fail = Test-BackupFolder $dir -CheckHashes
   if ($fail.Count) { $fail | ForEach-Object { Write-Log 'FAIL' $_ }; Stop-Pksa 'ไฟล์สำรองไม่ผ่านการตรวจ' }
+  $typedRef = $env:PKSA_TARGET_REF
   if ($env:PKSA_TARGET_URL) { $t = ConvertFrom-ConnUri $env:PKSA_TARGET_URL; if ($env:PKSA_TARGET_PASSWORD) { $t.Password = $env:PKSA_TARGET_PASSWORD } }
   else {
     Write-Host 'ปลายทางต้องเป็นฐานข้อมูลทดสอบที่ว่าง เช่น Supabase Project ใหม่ (ห้ามใช้ Production)' -ForegroundColor Yellow
     $t = Read-ConnectionInteractive 'ฐานข้อมูลทดสอบ (ปลายทาง)'
+    if (Test-SupabaseHost $t.Host) {
+      Write-Host 'Project ID ดูได้จากแถบที่อยู่ของ Project ทดสอบ: supabase.com/dashboard/project/<Project ID>' -ForegroundColor White
+      $typedRef = Read-Host 'พิมพ์ Project ID ของ Project ทดสอบ'
+    }
   }
-  # ตัวป้องกัน: ห้ามกู้คืนทับ Production
-  if ($t.Url -match $ProductionRef -or $t.Ref -eq $ProductionRef) { Stop-Pksa "ปลายทางคือ Production ($ProductionRef) — เครื่องมือนี้ไม่อนุญาตให้กู้คืนทับ Production" }
-  try { $src = Get-Connection; if ($src.Host -eq $t.Host -and $src.Port -eq $t.Port -and $src.Db -eq $t.Db) { Stop-Pksa 'ปลายทางเป็นฐานข้อมูลเดียวกับต้นทาง' } } catch { if ($_.Exception.Message -match 'ปลายทางเป็นฐานข้อมูลเดียวกับต้นทาง') { throw } }
+  Step 'ตรวจปลายทาง (ห้ามกู้คืนทับ Production)'
+  $src = $null
+  try { $src = Get-Connection } catch { Warn 'ไม่พบการเชื่อมต่อต้นทางที่บันทึกไว้ — ข้ามการเทียบกับต้นทางสด' }
+  # ชั้นที่ 1: ข้อมูลการเชื่อมต่อ + Project ID ที่พิมพ์ยืนยัน (ยังไม่เชื่อมต่อ)
+  $why = Get-TargetConnBlock $t $typedRef $src
+  if ($why) { Stop-Pksa "$why — เครื่องมือนี้ไม่อนุญาตให้กู้คืนทับ Production หรือฐานต้นทาง" }
+  Ok ('1) Project ID / โฮสต์ / ผู้ใช้ ไม่ใช่ Production' + $(if ($t.Ref) { " (ปลายทาง $($t.Ref))" } else { '' }))
+  # ชั้นที่ 2: ที่อยู่ IP ต้องไม่ตรงกับเครื่องฐานข้อมูล Production (โฮสต์ตรง db.<ref>.supabase.co)
+  $ta = @(Get-HostAddrs $t.Host)
+  $pa = @(Get-HostAddrs "db.$ProductionRef.supabase.co")
+  if (Test-AddrOverlap $ta $pa) { Stop-Pksa 'ที่อยู่ IP ของปลายทางตรงกับเครื่องฐานข้อมูล Production — ไม่อนุญาตให้กู้คืนทับ Production' }
+  Ok ('2) ที่อยู่ IP ปลายทางไม่ตรงกับ Production' + $(if (-not $pa.Count) { ' (ไม่พบ IP ของ Production ใน DNS — ใช้ชั้นอื่นตัดสิน)' } else { '' }))
+  # ชั้นที่ 3: รหัสประจำเซิร์ฟเวอร์ (อ่านอย่างเดียว) ต้องต่างจากต้นทางที่สำรองไว้และต้นทางสด
+  $tid = Get-ServerIdentity $t
+  $info = $null
+  if (Test-Path (Join-Path $dir 'info.json')) { $info = [IO.File]::ReadAllText((Join-Path $dir 'info.json')) | ConvertFrom-Json }
+  if ($info -and $info.server_id -and (Test-SameServer $tid $info.server_id)) { Stop-Pksa 'ปลายทางคือเซิร์ฟเวอร์/ฐานเดียวกับที่สำรองมา — ไม่อนุญาตให้กู้คืนทับ Production หรือฐานต้นทาง' }
+  $live = $null
+  if ($src) { try { $live = Get-ServerIdentity $src } catch { Warn 'อ่านรหัสเซิร์ฟเวอร์ของต้นทางสดไม่ได้ — ใช้รหัสในไฟล์สำรองแทน' } }
+  if ($live -and (Test-SameServer $tid $live)) { Stop-Pksa 'ปลายทางคือเซิร์ฟเวอร์/ฐานเดียวกับต้นทาง (Production) — ไม่อนุญาตให้กู้คืนทับ Production หรือฐานต้นทาง' }
+  if (-not ($info -and $info.server_id) -and -not $live) { Stop-Pksa 'ยืนยันไม่ได้ว่าปลายทางต่างจากต้นทาง (ไม่มีรหัสเซิร์ฟเวอร์ในไฟล์สำรองและอ่านจากต้นทางไม่ได้) — สำรองใหม่ด้วยเครื่องมือรุ่นนี้ก่อน' }
+  Ok '3) รหัสประจำเซิร์ฟเวอร์ปลายทางต่างจากต้นทาง/Production'
+  # ชั้นที่ 4: ปลายทางต้องว่าง (ไม่มีตาราง/สคีมาของระบบ และไม่มีบัญชีผู้ใช้)
   $empty = Invoke-Sql $t "select (to_regclass('public.profiles') is null and not exists (select 1 from pg_namespace where nspname in ('app', 'backup_v100')))::text"
   if ($empty -ne 'true') { Stop-Pksa 'ฐานปลายทางไม่ว่าง (มีตาราง/สคีมาของระบบอยู่แล้ว) — ใช้ฐานข้อมูลใหม่ที่ว่างเท่านั้น' }
+  $noUsers = Invoke-Sql $t "select case when to_regclass('auth.users') is null then 'true' else (xpath('/row/n/text()', query_to_xml('select (not exists (select 1 from auth.users))::text as n', false, true, '')))[1]::text end"
+  if ($noUsers -ne 'true') { Stop-Pksa 'ฐานปลายทางไม่ว่าง (มีบัญชีผู้ใช้อยู่แล้ว) — ใช้ฐานข้อมูลใหม่ที่ว่างเท่านั้น' }
+  Ok '4) ฐานปลายทางว่าง'
   if ($env:PKSA_ASSUME_YES -ne '1') {
-    $ans = Read-Host ("พิมพ์ RESTORE-TEST เพื่อยืนยันกู้คืนไปยัง {0}" -f $t.Host)
+    $ans = Read-Host ("พิมพ์ RESTORE-TEST เพื่อยืนยันกู้คืนไปยัง {0}" -f $(if ($t.Ref) { "Project $($t.Ref)" } else { $t.Host }))
     if ($ans -ne 'RESTORE-TEST') { Stop-Pksa 'ยกเลิกโดยผู้ใช้' }
   }
   $m = [IO.File]::ReadAllText((Join-Path $dir 'manifest.json')) | ConvertFrom-Json
@@ -737,7 +803,7 @@ function Invoke-RestoreTest {
   $rows = Compare-Manifest $m $b
   $names = @{ tables = 'ข้อมูลตาราง (จำนวนแถว + md5 ทุกแถว)'; functions = 'ฟังก์ชัน (source + SECURITY DEFINER/search_path/owner)'; policies = 'RLS Policies'; rls = 'สถานะเปิด RLS'
     triggers = 'Triggers'; constraints = 'Constraints'; indexes = 'Indexes'; views = 'Views'; types = 'Types/Enums'; sequences = 'Sequences (ค่าล่าสุด)'; auth = 'ข้อมูล Authentication (จำนวน + ID)'; acl = 'สิทธิ์ GRANT/REVOKE' }
-  $lines = @("รายงานทดสอบกู้คืน PK Smart Attendance — $(Get-Date -Format 's')", "สำเนา: $dir", "ปลายทาง: $($t.Host) (PostgreSQL $($b.server_version))", '')
+  $lines = @("รายงานทดสอบกู้คืน PK Smart Attendance — $(Get-Date -Format 's')", "สำเนา: $dir", "ปลายทาง: $($t.Host)$(if ($t.Ref) { " · Project $($t.Ref)" }) (PostgreSQL $($b.server_version))", 'PASS ด่านป้องกัน Production 4 ชั้น: Project ID · ที่อยู่ IP · รหัสประจำเซิร์ฟเวอร์ · ฐานปลายทางว่าง', '')
   $allOk = $true
   foreach ($r in $rows) {
     $ok = ($r.Diff.Count -eq 0); if (-not $ok) { $allOk = $false }
@@ -947,6 +1013,31 @@ function Invoke-SelfTest {
   $u2 = ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:p%40ss%20w@aws-0-x.pooler.supabase.com:5432/postgres'
   if ($u2.Password -ne 'p@ss w' -or $u2.Url -match 'p%40ss') { Write-Log 'FAIL' 'ถอดรหัสผ่านใน URI'; $bad++ } else { Ok 'รหัสผ่านใน URI ถูกถอดและไม่อยู่ใน URL ที่บันทึก' }
   try { Test-SupabaseUri (ConvertFrom-ConnUri 'postgresql://postgres.abcdefghijklmnopqrst:x@aws-0-x.pooler.supabase.com:6543/postgres'); Write-Log 'FAIL' 'ไม่ปฏิเสธพอร์ต 6543'; $bad++ } catch { Ok 'ปฏิเสธ Transaction pooler (6543)' }
+  # ตัวป้องกันปลายทางการกู้คืน (คำสั่งที่ 036/2569 ข้อ 4)
+  $P = $ProductionRef; $T = 'abcdefghijklmnopqrst'
+  $pool = 'aws-0-ap-southeast-1.pooler.supabase.com'
+  $srcC = ConvertFrom-ConnUri "postgresql://postgres.$P@${pool}:5432/postgres"
+  $guard = @(
+    @("postgresql://postgres.$P@${pool}:5432/postgres", $T, $true, 'ชื่อผู้ใช้ pooler เป็นของ Production'),
+    @("postgresql://postgres@db.$P.supabase.co:5432/postgres", '', $true, 'โฮสต์ตรงของ Production'),
+    @("postgresql://postgres:x@db.$P.supabase.co:5432/app_restore", '', $true, 'Production แม้เปลี่ยนชื่อฐาน'),
+    @("postgresql://postgres.$T@${pool}:5432/postgres", $P, $true, 'พิมพ์ Project ID ของ Production'),
+    @("postgresql://postgres.$T@${pool}:5432/postgres", '', $true, 'ไม่พิมพ์ Project ID'),
+    @("postgresql://postgres.$T@${pool}:5432/postgres", 'zzzzzzzzzzzzzzzzzzzz', $true, 'Project ID ที่พิมพ์ไม่ตรงกับ Connection string'),
+    @("postgresql://postgres@${pool}:5432/postgres", $T, $true, 'pooler ที่ไม่มี Project ID ในชื่อผู้ใช้'),
+    @("postgresql://postgres.$T@${pool}:5432/postgres", $T.ToUpper(), $false, 'Project ทดสอบ ภูมิภาคเดียวกับ Production (โฮสต์ pooler เดียวกัน)'),
+    @('postgresql://postgres@127.0.0.1:5432/pksa_tgt', '', $false, 'ฐานทดสอบในเครื่อง')
+  )
+  foreach ($g in $guard) {
+    $why = Get-TargetConnBlock (ConvertFrom-ConnUri $g[0]) $g[1] $srcC
+    if ([bool]$why -ne $g[2]) { Write-Log 'FAIL' ("ด่านปลายทาง: {0} → {1}" -f $g[3], $(if ($why) { $why } else { 'ผ่าน' })); $bad++ } else { Ok ("ด่านปลายทาง: {0} → {1}" -f $g[3], $(if ($g[2]) { 'หยุด' } else { 'ผ่าน' })) }
+  }
+  $ipOk = (Test-AddrOverlap @('2406:da18::1', '10.0.0.1') @('2406:da18::1')) -and -not (Test-AddrOverlap @('10.0.0.2') @('2406:da18::1')) -and -not (Test-AddrOverlap @() @())
+  if (-not $ipOk) { Write-Log 'FAIL' 'ด่าน IP'; $bad++ } else { Ok 'ด่าน IP: ตรวจพบ IP ซ้ำกับ Production / ไม่ตรง → ผ่าน' }
+  $a1 = [pscustomobject]@{ sys = '7300000000000000001:postgres'; pm = '20261201000000000000:5:postgres' }
+  $sameOk = (Test-SameServer $a1 ([pscustomobject]@{ sys = '7300000000000000001:postgres'; pm = 'x' })) -and (Test-SameServer $a1 ([pscustomobject]@{ sys = ''; pm = $a1.pm })) -and
+    -not (Test-SameServer $a1 ([pscustomobject]@{ sys = '7300000000000000002:postgres'; pm = 'y' })) -and -not (Test-SameServer $a1 $null)
+  if (-not $sameOk) { Write-Log 'FAIL' 'ด่านรหัสเซิร์ฟเวอร์'; $bad++ } else { Ok 'ด่านรหัสประจำเซิร์ฟเวอร์: เซิร์ฟเวอร์เดียวกัน → หยุด / ต่างกัน → ผ่าน' }
   $leak = @(
     @(('ERROR:  duplicate key value violates unique constraint "profiles_email_key"' + "`n" + 'DETAIL:  Key (email)=(somchai@example.go.th) already exists.'), 'somchai'),
     @('DETAIL:  Key (first_name, last_name)=(สมชาย, ใจดี) conflicts with existing key (x).', 'สมชาย'),
