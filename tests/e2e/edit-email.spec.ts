@@ -32,6 +32,7 @@ test('แก้อีเมลรายคน และส่งลิงก์�
   await expect(page.getByRole('status').filter({ hasText: 'แก้อีเมลเป็น two.new@example.invalid' }).first()).toBeVisible();
   page.once('dialog', (d) => d.accept());
   await page.getByRole('button', { name: 'ส่งลิงก์ตั้งรหัสผ่าน' }).first().click();
-  await expect(page.getByRole('status').filter({ hasText: 'ส่งลิงก์ตั้งรหัสผ่านแล้ว' }).first()).toBeVisible();
-  expect(st.inviteCalls.map((b) => b.action)).toEqual(['update_email', 'send_reset']);
+  // ข้อความของขั้น "แก้อีเมล" มีคำว่า "ส่งลิงก์ตั้งรหัสผ่านแล้ว" อยู่ก่อน — รอจนคำขอ send_reset ถูกส่งจริง ไม่ใช่แค่ข้อความเดิมบนจอ
+  await expect.poll(() => st.inviteCalls.map((b) => b.action)).toEqual(['update_email', 'send_reset']);
+  await expect(page.getByRole('status').filter({ hasText: /^ส่งลิงก์ตั้งรหัสผ่านแล้ว/ }).first()).toBeVisible();
 });

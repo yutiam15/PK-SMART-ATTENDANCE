@@ -297,7 +297,7 @@ end $$;
 revoke all on function device_guard.kiosk_record(uuid, uuid, uuid, text, double precision, double precision, double precision, timestamptz, timestamptz, text) from public, anon, authenticated;
 grant usage on schema device_guard to service_role;
 grant execute on function device_guard.kiosk_record(uuid, uuid, uuid, text, double precision, double precision, double precision, timestamptz, timestamptz, text) to service_role;
--- ▼ migration 20261215000100_overtime.sql
+-- ▼ migration 20261220000100_overtime.sql
 create schema if not exists ot;
 revoke all on schema ot from public;
 grant usage on schema ot to authenticated, service_role;

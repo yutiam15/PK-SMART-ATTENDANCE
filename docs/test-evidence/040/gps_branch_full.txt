@@ -1,0 +1,69 @@
+# 040 gps branch full run — 2026-12-15T22:29:39Z — working tree ที่ commit เป็น 6fd202c (ไม่มีการแก้โค้ดหลังรัน)
+## integration
+
+ Test Files  12 passed (12)
+      Tests  196 passed (196)
+   Start at  22:29:39
+   Duration  22.63s (tests 99%, import 1%)
+
+## tsc
+tsc: 0 errors
+## lint
+✖ 68 problems (0 errors, 68 warnings)
+
+## scan-secrets
+ไม่พบคีย์ลับใน: .
+## unit
+ Test Files  10 passed (10)
+      Tests  96 passed (96)
+## e2e (playwright --trace off)
+  8 skipped
+  116 passed (1.1m)
+
+## prod build
+✓ built in 366ms
+OK: ไม่พบโค้ด Sandbox ใน build ปกติ (8 ไฟล์ · 4 เครื่องหมาย)
+## sandbox build
+✓ built in 375ms
+OK: build Sandbox มีโค้ด Sandbox (5 จุด) ใน 8 ไฟล์
+ไม่พบคีย์ลับใน: ../srv/pksa-040-sandbox
+OK: ../srv/pksa-040-sandbox (base /pksa-040-sandbox/)
+
+## รายการทดสอบ gps_fallback.test.ts (verbose)
+ ✓ tests/integration/gps_fallback.test.ts > สิทธิ์และความปลอดภัย (ข้อ 8 Security) > anon ไม่มีสิทธิ์ใดกับตารางใหม่ และเรียกฟังก์ชันใน gps_guard ไม่ได้ 9ms
+ ✓ tests/integration/gps_fallback.test.ts > สิทธิ์และความปลอดภัย (ข้อ 8 Security) > ไม่มีคอลัมน์พิกัดในตารางใหม่ (ห้ามสร้าง/เก็บพิกัดเทียม) 4ms
+ ✓ tests/integration/gps_fallback.test.ts > สิทธิ์และความปลอดภัย (ข้อ 8 Security) > ผู้ใช้กำหนดเวลา/ธง/ผลรับรองเองไม่ได้ (สิทธิ์ระดับคอลัมน์) 3ms
+ ✓ tests/integration/gps_fallback.test.ts > สิทธิ์และความปลอดภัย (ข้อ 8 Security) > ยื่นแทนผู้อื่นไม่ได้ (RLS) · ลบไม่ได้ 2ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > บันทึกเหตุขัดข้อง: เวลา Server เท่านั้น · ไม่มีพิกัด 3ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > ยื่นคำขอสำรอง → สร้างคำขอแก้ไขเดิม (PENDING) · ยังไม่มีรายการลงเวลา · เวลา 3 ค่าแยกกัน 14ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > Dashboard: วันนั้นเป็น "รอพิจารณา" ไม่ใช่ลงเวลาสำเร็จ (ข้อ 5) 1ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > ห้ามอนุมัติก่อนรับรองเวลา (GPS_NOT_CERTIFIED) — ไม่มีค่าเริ่มต้นอัตโนมัติ 7ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > ผู้ยื่นรับรองเองไม่ได้ · ผู้ไม่มีสิทธิ์อนุมัติรับรองไม่ได้ 5ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > ต้องเลือกค่ารับรอง (ส่งค่าว่างไม่ได้) · เปลี่ยนคอลัมน์อื่นไม่ได้ 5ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > การรับรองต้องมีเหตุผล (≥10) และหลักฐาน (≥5) — ส่งว่าง/ช่องว่าง/สั้นไม่ได้ 14ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > ผู้อนุมัติเลือก "เวลารับแจ้งเหตุ" → เวลารับรอง = 08:05 · บันทึก audit · คำขอเดิมยังรออนุมัติ 7ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > อนุมัติด้วยกระบวนการเดิม → รายการ CORRECTION ไม่มีพิกัด เวลา = เวลาที่รับรอง 11ms
+ ✓ tests/integration/gps_fallback.test.ts > เวลา 3 ค่าแยกกัน + ห้ามอนุมัติอัตโนมัติ (Q1, ข้อ 2–3) > อนุมัติแล้วรับรองซ้ำไม่ได้ 3ms
+ ✓ tests/integration/gps_fallback.test.ts > กันส่งซ้ำ จำกัดความถี่ กันใช้ผิดวัตถุประสงค์ (ข้อ 4) > คีย์เดิมส่งซ้ำ → GPS_FALLBACK_REPLAY (ไม่สร้างคำขอที่สอง) 6ms
+ ✓ tests/integration/gps_fallback.test.ts > กันส่งซ้ำ จำกัดความถี่ กันใช้ผิดวัตถุประสงค์ (ข้อ 4) > คีย์ใหม่แต่คำขอเดิมยังรอ → DUPLICATE_PENDING จากกระบวนการเดิม 2ms
+ ✓ tests/integration/gps_fallback.test.ts > กันส่งซ้ำ จำกัดความถี่ กันใช้ผิดวัตถุประสงค์ (ข้อ 4) > ลงเวลาด้วย GPS สำเร็จแล้ว → ใช้ช่องทางสำรองไม่ได้ (GPS_ALREADY_RECORDED) 25ms
+ ✓ tests/integration/gps_fallback.test.ts > กันส่งซ้ำ จำกัดความถี่ กันใช้ผิดวัตถุประสงค์ (ข้อ 4) > ยกเลิกแล้วสรุปรายวันกลับเป็นสถานะเดิม (ไม่ค้าง "รอพิจารณา") 4ms
+ ✓ tests/integration/gps_fallback.test.ts > กันส่งซ้ำ จำกัดความถี่ กันใช้ผิดวัตถุประสงค์ (ข้อ 4) > ไม่เกิน 4 คำขอใน 24 ชั่วโมง → GPS_RATE_LIMITED · ธง GPS_FALLBACK_FREQUENT ตั้งแต่ครั้งที่ 3 (ไม่ปิดกั้น) 17ms
+ ✓ tests/integration/gps_fallback.test.ts > กันส่งซ้ำ จำกัดความถี่ กันใช้ผิดวัตถุประสงค์ (ข้อ 4) > บันทึกเหตุขัดข้องเกิน 20 ครั้ง/ชั่วโมง → GPS_RATE_LIMITED 34ms
+ ✓ tests/integration/gps_fallback.test.ts > ผู้ดูข้อมูล (RLS อ่าน) > ผู้ยื่นเห็นของตน · บุคลากรอื่นไม่เห็น · ผู้อนุมัติเห็น 11ms
+ ✓ tests/integration/gps_fallback.test.ts > ร่วมกับ Device Binding (ข้อ 7) > โหมด OFF → device_verified = null ไม่มีธงอุปกรณ์ 6ms
+ ✓ tests/integration/gps_fallback.test.ts > ร่วมกับ Device Binding (ข้อ 7) > โหมด MONITOR ไม่มีบัตรผ่าน → ยื่นได้แต่มีธง DEVICE_NOT_VERIFIED · มีบัตรผ่าน → ใช้บัตร 1 ใบ 11ms
+      Tests  23 passed (23)
+
+## รายการทดสอบ E2E gps-fallback.spec.ts
+  ✓   2 [desktop] › tests/e2e/gps-fallback.spec.ts:21:3 › ลงเวลาสำรอง (Samsung Internet จำลอง) › ไม่อนุญาตตำแหน่ง (PWA) → คำแนะนำ Samsung · บันทึกเหตุขัดข้องโดยไม่มีพิกัด · ยื่นคำขอ → "รอพิจารณา" ไม่ใช่ลงเวลาสำเร็จ (727ms)
+  ✓   1 [mobile-android] › tests/e2e/gps-fallback.spec.ts:21:3 › ลงเวลาสำรอง (Samsung Internet จำลอง) › ไม่อนุญาตตำแหน่ง (PWA) → คำแนะนำ Samsung · บันทึกเหตุขัดข้องโดยไม่มีพิกัด · ยื่นคำขอ → "รอพิจารณา" ไม่ใช่ลงเวลาสำเร็จ (810ms)
+  ✓   3 [desktop] › tests/e2e/gps-fallback.spec.ts:57:3 › ลงเวลาสำรอง (Samsung Internet จำลอง) › เน็ตหลุดระหว่างส่งคำขอ → ส่งซ้ำด้วยคีย์เดิม (ไม่เกิดคำขอซ้ำ) (648ms)
+  ✓   4 [mobile-android] › tests/e2e/gps-fallback.spec.ts:57:3 › ลงเวลาสำรอง (Samsung Internet จำลอง) › เน็ตหลุดระหว่างส่งคำขอ → ส่งซ้ำด้วยคีย์เดิม (ไม่เกิดคำขอซ้ำ) (669ms)
+  ✓   5 [desktop] › tests/e2e/gps-fallback.spec.ts:83:3 › ลงเวลาสำรอง (Samsung Internet จำลอง) › ออฟไลน์ → ปุ่มลงเวลาสำรองใช้ไม่ได้ (ไม่เก็บคำขอไว้ส่งภายหลัง) (467ms)
+  ✓   6 [mobile-android] › tests/e2e/gps-fallback.spec.ts:83:3 › ลงเวลาสำรอง (Samsung Internet จำลอง) › ออฟไลน์ → ปุ่มลงเวลาสำรองใช้ไม่ได้ (ไม่เก็บคำขอไว้ส่งภายหลัง) (447ms)
+  ✓   7 [desktop] › tests/e2e/gps-fallback.spec.ts:109:3 › ผู้อนุมัติ: รับรองเวลาก่อนอนุมัติ + Dashboard แยกรายการ › อนุมัติไม่ได้จนกว่าจะเลือกเวลาที่รับรอง · เวลา 3 ค่าแสดงแยกกัน (614ms)
+  ✓   8 [mobile-android] › tests/e2e/gps-fallback.spec.ts:109:3 › ผู้อนุมัติ: รับรองเวลาก่อนอนุมัติ + Dashboard แยกรายการ › อนุมัติไม่ได้จนกว่าจะเลือกเวลาที่รับรอง · เวลา 3 ค่าแสดงแยกกัน (612ms)
+  ✓   9 [desktop] › tests/e2e/gps-fallback.spec.ts:137:3 › ผู้อนุมัติ: รับรองเวลาก่อนอนุมัติ + Dashboard แยกรายการ › Dashboard: GPS ขัดข้องรอพิจารณาแสดงแยก และไม่นับใน "ลงเวลาแล้ว" (424ms)
+  ✓  10 [mobile-android] › tests/e2e/gps-fallback.spec.ts:137:3 › ผู้อนุมัติ: รับรองเวลาก่อนอนุมัติ + Dashboard แยกรายการ › Dashboard: GPS ขัดข้องรอพิจารณาแสดงแยก และไม่นับใน "ลงเวลาแล้ว" (472ms)
+  10 passed (5.5s)

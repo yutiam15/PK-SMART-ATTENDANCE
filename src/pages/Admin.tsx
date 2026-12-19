@@ -5,6 +5,7 @@ import { useAuth } from '../lib/session';
 import { thaiDateTime, workDateThai, bangkokDateISO } from '../lib/thaiDate';
 import { ROLE_LABEL } from '../lib/labels';
 import { MapView, type MapOffice } from '../components/MapView';
+import { directorRemove, removedOfficeIds, askRemovalReason, type RemoveKind } from '../lib/directorRemove';
 import { parseEmailUpdates, parseStaffTable, type EmailUpdateRow, type StaffRow } from '../lib/bulkInvite';
 
 const ROLES = ['EMPLOYEE', 'HR_OFFICER', 'DIRECTOR', 'SYSTEM_ADMIN'];
@@ -35,6 +36,7 @@ export function Admin() {
   const [rowMsg, setRowMsg] = useState<Record<string, { ok: boolean; t: string }>>({});
   const [inviteMsg, setInviteMsg] = useState<{ ok: boolean; t: string } | null>(null);
   const [newGroup, setNewGroup] = useState('');
+  const [removing, setRemoving] = useState<string | null>(null);
 
   const report = (r: { ok: boolean; message?: string; code?: string }, ok = 'บันทึกแล้ว') => setMsg({ ok: r.ok, t: r.ok ? (r.message ?? ok) : (r.message ?? r.code ?? 'ไม่สำเร็จ') });
 
@@ -46,15 +48,28 @@ export function Admin() {
     if (r.ok) setUsers((list) => list.map((x) => (x.id === u.id ? { ...x, work_group_id: groupId || null } : x)));
   }  const load = () => {
     sb().from('system_settings').select('*').single().then(({ data }) => setSettings(data));
-    rpc<any>('get_map_layers').then((r) => r.ok && setLayers({ province: r.province, offices: r.offices }));
+    Promise.all([rpc<any>('get_map_layers'), removedOfficeIds()]).then(([r, gone]) =>
+      r.ok && setLayers({ province: r.province, offices: (r.offices ?? []).filter((o: { id: string }) => !gone.has(o.id)) }));
     sb().from('work_groups').select('*').order('name').then(({ data }) => setGroups(data ?? []));
-    if (isAdmin || isDirector) sb().from('profiles').select('*').order('employee_code').then(({ data }) => setUsers(data ?? []));
+    // รายชื่อที่ผู้อำนวยการนำออกแล้ว (removed_at) ไม่แสดงในรายการ · ประวัติยังอยู่ในฐานข้อมูล
+    if (isAdmin || isDirector) sb().from('profiles').select('*').order('employee_code').then(({ data }) => setUsers((data ?? []).filter((u: { removed_at?: string | null }) => !u.removed_at)));
     if (isAdmin) {
       sb().from('user_roles').select('user_id, role').then(({ data }) => setRoles(data ?? []));
     }
     sb().from('audit_logs').select('*').order('id', { ascending: false }).limit(100).then(({ data }) => setAudit(data ?? []));
   };
   useEffect(load, [isAdmin, isDirector]);
+
+  /** คำสั่ง 042: ผู้อำนวยการลบรายชื่อ/พิกัด — Trigger ฝั่งฐานข้อมูลตัดสินว่าลบถาวรหรือนำออกโดยเก็บประวัติ */
+  async function remove(kind: RemoveKind, id: string, what: string) {
+    const reason = askRemovalReason(what);
+    if (!reason || !status) return;
+    setRemoving(id);
+    const r = await directorRemove(status.organization.id, kind, id, reason);
+    setRemoving(null);
+    setMsg({ ok: r.ok, t: r.ok ? r.message : `ลบไม่สำเร็จ: ${r.message}` });
+    if (r.ok) { load(); void refresh(); }
+  }
 
   async function saveSettings() {
     const keys = ['accuracy_threshold_m', 'max_position_age_s', 'clock_skew_flag_s', 'work_start', 'work_end', 'grace_minutes', 'workdays', 'max_speed_kmh',
@@ -210,7 +225,9 @@ export function Admin() {
               <td>{!o.is_confirmed && isDirector && <button className="btn small gold" onClick={async () => {
                 if (!window.confirm(`ยืนยันพิกัด ${o.office_code} v${o.version}: ${o.latitude.toFixed(6)}, ${o.longitude.toFixed(6)} รัศมี ${o.radius_m} ม. ?`)) return;
                 report(await rpc('confirm_office', { p_id: o.id, p_note: confirmNote || null }), 'ยืนยันพิกัดแล้ว'); load(); void refresh(); }}>ยืนยันพิกัด</button>}
-                {!o.is_confirmed && !isDirector && <span className="hint">รอผู้อำนวยการยืนยัน</span>}</td></tr>
+                {!o.is_confirmed && !isDirector && <span className="hint">รอผู้อำนวยการยืนยัน</span>}
+                {isDirector && <button className="btn small danger" style={{ marginLeft: 6 }} data-testid={`remove-office-${o.office_code}-v${o.version}`} disabled={removing === o.id}
+                  onClick={() => remove('OFFICE', o.id, `พิกัด ${o.office_code} v${o.version} (${o.latitude.toFixed(6)}, ${o.longitude.toFixed(6)})`)}>{removing === o.id ? 'กำลังลบ…' : 'ลบพิกัด'}</button>}</td></tr>
           ))}
         </tbody></table></div>
         {isAdmin && (
@@ -232,6 +249,22 @@ export function Admin() {
           </div>
         )}
       </section>
+
+      {isDirector && (
+        <section className="card" data-testid="director-people">
+          <h2>ลบรายชื่อบุคลากร (ผู้อำนวยการ)</h2>
+          <p className="hint">ใช้ลบรายชื่อที่เพิ่มผิด เพิ่มซ้ำ หรือรายชื่อทดลอง · ถ้ายังไม่มีข้อมูลใดในระบบ ระบบลบถาวร · ถ้ามีประวัติ (เช่น ลงเวลาแล้ว) ระบบเก็บประวัติไว้ ปิดบัญชี และนำออกจากรายชื่อ · ลบตนเอง รหัส DIR001 ผู้อนุมัติสำรอง และผู้อำนวยการ/ผู้ดูแลระบบคนสุดท้ายไม่ได้ · ทุกการลบมีบันทึกเหตุผลถาวร</p>
+          <div className="table-wrap"><table><thead><tr><th>รหัส</th><th>ชื่อ</th><th>ตำแหน่ง</th><th>สถานะ</th><th></th></tr></thead><tbody>
+            {users.map((u) => (
+              <tr key={u.id}><td>{u.employee_code}</td><td>{u.first_name} {u.last_name}<div className="hint">{u.email}</div></td><td>{u.position ?? '–'}</td>
+                <td>{u.status === 'ACTIVE' ? 'ใช้งาน' : u.status === 'SUSPENDED' ? 'ระงับ' : 'ปิดบัญชี'}</td>
+                <td>{u.id !== status?.profile.id && <button className="btn small danger" data-testid={`remove-person-${u.employee_code}`} disabled={removing === u.id}
+                  onClick={() => remove('PERSON', u.id, `รายชื่อ ${u.first_name} ${u.last_name} (${u.employee_code})`)}>{removing === u.id ? 'กำลังลบ…' : 'ลบรายชื่อ'}</button>}</td></tr>
+            ))}
+            {users.length === 0 && <tr><td colSpan={5} className="center muted">ไม่มีรายชื่อ</td></tr>}
+          </tbody></table></div>
+        </section>
+      )}
 
       {isAdmin && (
         <section className="card">

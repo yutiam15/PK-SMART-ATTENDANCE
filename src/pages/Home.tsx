@@ -5,11 +5,15 @@ import { useOnline } from '../lib/useOnline';
 import { acquirePosition, GeoError, type Reading } from '../lib/geo';
 import { NetworkError, recordAttendance, reverseGeocode, rpc, type AttendanceEvent } from '../lib/api';
 import { newIdempotencyKey } from '../lib/idempotency';
+import { removedOfficeIds } from '../lib/directorRemove';
 import { thaiDateLong, thaiTime, thaiTimeShort } from '../lib/thaiDate';
-import { EVENT_TYPE_LABEL, FLAG_LABEL, WORK_TYPES, WORK_TYPE_LABEL } from '../lib/labels';
+import { EVENT_TYPE_LABEL, WORK_TYPES, WORK_TYPE_LABEL, flagText } from '../lib/labels';
 import { StatusBadge } from '../components/StatusBadge';
 import { MapView, type MapOffice } from '../components/MapView';
 import { deviceStatus, verifyForAttendance } from '../lib/device';
+import { collectDiag } from '../lib/gpsHelp';
+import { reportGpsFailure, type FailureInfo } from '../lib/gpsApi';
+import { GpsFallbackPanel } from '../components/GpsFallbackPanel';
 
 type Phase = 'idle' | 'locating' | 'sending' | 'done' | 'error' | 'unknown';
 type EventType = 'CHECK_IN' | 'CHECK_OUT';
@@ -38,6 +42,7 @@ export function Home() {
   const pending = useRef<{ key: string; type: EventType; reading: Reading } | null>(null);
   const [deviceMode, setDeviceMode] = useState<string>('UNKNOWN');
   const verifiedKey = useRef<string | null>(null);
+  const [gpsFail, setGpsFail] = useState<FailureInfo | null>(null);   // คำสั่ง 040/2569
   useEffect(() => { deviceStatus().then((r) => setDeviceMode(r.ok && r.mode ? r.mode : 'UNKNOWN')).catch(() => setDeviceMode('UNKNOWN')); }, []);
 
   // นาฬิกาอ้างอิงเวลาเซิร์ฟเวอร์ (แสดงผลเท่านั้น — เวลาทางการกำหนดโดย Backend)
@@ -46,8 +51,8 @@ export function Home() {
   const serverNow = new Date(now + offset);
 
   useEffect(() => {
-    rpc<{ ok: boolean; province: any; offices: MapOffice[] }>('get_map_layers')
-      .then((r) => r.ok && setLayers({ province: r.province?.geojson ?? null, offices: (r.offices ?? []).filter((o) => o.is_confirmed) }))
+    Promise.all([rpc<{ ok: boolean; province: any; offices: (MapOffice & { id?: string })[] }>('get_map_layers'), removedOfficeIds()])
+      .then(([r, gone]) => r.ok && setLayers({ province: r.province?.geojson ?? null, offices: (r.offices ?? []).filter((o) => o.is_confirmed && !(o.id && gone.has(o.id))) }))
       .catch(() => setLayers(null));
   }, []);
 
@@ -108,17 +113,24 @@ export function Home() {
   async function start(type: EventType) {
     if (!online) { setMessage({ kind: 'error', text: 'ขณะนี้ออฟไลน์ ไม่สามารถลงเวลาได้ กรุณาเชื่อมต่ออินเทอร์เน็ต' }); return; }
     if (!status?.privacy_acknowledged) { nav('/privacy'); return; }
-    setMessage(null); setReceipt(null); setPhase('locating');
+    setMessage(null); setReceipt(null); setGpsFail(null); setPhase('locating');
     let reading: Reading;
+    let tries = 0;
     try {
       reading = await acquirePosition({
         thresholdM: status.settings.accuracy_threshold_m, maxAgeMs: status.settings.max_position_age_s * 1000, attempts: 3,
-        onProgress: (i, best) => setProgress(`กำลังอ่านพิกัด ครั้งที่ ${i}/3${best ? ` (ดีที่สุด ±${Math.round(best.accuracy)} ม.)` : ''} — กรุณาถือเครื่องนิ่ง ๆ`),
+        onProgress: (i, best) => (tries = i, setProgress(`กำลังอ่านพิกัด ครั้งที่ ${i}/3${best ? ` (ดีที่สุด ±${Math.round(best.accuracy)} ม.)` : ''} — กรุณาถือเครื่องนิ่ง ๆ`)),
       });
     } catch (e) {
       setPhase('error');
       const ge = e instanceof GeoError ? e : null;
       setMessage({ kind: 'error', code: ge?.code, text: (ge?.message ?? String(e)) + (ge?.best ? ` (ความแม่นยำที่ได้ ±${Math.round(ge.best.accuracy)} ม. เกณฑ์ ${status.settings.accuracy_threshold_m} ม.)` : '') });
+      if (ge) {
+        // บันทึกเหตุขัดข้อง (เวลา Server · ไม่มีพิกัด) เพื่อเป็นหลักฐาน "เวลารับแจ้งเหตุ" และสถิติสาเหตุ
+        const info: FailureInfo = { eventType: type, code: ge.code, attempts: tries, bestAccuracy: ge.best?.accuracy ?? null, diag: await collectDiag() };
+        setGpsFail(info);
+        void reportGpsFailure(status.organization.id, info);
+      }
       return;
     }
     const key = newIdempotencyKey();
@@ -185,7 +197,7 @@ export function Home() {
         </select>
         {(needsDetail || showForm) && (
           <>
-            <label htmlFor="detail">รายละเอียดภารกิจ / สถานที่ {needsDetail && <span className="muted">(จำเป็น)</span>}</label>
+            <label htmlFor="detail">{workType === 'AUDIT_FIELD' ? 'หน่วยรับตรวจ / รายละเอียดภารกิจ' : 'รายละเอียดภารกิจ / สถานที่'} {needsDetail && <span className="muted">(จำเป็น)</span>}</label>
             <input id="detail" value={detail} maxLength={500} onChange={(e) => setDetail(e.target.value)} placeholder="เช่น ตรวจสอบ อบต. … / ประชุมที่ …" disabled={busy} />
           </>
         )}
@@ -222,6 +234,9 @@ export function Home() {
                 <Link className="btn small secondary" to="/corrections">ยื่นคำขอลงเวลาด้วยเหตุจำเป็น</Link>
               </>}
             </div>
+            {gpsFail && message.code === gpsFail.code && (
+              <GpsFallbackPanel orgId={status.organization.id} failure={gpsFail} online={online} workType={workType} detail={detail} onSubmitted={() => void refresh()} />
+            )}
           </div>
         )}
       </section>
@@ -241,7 +256,7 @@ export function Home() {
             {placeName && <><dt>พื้นที่</dt><dd>{placeName}</dd></>}
             <dt>ประเภทงาน</dt><dd>{WORK_TYPE_LABEL[receipt.work_type]}</dd>
             <dt>การอนุมัติ</dt><dd><StatusBadge kind="approval" value={receipt.approval_status} /></dd>
-            {receipt.attendance_flags.length > 0 && <><dt>หมายเหตุ</dt><dd>{receipt.attendance_flags.map((f) => FLAG_LABEL[f] ?? f).join(' · ')}</dd></>}
+            {flagText(receipt.attendance_flags, receipt.work_type) && <><dt>หมายเหตุ</dt><dd>{flagText(receipt.attendance_flags, receipt.work_type)}</dd></>}
           </dl>
           <p className="hint">ข้อมูลอ้างอิง: ขอบเขตจังหวัด {receipt.boundary_version ?? '–'} · สำนักงาน {receipt.office_config_version ?? '–'}</p>
           {points.length > 0 && <MapView points={points} offices={layers?.offices ?? []} province={layers?.province} />}

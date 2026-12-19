@@ -1,0 +1,62 @@
+## ไฟล์ทั้งหมด (17)
+89804	./assets/Sarabun-Bold-BgATxLmo.ttf
+90220	./assets/Sarabun-Regular-Dax1MQhh.ttf
+927770	./assets/exceljs.min-BpuaTr2k.js
+900130	./assets/index-Bcg_w67Z.js
+23697	./assets/index-DDpX9IyN.css
+14578	./branding/sao-emblem.webp
+9075	./favicon.png
+17222	./icons/apple-touch-icon.png
+21053	./icons/icon-192.png
+122881	./icons/icon-512.png
+85235	./icons/maskable-512.png
+23684	./icons/pk-logo.webp
+1794	./index.html
+952	./manifest.webmanifest
+26	./robots.txt
+2341	./sw.js
+42	./version.json
+## 1 ต้องไม่พบ (ศูนย์ไฟล์)
+ldtzsacbkaoolyyvfyhw             0 ไฟล์
+eyJhbGci                         0 ไฟล์
+postgres://                      0 ไฟล์
+postgresql://                    0 ไฟล์
+github.io/PK-SMART-ATTENDANCE    0 ไฟล์
+sb_secret_[A-Za-z0-9]            0 ไฟล์
+## 2 CSP connect-src
+connect-src 'self' https://sandbox.pksa.invalid wss://sandbox.pksa.invalid https://nominatim.openstreetmap.org
+## 3 โดเมน https ในโค้ด (ข้อมูลประกอบ — ส่วนใหญ่เป็นลิงก์เอกสารของไลบรารี)
+     12 https://github.com
+      2 https://tile.openstreetmap.org
+      2 https://sandbox.pksa.invalid
+      2 https://reactrouter.com
+      2 https://react.dev
+      2 https://nominatim.openstreetmap.org
+      1 https://www.openstreetmap.org
+      1 https://stuk.github.io
+      1 https://rolldown.rs
+      1 https://leafletjs.com
+      1 https://*.tile.openstreetmap.org
+## 4 อีเมลในโค้ด (ต้องเป็นบัญชีสมมติ .invalid หรือของไลบรารี)
+director@sandbox.pksa.invalid
+fedor@indutny.com
+git@github.com
+staff@sandbox.pksa.invalid
+## 5 คำนำหน้าชื่อบุคคลในโค้ด (ตรวจด้วยตา)
+& Good Governance`,developer:`นายประยุทธ เอี่ยมสร้�
+]+@[^@\s]+\.[^@\s]+$/,nf=/^(?:นางสาว|น\.ส\.|นาง|นา�
+ษภาคม`,`มิถุนายน`,`กรกฎาคม`,`ส
+## 6 scan-secrets
+ไม่พบคีย์ลับใน: ../srv/pksa-040-sandbox
+## 7 แยก storage จากระบบจริง (origin เดียวกัน)
+sw cache: pksa-sbx-static-* เท่านั้น
+IndexedDB: pksa-sandbox-device เท่านั้น
+"name": "SANDBOX 040 – ทดสอบ (ไม่ใช่ระบบลงเวลาจริง)"
+"short_name": "SANDBOX ทดสอบ"
+"theme_color": "#5B21B6"
+<title>[SANDBOX ไม่ใช่ระบบจริง] PK Smart Attendance
+## 8 robots.txt
+User-agent: *
+Disallow: /
+install.html (คู่มือระบบจริง): ไม่มี
+RESULT: PASS

@@ -1,4 +1,4 @@
-// คำสั่งที่ 037/2569 — ปฏิบัติงานนอกเวลาราชการ (OT) · migration 20261215000100_overtime.sql
+// คำสั่งที่ 037/2569 — ปฏิบัติงานนอกเวลาราชการ (OT) · migration 20261220000100_overtime.sql
 // ฐานข้อมูลแยก (pksa_ot_it) · ข้อมูลสมมติจาก supabase/seed · นาฬิกาเซิร์ฟเวอร์จำลอง (pk.test_now)
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';

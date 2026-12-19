@@ -8,7 +8,7 @@ const STATIC_RE = /\.(?:js|css|woff2?|ttf|png|svg|webp|ico|webmanifest)$/i;
 
 self.addEventListener('install', (event) => {
   // cache: 'reload' = ข้าม HTTP cache ของเบราว์เซอร์ (GitHub Pages ตั้ง max-age=600) ไม่ให้เก็บ index.html ของรุ่นก่อนไว้เป็นหน้าออฟไลน์
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icons/icon-192.png']
+  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'icons/pk-icon-192.png', 'icons/pk-smart-logo.webp']
     .map((u) => new Request(u, { cache: 'reload' })))));
 });
 

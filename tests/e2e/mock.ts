@@ -36,6 +36,16 @@ export interface MockState {
   device?: MemState;
   /** โมดูล OT (คำสั่ง 037/2569) — ไม่กำหนด = จำลอง Production ที่ยังไม่ติดตั้ง (ตาราง ot_* ไม่มี → PGRST205) */
   ot?: OtMock;
+  /** คำสั่ง 040/2569: บันทึกเหตุ GPS ขัดข้อง / คำขอลงเวลาสำรอง / คำขอแก้ไขที่รอพิจารณา (จำลองพฤติกรรม Trigger ฝั่งฐานข้อมูล) */
+  gpsReports: any[];
+  gpsFallbacks: any[];
+  gpsCalls: any[];
+  gpsSubmitHandler?: (body: any, route: Route) => Promise<void> | void;
+  corrections: any[];
+  decideCalls: any[];
+  /** คำสั่ง 042/2569: พิกัดสำนักงาน (get_map_layers + office_locations) และบันทึกการลบของผู้อำนวยการ (จำลอง Trigger) */
+  offices?: any[];
+  removals: any[];
 }
 
 export interface OtMock {
@@ -55,7 +65,7 @@ export function eventFor(body: any, over: Record<string, any> = {}) {
 }
 
 export async function installMock(page: Page, opts: Partial<MockState> = {}) {
-  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], requests: [], profileCalls: [], privacyAck: true, ...opts };
+  const st: MockState = { today: [], recordCalls: [], inviteCalls: [], leaves: [], requests: [], profileCalls: [], privacyAck: true, gpsReports: [], gpsFallbacks: [], gpsCalls: [], corrections: [], decideCalls: [], removals: [], ...opts };
   await page.route('https://*.tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://tile.openstreetmap.org/**', (r) => r.abort());
   await page.route('https://e2e-mock.supabase.co/**', async (route) => {
@@ -90,7 +100,31 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         privacy_acknowledged: st.privacyAck, is_working_day: true, holiday: null, today: st.today, summary: null, can_approve: u.roles.includes('DIRECTOR'),
       });
     }
-    if (p === '/rest/v1/rpc/get_map_layers') return json(200, { ok: true, province: null, offices: [] });
+    if (p === '/rest/v1/rpc/get_map_layers') return json(200, { ok: true, province: null, offices: st.offices ?? [] });
+    if (p === '/rest/v1/office_locations' && st.offices) return json(200, st.offices.filter((o) => o.removed_at).map((o) => ({ id: o.id })));
+    if (p === '/rest/v1/director_removals' && req.method() === 'POST') {
+      const b = req.postDataJSON();
+      st.removals.push(b);
+      const fail = (code: string, t: string) => json(400, { code: 'P0001', message: `${code}: ${t}`, details: null, hint: null });
+      if (!st.user?.roles.includes('DIRECTOR')) return fail('RM_NOT_AUTHORIZED', 'การลบรายชื่อ/พิกัดสำนักงานเป็นอำนาจของผู้อำนวยการ');
+      if (String(b.reason ?? '').trim().length < 5) return fail('RM_REASON_REQUIRED', 'กรุณาระบุเหตุผลการลบอย่างน้อย 5 ตัวอักษร');
+      if (b.target_kind === 'PERSON') {
+        const u = (st.profiles ?? []).find((x) => x.id === b.target_id);
+        if (!u) return fail('RM_NOT_FOUND', 'ไม่พบรายชื่อ');
+        if (u.employee_code === 'DIR001') return fail('RM_PROTECTED', 'รายชื่อนี้เป็นบัญชีหลักของระบบ ลบไม่ได้');
+        const name = `${u.first_name} ${u.last_name}`;
+        if (u.has_history) { Object.assign(u, { status: 'DISABLED', removed_at: new Date().toISOString() });
+          return json(201, { result_mode: 'HIDDEN', result_message: `นำ ${name} ออกจากรายชื่อแล้ว (มีประวัติในระบบ จึงเก็บประวัติไว้และปิดการใช้งานบัญชี)` }); }
+        st.profiles = (st.profiles ?? []).filter((x) => x.id !== u.id);
+        return json(201, { result_mode: 'DELETED', result_message: `ลบรายชื่อ ${name} ออกจากระบบแล้ว` });
+      }
+      const o = (st.offices ?? []).find((x) => x.id === b.target_id && !x.removed_at);
+      if (!o) return fail('RM_NOT_FOUND', 'ไม่พบพิกัดสำนักงาน');
+      if ((st.offices ?? []).filter((x) => !x.removed_at && x.is_confirmed).length <= 1) return fail('RM_LAST_ACTIVE_OFFICE', 'ต้องเหลือพิกัดสำนักงานที่ใช้งานอยู่อย่างน้อย 1 รายการ');
+      if (o.has_history) { o.removed_at = new Date().toISOString(); return json(201, { result_mode: 'HIDDEN', result_message: `นำพิกัด ${o.office_code} v${o.version} ออกแล้ว (มีประวัติการลงเวลาอ้างอิง จึงเก็บไว้และยุติการใช้งาน)` }); }
+      st.offices = (st.offices ?? []).filter((x) => x.id !== o.id);
+      return json(201, { result_mode: 'DELETED', result_message: `ลบพิกัด ${o.office_code} v${o.version} แล้ว` });
+    }
     if (p === '/rest/v1/rpc/acknowledge_privacy_notice') { st.privacyAck = true; return json(200, { ok: true }); }
     if (p === '/rest/v1/rpc/record_attendance') {
       const body = req.postDataJSON();
@@ -131,7 +165,56 @@ export async function installMock(page: Page, opts: Partial<MockState> = {}) {
         effective_time: '2026-12-07T01:20:00Z', latitude: 14.8906, longitude: 100.4024, accuracy_meters: 15, distance_from_office: 12.3, location_status: 'OFFICE',
         work_type: 'OFFICE', approval_status: 'NOT_REQUIRED', office: { name: 'สำนักงานสาธิต (สมมติ)', latitude: 14.8907, longitude: 100.4025, radius_m: 150 } } });
     }
-    if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: [] });
+    if (p === '/rest/v1/rpc/list_pending_approvals') return json(200, { events: [], corrections: st.corrections.filter((c) => c.status === 'PENDING') });
+    if (p === '/rest/v1/rpc/decide_correction_request') {
+      const body = req.postDataJSON(); st.decideCalls.push(body);
+      const g = st.gpsFallbacks.find((x) => x.correction_request_id === body.p_id);
+      if (body.p_decision === 'APPROVED' && g && !g.certified_time) return json(400, { code: 'P0001', message: 'GPS_NOT_CERTIFIED: ต้องเลือกเวลาปฏิบัติราชการที่รับรองก่อนอนุมัติคำขอลงเวลาสำรอง', details: null, hint: null });
+      const c = st.corrections.find((x) => x.id === body.p_id); if (c) c.status = body.p_decision;
+      return json(200, { ok: true, reference_no: 'PKSA-20261207-000200' });
+    }
+    if (p === '/rest/v1/gps_failure_reports' && req.method() === 'POST') {
+      st.gpsReports.push({ ...req.postDataJSON(), reported_at: new Date().toISOString() });
+      return route.fulfill({ status: 201 });
+    }
+    if (p === '/rest/v1/gps_fallback_requests') {
+      const one = (req.headers().accept ?? '').includes('vnd.pgrst.object');
+      const eq = (k: string) => { const v = url.searchParams.get(k); return v?.startsWith('eq.') ? v.slice(3) : undefined; };
+      const out = (rows: any[]) => rows.map((r) => ({ ...r, correction_requests: { status: st.corrections.find((c) => c.id === r.correction_request_id)?.status ?? 'PENDING' } }));
+      if (req.method() === 'POST') {
+        const body = req.postDataJSON(); st.gpsCalls.push(body);
+        if (st.gpsSubmitHandler) return st.gpsSubmitHandler(body, route);
+        if (st.gpsFallbacks.some((r) => r.idempotency_key === body.idempotency_key)) return json(400, { code: 'P0001', message: 'GPS_FALLBACK_REPLAY: คำขอนี้ส่งถึงระบบแล้ว', details: null, hint: null });
+        const now = new Date().toISOString();
+        const rep = st.gpsReports.filter((r) => r.event_type === body.event_type).at(0);
+        const id = `gfb${st.gpsFallbacks.length + 1}`, corr = `corr-${id}`;
+        const flags = rep ? [] : ['NO_PRIOR_GPS_FAILURE'];
+        const row = { id, user_id: st.user!.id, work_date: new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Bangkok' }), ...body, failure_reported_at: rep?.reported_at ?? null, submitted_at: now,
+          certified_basis: null, certified_time: null, certified_by: null, certified_at: null, review_flags: flags, device_verified: null, correction_request_id: corr };
+        st.gpsFallbacks.push(row);
+        st.corrections.push({ id: corr, user_name: `${st.user!.first} ทดสอบ`, request_type: 'GPS_UNAVAILABLE', work_date: '2026-12-07', requested_event_type: body.event_type,
+          requested_time: now, requested_work_type: body.work_type, reason: body.reason, evidence_note: body.evidence_note, review_flags: [...flags, `GPS_${body.error_code}`],
+          submitted_at: now, status: 'PENDING', original_data: null });
+        return json(201, one ? out([row])[0] : out([row]));
+      }
+      if (req.method() === 'PATCH') {
+        const body = req.postDataJSON();
+        const hit = st.gpsFallbacks.filter((r) => r.id === eq('id'));
+        if (String(body.certified_reason ?? '').trim().length < 10) return json(400, { code: 'P0001', message: 'GPS_CERTIFY_REASON_REQUIRED: กรุณาระบุเหตุผลการรับรองอย่างน้อย 10 ตัวอักษร', details: null, hint: null });
+        if (String(body.certified_evidence ?? '').trim().length < 5) return json(400, { code: 'P0001', message: 'GPS_CERTIFY_EVIDENCE_REQUIRED: กรุณาระบุหลักฐานที่ใช้ตรวจสอบ', details: null, hint: null });
+        for (const r of hit) {
+          r.certified_basis = body.certified_basis;
+          r.certified_time = body.certified_basis === 'REPORTED' ? r.failure_reported_at : r.submitted_at;
+          r.certified_by = st.user!.id; r.certified_at = new Date().toISOString();
+          r.certified_reason = body.certified_reason; r.certified_evidence = body.certified_evidence;
+        }
+        return json(200, one ? (out(hit)[0] ?? null) : out(hit));
+      }
+      let rows = st.gpsFallbacks;
+      if (eq('idempotency_key')) rows = rows.filter((r) => r.idempotency_key === eq('idempotency_key'));
+      if (eq('work_date')) rows = rows.filter((r) => r.work_date === eq('work_date'));
+      return json(200, one ? (out(rows)[0] ?? null) : out(rows));
+    }
     if (p === '/functions/v1/device-auth' && st.device) {
       const h = makeHandler({ env: (k) => (k === 'ALLOWED_ORIGIN' ? DEVICE_ORIGIN : undefined), verifyJwt: async () => st.user?.id ?? null, store: memoryStore(st.device) });
       const res = await h(new Request(req.url(), { method: req.method(), headers: { ...req.headers(), origin: req.headers().origin ?? DEVICE_ORIGIN }, body: req.method() === 'POST' ? req.postData() : undefined }));

@@ -15,14 +15,16 @@ export function Header() {
   const base = import.meta.env.BASE_URL;
   return (
     <header className="header">
-      <img className="logo" src={`${base}${BRAND.logoSrc}`} alt="โลโก้ PK" />
+      <img className="logo" src={`${base}${BRAND.logoSrc}`} alt={`โลโก้ ${BRAND.appName}`} width={52} height={52} data-testid="header-logo" />
       <div className="title">
         <b>{BRAND.appName}</b>
         <small>{status?.organization.name_th ?? BRAND.organization}</small>
       </div>
-      <div className={`emblem-slot${BRAND.emblemSrc ? ' has-img' : ''}`} title="สำนักงานการตรวจเงินแผ่นดิน">
-        {BRAND.emblemSrc ? <img src={`${base}${BRAND.emblemSrc}`} alt="ตราสำนักงานการตรวจเงินแผ่นดิน" width={50} height={50} /> : <span>ตรา<br />สตง.</span>}
-      </div>
+      {BRAND.emblemSrc && (
+        <div className="emblem-slot has-img" data-testid="header-emblem">
+          <img src={`${base}${BRAND.emblemSrc}`} alt="" width={52} height={52} />
+        </div>
+      )}
     </header>
   );
 }
@@ -32,6 +34,7 @@ export function Footer() {
     <footer className="footer">
       <div><b>{BRAND.appName}</b> v{__APP_VERSION__} ({__BUILD_ID__}) · {BRAND.concept}</div>
       <div>{BRAND.organization} · พัฒนาโดย {BRAND.developer}</div>
+      <div><a href={`${import.meta.env.BASE_URL}manual.html`} data-testid="footer-manual">คู่มือการใช้งาน</a></div>
       <div>แผนที่ © ผู้ร่วมให้ข้อมูล OpenStreetMap · ขอบเขตจังหวัด: geoBoundaries (ODbL)</div>
     </footer>
   );
@@ -106,6 +109,7 @@ export function Nav() {
           {to === '/devices' && pendingDevices > 0 && <span className="nav-count" aria-label={`อุปกรณ์รออนุมัติ ${pendingDevices}`}>{pendingDevices}</span>}
         </NavLink>
       ))}
+      <a href={`${import.meta.env.BASE_URL}manual.html`} data-testid="nav-manual">คู่มือ</a>
     </nav>
   );
 }

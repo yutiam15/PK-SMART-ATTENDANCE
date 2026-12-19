@@ -1,0 +1,106 @@
+{
+  "kind": "PKSA-040-SANDBOX-EVIDENCE",
+  "build": "1.0.1+b161a15",
+  "exported_at": "2026-12-16T00:38:41.727Z",
+  "user_agent": "Mozilla/5.0 (Linux; Android 15; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36",
+  "standalone": false,
+  "note": "ผลจาก Sandbox บนเครื่องจริง (Backend จำลองในเบราว์เซอร์) · ไม่มีพิกัด · ข้อมูลสมมติ",
+  "log": [
+    {
+      "at": "2026-12-16T00:38:05.558Z",
+      "action": "LOGIN",
+      "detail": {
+        "role": "EMPLOYEE"
+      }
+    },
+    {
+      "at": "2026-12-16T00:38:37.559Z",
+      "action": "GPS_FAILURE_REPORTED",
+      "detail": {
+        "event_type": "CHECK_IN",
+        "error_code": "PERMISSION_DENIED",
+        "platform": "SAMSUNG_INTERNET",
+        "is_pwa": false,
+        "permission_state": "prompt",
+        "attempts": 1,
+        "best_accuracy_m": null
+      }
+    },
+    {
+      "at": "2026-12-16T00:38:38.457Z",
+      "action": "GPS_FALLBACK_SUBMITTED",
+      "detail": {
+        "event_type": "CHECK_IN",
+        "error_code": "PERMISSION_DENIED",
+        "failure_reported_at": "2026-12-16T00:38:37.559Z",
+        "submitted_at": "2026-12-16T00:38:38.457Z",
+        "flags": []
+      }
+    },
+    {
+      "at": "2026-12-16T00:38:38.857Z",
+      "action": "LOGIN",
+      "detail": {
+        "role": "DIRECTOR"
+      }
+    },
+    {
+      "at": "2026-12-16T00:38:39.807Z",
+      "action": "GPS_FALLBACK_CERTIFIED",
+      "detail": {
+        "basis": "REPORTED",
+        "certified_time": "2026-12-16T00:38:37.559Z",
+        "failure_reported_at": "2026-12-16T00:38:37.559Z",
+        "submitted_at": "2026-12-16T00:38:38.457Z"
+      }
+    },
+    {
+      "at": "2026-12-16T00:38:40.373Z",
+      "action": "CORRECTION_APPROVED",
+      "detail": {
+        "request_type": "GPS_UNAVAILABLE",
+        "effective_time": "2026-12-16T00:38:37.559Z"
+      }
+    }
+  ],
+  "fallbacks": [
+    {
+      "id": "424e68ce-1451-410e-a89f-e13f41e4aeb2",
+      "organization_id": "10000000-0000-4000-a000-000000000001",
+      "user_id": "00000000-0000-4000-a000-0000000000a1",
+      "work_date": "2026-12-16",
+      "event_type": "CHECK_IN",
+      "error_code": "PERMISSION_DENIED",
+      "attempts": 1,
+      "best_accuracy_m": null,
+      "platform": "SAMSUNG_INTERNET",
+      "is_pwa": false,
+      "permission_state": "prompt",
+      "work_type": "OFFICE",
+      "idempotency_key": "gpsfb-8842ab7c-811b-4a56-a277-55939b17e531",
+      "failure_reported_at": "2026-12-16T00:38:37.559Z",
+      "submitted_at": "2026-12-16T00:38:38.457Z",
+      "certified_basis": "REPORTED",
+      "certified_time": "2026-12-16T00:38:37.559Z",
+      "certified_by": "00000000-0000-4000-a000-0000000000a2",
+      "certified_at": "2026-12-16T00:38:39.807Z",
+      "certified_reason": "ตรวจสอบแล้วว่าปฏิบัติงานอยู่จริง (Sandbox)",
+      "certified_evidence": "หัวหน้ากลุ่มยืนยัน (สมมติ)",
+      "review_flags": [],
+      "device_verified": null,
+      "correction_request_id": "b79d1dd7-9ad4-44d0-b1de-03f92697653e",
+      "reason_len": 35,
+      "has_evidence_note": false,
+      "has_detail": false
+    }
+  ],
+  "events": [
+    {
+      "event_type": "CHECK_IN",
+      "source": "CORRECTION",
+      "server_timestamp": "2026-12-16T00:38:40.373Z",
+      "accuracy_meters": null,
+      "location_status": "LOCATION_UNAVAILABLE"
+    }
+  ]
+}

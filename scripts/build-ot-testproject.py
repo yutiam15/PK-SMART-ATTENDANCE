@@ -77,7 +77,7 @@ PARTS = [
     ('3_schema_device_kiosk_ot.sql', 'ผูกอุปกรณ์ เครื่องกลาง และระบบ OT', [
         need("to_regclass('public.leave_requests') is not null", 'STOP: ยังไม่ได้รันไฟล์ 2'),
         need("to_regnamespace('ot') is null", 'STOP: โครงการนี้ติดตั้งไฟล์ 3 ไปแล้ว'),
-    ], ['20261213000100_device_binding.sql', '20261214000100_kiosk.sql', '20261215000100_overtime.sql']),
+    ], ['20261213000100_device_binding.sql', '20261214000100_kiosk.sql', '20261220000100_overtime.sql']),
 ]
 
 

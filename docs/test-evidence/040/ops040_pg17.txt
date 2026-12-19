@@ -1,0 +1,51 @@
+== PostgreSQL 17.12 on x86_64-pc-linux-gnu, · postgres superuser=f
+== ติดตั้ง origin/main (eaf7b86) แล้ว
+== 040-1
+B00 | โปรเจกต์ PK Smart Attendance | ผ่าน | 
+B01 | ยังไม่ได้ติดตั้ง 040 | ผ่าน | 
+B02 | ฟังก์ชันที่ 040 ใช้ตรงกับ Repository (11 ตัว) | ผ่าน | ครบ
+B03 | ตารางที่ 040 ใช้มีครบ (9) | ผ่าน | ครบ
+B04 | คอลัมน์ Device Binding ที่ใช้มีครบ (8) | ผ่าน | 
+B05 | ค่า enum ที่ใช้มีครบ | ผ่าน | 
+B06 | สำเนาจุดย้อนกลับ backup_040 | ผ่าน | สร้างเมื่อ 2026-12-16 16:38 · attendance_events=0; audit_logs=27; approval_records=0; correction_requests=0; attendance_daily_summary=0
+B07 | ฟังก์ชัน public/app · Policy (ไม่นับ gps_*) — ตัวเลขอ้างอิง | ผ่าน | 48 · 38
+   exit=0
+== 040-2
+ติดตั้งสำเร็จ — รันชุด 040-3 ต่อ | 8 | 48
+   exit=0
+== 040-3
+G01 | ตารางใหม่ 2 ตาราง + เปิด RLS | ผ่าน | 
+G02 | ไม่มีคอลัมน์พิกัดในตารางใหม่ | ผ่าน | 
+G03 | Policy ครบ 5 (gps_fail_ins, gps_fail_read, gps_fb_certify, gps_fb_ins, gps_fb_read) | ผ่าน | gps_fail_ins:INSERT, gps_fail_read:SELECT, gps_fb_certify:UPDATE, gps_fb_ins:INSERT, gps_fb_read:SELECT
+G04 | anon ไม่มีสิทธิ์ใดกับตารางใหม่ | ผ่าน | 
+G05 | authenticated: ระดับตารางมีเฉพาะ SELECT (ไม่มี DELETE/UPDATE/INSERT ทั้งตาราง) | ผ่าน | 
+G06 | authenticated: สิทธิ์รายคอลัมน์ INSERT/UPDATE ตรงกับที่ออกแบบ | ผ่าน | ตรง
+G07 | ฟังก์ชัน gps_guard 7 ตัว: SECURITY DEFINER + search_path · ไม่มีใครเรียกผ่าน API ได้ | ผ่าน | ตรง
+G08 | Trigger ครบ 8 ตัว และเปิดใช้งาน | ผ่าน | 
+G09 | Audit Log: Trigger บันทึกการเปลี่ยนแปลงคำขอสำรอง | ผ่าน | 
+G10 | ฟังก์ชันเดิมที่ 040 ใช้ไม่ถูกแก้ (11 ตัว) | ผ่าน | ตรง
+G11 | ไม่เพิ่มฟังก์ชันใน public/app | ผ่าน | 48 (ก่อนติดตั้ง 48)
+G12 | Policy เดิม (ไม่นับ gps_*) เท่าก่อนติดตั้ง | ผ่าน | 38 (ก่อนติดตั้ง 38)
+G13 | ประวัติลงเวลา / อนุมัติ / Audit ไม่หายและไม่ถูกแก้ (เทียบ backup_040) | ผ่าน | attendance_events ต่าง 0, audit_logs ต่าง 0, approval_records ต่าง 0
+G14 | คำขอแก้ไข / สรุปรายวัน — แถวที่เปลี่ยนตั้งแต่สำรอง (ข้อมูลประกอบ: เปลี่ยนได้จากการใช้งานปกติ) | ผ่าน | correction_requests 0, attendance_daily_summary 0
+G15 | จำนวนรายการในตารางใหม่ (ข้อมูลประกอบ) | ผ่าน | gps_failure_reports=0; gps_fallback_requests=0
+   exit=0
+== สรุป: แถวไม่ผ่านในชุด 040-3 = 0
+== 040-9 (rollback)
+DETAIL:  drop cascades to function gps_guard.before_failure_report()
+drop cascades to trigger gps_failure_reports_guard on table gps_failure_reports
+drop cascades to function gps_guard.before_fallback_insert()
+drop cascades to trigger gps_fallback_requests_guard on table gps_fallback_requests
+drop cascades to function gps_guard.after_fallback_insert()
+drop cascades to trigger gps_fallback_requests_after on table gps_fallback_requests
+drop cascades to function gps_guard.before_fallback_certify()
+drop cascades to trigger gps_fallback_requests_certify on table gps_fallback_requests
+drop cascades to function gps_guard.correction_guard()
+drop cascades to trigger correction_requests_gps_guard on table correction_requests
+drop cascades to function gps_guard.correction_after()
+drop cascades to trigger correction_requests_gps_after on table correction_requests
+drop cascades to function gps_guard.day_status()
+drop cascades to trigger attendance_daily_summary_gps_fallback on table attendance_daily_summary
+ย้อนกลับฝั่งฐานข้อมูลแล้ว | 0 | t | 0
+   exit=0
+== หลัง rollback: gps_guard=f · backup_040=t · gps_fallback_requests=(ไม่มี)

@@ -5,7 +5,8 @@
 // - ผลการตรวจตัดสินที่ Server (Edge Function device-auth) เท่านั้น ข้อมูลในเครื่องเป็นเพียงกุญแจ ไม่ใช่สิทธิ์
 import { sb } from './supabase';
 
-const DB_NAME = 'pksa-device';
+// Sandbox (คำสั่ง 040) อยู่ origin เดียวกับระบบจริงบน GitHub Pages → ใช้ฐานแยก ไม่แตะกุญแจเครื่องของระบบจริง
+const DB_NAME = import.meta.env.VITE_APP_ENV === 'sandbox' ? 'pksa-sandbox-device' : 'pksa-device';
 const STORE = 'keys';
 const KEY = 'device-key-v1';
 /** กุญแจของจุดลงเวลาเครื่องกลาง (แยกจากกุญแจโทรศัพท์ส่วนตัว) */
