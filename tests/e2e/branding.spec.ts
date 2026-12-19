@@ -10,6 +10,8 @@ test.describe('โลโก้ PK Smart Attendance', () => {
     expect(html).toContain('href="pk-favicon.png"');
     const manifest = await (await request.get('manifest.webmanifest')).json();
     expect(manifest.icons.map((i: { src: string }) => i.src)).toEqual(['icons/pk-icon-192.png', 'icons/pk-icon-512.png', 'icons/pk-maskable-512.png']);
+    // ไม่บังคับการหมุนจอ ("any" ทำให้แอปที่ติดตั้งหมุนตามเซนเซอร์แม้ผู้ใช้ล็อกแนวตั้งไว้) → ให้เป็นไปตามการตั้งค่าหมุนจอของโทรศัพท์
+    expect(manifest.orientation).toBeUndefined();
 
     await installMock(page);
     await page.goto('./');
