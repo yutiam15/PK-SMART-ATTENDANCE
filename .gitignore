@@ -15,3 +15,4 @@ supabase/.temp/
 secret.dpapi
 PKSA-Backup/
 pksa-root/
+evidence/

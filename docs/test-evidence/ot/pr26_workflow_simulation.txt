@@ -1,0 +1,80 @@
+# จำลอง workflow ot-testproject ทั้งเส้นทางบน GitHub Actions จริง — ไม่แตะ Supabase/Production · ค่าทั้งหมดเป็นค่าปลอม
+# PR #25 @ cc5ea9a7befa68a79bd6254932ec00a370e47667 · PR #26 @ a9665d5ccbdd9a4d0f6305ddeee26b55bc1a2592
+# workflow จำลองสร้างด้วย sim/mkharness.py (branch claude/ot-handoff-sim commit be2dfed) — เปลี่ยนเฉพาะจุดต่อภายนอก ทำเครื่องหมาย [SIM]:
+#   ทริกเกอร์ push แทน workflow_dispatch · ref ของ PR #26 แทน main · PostgreSQL 17+PostGIS ใน runner แทน Supabase (ชื่อโฮสต์ *.pooler.supabase.com ชี้ 127.0.0.1)
+#   ขั้น Playwright: ตรวจ config/spec ด้วย --list แล้วสร้างผลจำลอง (ไม่มี Supabase API จริง) · db-cleanup อยู่คนละเครื่อง จึงสร้างสถานะหลัง db-prepare ขึ้นใหม่ก่อนตรวจ
+# ไม่พบรหัสผ่านชั่วคราว (รูปแบบ Ot-<48 hex>) ใน log ทั้ง 35 งาน · S รอบแรกล้มที่ Docker Hub timeout (โครงสร้างพื้นฐาน) → re-run งานที่ล้ม ผ่าน
+
+## S · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082686
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ✅ success |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ✅ success |
+   | E2E ผ่านหน้าเว็บ | ✅ success |
+   | ล้างบัญชีสาธิต + ตรวจผล | ✅ success |
+   [db-prepare] PASS: ติดตั้งครบ (ไฟล์ 1–4)
+   [db-prepare] PASS: ผ่าน 33/33 ข้อ
+   [e2e] PASS: ได้รับรหัสผ่านชั่วคราว (ซ่อนใน log แล้ว) · ทำลายกุญแจลับแล้ว
+   [e2e] SIM: ได้รับรหัสผ่านชั่วคราวรูปแบบถูกต้อง (แสดง: ***)
+   [db-cleanup] CLEANUP_OK: บัญชีสาธิต 7 บัญชี: รหัสผ่านว่าง 0 ค้าง · session/token/identity 0 ค้าง
+
+## F1 · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082723
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ❌ failure |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ⏭ skipped |
+   | E2E ผ่านหน้าเว็บ | ⏭ skipped |
+   | ล้างบัญชีสาธิต + ตรวจผล | ⏭ skipped |
+   [authorize] STOP: คำยืนยันไม่ถูกต้อง (ต้องพิมพ์ RUN-OT-TEST-cc5ea9a) — หยุดทั้งหมด
+
+## F2 · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082802
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ✅ success |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ❌ failure |
+   | E2E ผ่านหน้าเว็บ | ❌ failure |
+   | ล้างบัญชีสาธิต + ตรวจผล | ⏭ skipped |
+   [db-prepare] STOP: เชื่อมต่อฐานข้อมูลไม่ได้ (Secret SUPABASE_TEST_DB_URL ไม่ถูกต้องหรือโครงการถูก Pause) — หยุดทั้งหมด
+   [e2e] STOP: งาน db-prepare จบแล้วแต่ไม่ได้ส่ง ot-handoff-sealed-1 — หยุดทั้งหมด
+
+## F3 · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082854
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ✅ success |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ❌ failure |
+   | E2E ผ่านหน้าเว็บ | ❌ failure |
+   | ล้างบัญชีสาธิต + ตรวจผล | ⏭ skipped |
+   [db-prepare] STOP: ฐานข้อมูลมีตารางระบบแต่ไม่มีเครื่องหมายโครงการทดสอบ (อาจเป็น Production) — หยุดทั้งหมด
+   [e2e] STOP: งาน db-prepare จบแล้วแต่ไม่ได้ส่ง ot-handoff-sealed-1 — หยุดทั้งหมด
+
+## F4 · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082806
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ✅ success |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ✅ success |
+   | E2E ผ่านหน้าเว็บ | ❌ failure |
+   | ล้างบัญชีสาธิต + ตรวจผล | ✅ success |
+   [db-prepare] PASS: ติดตั้งครบ (ไฟล์ 1–4)
+   [db-prepare] PASS: ผ่าน 33/33 ข้อ
+   [e2e] PASS: ได้รับรหัสผ่านชั่วคราว (ซ่อนใน log แล้ว) · ทำลายกุญแจลับแล้ว
+   [e2e] SIM: ได้รับรหัสผ่านชั่วคราวรูปแบบถูกต้อง (แสดง: ***)
+   [db-cleanup] CLEANUP_OK: บัญชีสาธิต 7 บัญชี: รหัสผ่านว่าง 0 ค้าง · session/token/identity 0 ค้าง
+
+## F5 · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082900
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ✅ success |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ✅ success |
+   | E2E ผ่านหน้าเว็บ | ✅ success |
+   | ล้างบัญชีสาธิต + ตรวจผล | ❌ failure |
+   [db-prepare] PASS: ติดตั้งครบ (ไฟล์ 1–4)
+   [db-prepare] PASS: ผ่าน 33/33 ข้อ
+   [e2e] PASS: ได้รับรหัสผ่านชั่วคราว (ซ่อนใน log แล้ว) · ทำลายกุญแจลับแล้ว
+   [e2e] SIM: ได้รับรหัสผ่านชั่วคราวรูปแบบถูกต้อง (แสดง: ***)
+   [db-cleanup] ERROR:  CLEANUP_FAIL: ยังเหลือรหัสผ่าน 4 บัญชี และ session/token/identity 0 รายการ — ถือว่าไม่ผ่าน
+   [db-cleanup] STOP: ไฟล์ ci_demo_logout.sql ไม่สำเร็จ — หยุดทั้งหมด
+   [db-cleanup]  2026-12-15 18:43:46.425 UTC [104] ERROR:  CLEANUP_FAIL: ยังเหลือรหัสผ่าน 4 บัญชี และ session/token/identity 0 รายการ — ถือว่าไม่ผ่าน
+
+## F6 · https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49618082882
+   | ตรวจสิทธิ์ผู้สั่ง/commit | ✅ success |
+   | ติดตั้ง + ตรวจรับฐานข้อมูล | ❌ failure |
+   | E2E ผ่านหน้าเว็บ | ❌ failure |
+   | ล้างบัญชีสาธิต + ตรวจผล | ⏭ skipped |
+   [db-prepare] STOP: สายเชื่อมต่อไม่ใช่ Session pooler ของโครงการ abcd… (ต้องขึ้นต้น postgresql://postgres.<Project ID>: และโฮสต์ *.pooler.supabase.com) — หยุดทั้งหมด
+   [e2e] STOP: งาน db-prepare จบแล้วแต่ไม่ได้ส่ง ot-handoff-sealed-1 — หยุดทั้งหมด
+
+# ทดสอบ squash merge ด้วย [skip ci] ผ่าน Pull Request จริง (branch ทดลอง claude/ot-skip-base มีเพียง workflow ทริกเกอร์ push แทน ci-deploy · ไม่แตะ main/Production)
+| PR | หัวข้อ (ค่าตั้งต้นของ squash = ชื่อ PR เพราะมี 2 commit เหมือน PR #26) | merge commit | run ที่เกิด |
+|---|---|---|---|
+| #27 | SIM: squash merge test [skip ci] | c6c2b75 | ไม่มี |
+| #28 (กลุ่มควบคุม) | SIM: squash merge control (no marker) | d9efb2f | 49616499823 (เกิด) |
+# ทดสอบด้วย push ตรง: cebfd02 [skip ci] = ไม่มี run · 3b8a54a ปกติ = run 49546311895 · 57c9036 [skip ci] = ไม่มี run
+# หลักฐานเพิ่มโดยไม่ได้ตั้งใจ: commit ce4a4c7 ใน PR #25 มีคำว่า [skip ci] ในข้อความ → GitHub ไม่เริ่ม CI ใด ๆ (0 run รวมงาน pull_request) · commit ถัดไปไม่มีคำนี้ → CI ทำงานตามปกติ

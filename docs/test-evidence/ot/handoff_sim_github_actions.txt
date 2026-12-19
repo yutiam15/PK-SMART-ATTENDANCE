@@ -1,0 +1,25 @@
+# จำลองการส่งรหัสผ่านชั่วคราวบน GitHub Actions จริง (ไม่แตะ Supabase · ค่าทั้งหมดเป็นค่าปลอม)
+# run: https://github.com/yutiam15/PK-SMART-ATTENDANCE/actions/runs/49253568264 · commit 77ba6ec (branch ชั่วคราว claude/ot-handoff-sim · ถอดไฟล์ workflow จำลองออกแล้ว)
+# ผลรวม run: completed success
+
+## (ก) แบบเดิม: รหัสผ่านใน job outputs → ส่งเข้า env ของขั้นซ่อนค่า — งาน old-consumer
+# รหัสผ่านปลอมที่ตั้ง: SIMOLD-cf5a3a37c2b1d46e51bde7b4774664fb
+31:##[group]Run echo "::add-mask::$PW"
+35:  PW: SIMOLD-cf5a3a37c2b1d46e51bde7b4774664fb
+=> หลุด: ค่าปรากฏในหัวขั้นตอน (env) ก่อนคำสั่ง add-mask ทำงาน
+
+## (ข) แบบใหม่ handoff.sh — งาน db-prepare / e2e
+# รหัสผ่านปลอมที่ตั้ง: Ot-<sha256(run_id-new) 48 ตัว> · พบใน log: e2e=0 ครั้ง db-prepare=0 ครั้ง
+PASS: ได้รับ ot-handoff-pub-1
+PASS: เข้ารหัสรหัสผ่านชั่วคราวสำหรับงาน E2E แล้ว (ถอดได้เฉพาะงาน E2E ของ run นี้)
+PASS: สร้างกุญแจรับรหัสผ่านใช้ครั้งเดียว (กุญแจลับอยู่ในเครื่องงานนี้เท่านั้น)
+PASS: ได้รับ ot-handoff-sealed-1
+PASS: ได้รับรหัสผ่านชั่วคราว (ซ่อนใน log แล้ว) · ทำลายกุญแจลับแล้ว
+  DEMO_PASSWORD: ***
+MATCH: รหัสผ่านที่ได้รับตรงกับที่ตั้ง
+KEY-DESTROYED
+printed: ***
+=> ไม่หลุด: งาน e2e ได้รหัสผ่านตรงกับที่ตั้ง · พิมพ์ออกมาตรง ๆ ยังเป็น *** · กุญแจลับถูกทำลาย
+
+## artifact ที่ส่งระหว่างงาน (ข้อมูลเข้ารหัส/กุญแจสาธารณะเท่านั้น)
+ot-handoff-pub-1 633B · ot-handoff-sealed-1 844B (retention 1 วัน)

@@ -15,6 +15,7 @@ import { Dashboard } from './pages/Dashboard';
 import { Reports } from './pages/Reports';
 import { Hr } from './pages/Hr';
 import { Leave } from './pages/Leave';
+import { Ot } from './pages/Ot';
 import { Devices } from './pages/Devices';
 import { Kiosk } from './pages/Kiosk';
 import { Admin } from './pages/Admin';
@@ -78,6 +79,7 @@ function Routed() {
         <Route path="/history" element={<History />} />
         <Route path="/corrections" element={<Corrections />} />
         <Route path="/leave" element={<Leave />} />
+        <Route path="/ot" element={<Ot />} />
         <Route path="/devices" element={<Devices />} />
         <Route path="/approvals" element={<Guard when={status.can_approve}><Approvals /></Guard>} />
         <Route path="/dashboard" element={<Guard when={staff}><Dashboard /></Guard>} />
