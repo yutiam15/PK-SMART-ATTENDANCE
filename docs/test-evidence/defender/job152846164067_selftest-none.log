@@ -1,0 +1,229 @@
+﻿2026-12-15T19:37:22.5994875Z Current runner version: '2.338.2'
+2026-12-15T19:37:22.6015591Z ##[group]Runner Image Provisioner
+2026-12-15T19:37:22.6016137Z Hosted Compute Agent
+2026-12-15T19:37:22.6016499Z Version: 20261207.648
+2026-12-15T19:37:22.6016856Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+2026-12-15T19:37:22.6017919Z Build Date: 2026-12-07T12:11:09Z
+2026-12-15T19:37:22.6018346Z Worker ID: {c46e5c53-7c7b-4027-b472-3a6e8229d6ec}
+2026-12-15T19:37:22.6018776Z Region: southcentralus
+2026-12-15T19:37:22.6019118Z Cloud: Azure
+2026-12-15T19:37:22.6019426Z ##[endgroup]
+2026-12-15T19:37:22.6020250Z ##[group]Operating System
+2026-12-15T19:37:22.6020657Z Microsoft Windows Server 2025
+2026-12-15T19:37:22.6021018Z 10.0.26100
+2026-12-15T19:37:22.6021320Z Datacenter
+2026-12-15T19:37:22.6021623Z ##[endgroup]
+2026-12-15T19:37:22.6021927Z ##[group]Runner Image
+2026-12-15T19:37:22.6022310Z Image: windows-2025-vs2026
+2026-12-15T19:37:22.6022662Z Version: 20261207.335.1
+2026-12-15T19:37:22.6023661Z Included Software: https://github.com/actions/runner-images/blob/win25-vs2026/20261207.335/images/windows/Windows2025-VS2026-Readme.md
+2026-12-15T19:37:22.6024634Z Image Release: https://github.com/actions/runner-images/releases/tag/win25-vs2026%2F20261207.335
+2026-12-15T19:37:22.6025230Z ##[endgroup]
+2026-12-15T19:37:22.6025883Z ##[group]GITHUB_TOKEN Permissions
+2026-12-15T19:37:22.6027265Z Contents: read
+2026-12-15T19:37:22.6027582Z Metadata: read
+2026-12-15T19:37:22.6027919Z ##[endgroup]
+2026-12-15T19:37:22.6029411Z Secret source: Actions
+2026-12-15T19:37:22.6029946Z Cache mode: write
+2026-12-15T19:37:22.6030389Z Prepare workflow directory
+2026-12-15T19:37:22.6275855Z Prepare all required actions
+2026-12-15T19:37:22.6329958Z Getting action download info
+2026-12-15T19:37:22.9904945Z Download action repository 'actions/checkout@v4' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+2026-12-15T19:37:23.1482604Z Complete job name: defender-scan
+2026-12-15T19:37:23.2827407Z ##[group]Run actions/checkout@v4
+2026-12-15T19:37:23.2828175Z with:
+2026-12-15T19:37:23.2828427Z   repository: yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T19:37:23.2830725Z   token: ***
+2026-12-15T19:37:23.2830947Z   ssh-strict: true
+2026-12-15T19:37:23.2831180Z   ssh-user: git
+2026-12-15T19:37:23.2831416Z   persist-credentials: true
+2026-12-15T19:37:23.2831672Z   clean: true
+2026-12-15T19:37:23.2831907Z   sparse-checkout-cone-mode: true
+2026-12-15T19:37:23.2832189Z   fetch-depth: 1
+2026-12-15T19:37:23.2832413Z   fetch-tags: false
+2026-12-15T19:37:23.2832646Z   show-progress: true
+2026-12-15T19:37:23.2832879Z   lfs: false
+2026-12-15T19:37:23.2833095Z   submodules: false
+2026-12-15T19:37:23.2833335Z   set-safe-directory: true
+2026-12-15T19:37:23.2833735Z   allow-unsafe-pr-checkout: false
+2026-12-15T19:37:23.2834116Z ##[endgroup]
+2026-12-15T19:37:23.3966470Z Syncing repository: yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T19:37:23.3967988Z ##[group]Getting Git version info
+2026-12-15T19:37:23.3968413Z Working directory is 'D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE'
+2026-12-15T19:37:23.4402491Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-15T19:37:23.8087745Z git version 2.56.1.windows.2
+2026-12-15T19:37:23.8125458Z ##[endgroup]
+2026-12-15T19:37:23.8142201Z Temporarily overriding HOME='D:\a\_temp\f6a0291c-2a39-4324-8bb8-10e576d0326d' before making global git config changes
+2026-12-15T19:37:23.8143756Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T19:37:23.8151555Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE
+2026-12-15T19:37:23.8705843Z Deleting the contents of 'D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE'
+2026-12-15T19:37:23.8710306Z ##[group]Initializing the repository
+2026-12-15T19:37:23.8717146Z [command]"C:\Program Files\Git\bin\git.exe" init D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE
+2026-12-15T19:37:23.9395887Z Initialized empty Git repository in D:/a/PK-SMART-ATTENDANCE/PK-SMART-ATTENDANCE/.git/
+2026-12-15T19:37:23.9433175Z [command]"C:\Program Files\Git\bin\git.exe" remote add origin https://github.com/yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T19:37:23.9972997Z ##[endgroup]
+2026-12-15T19:37:23.9973550Z ##[group]Disabling automatic garbage collection
+2026-12-15T19:37:23.9980148Z [command]"C:\Program Files\Git\bin\git.exe" config --local gc.auto 0
+2026-12-15T19:37:24.0245017Z ##[endgroup]
+2026-12-15T19:37:24.0254736Z ##[group]Setting up auth
+2026-12-15T19:37:24.0255390Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T19:37:24.0547720Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-15T19:37:25.4744809Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T19:37:25.4999451Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-15T19:37:25.8950189Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T19:37:25.9241960Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-15T19:37:26.3546038Z [command]"C:\Program Files\Git\bin\git.exe" config --local http.https://github.com/.extraheader "AUTHORIZATION: basic ***"
+2026-12-15T19:37:26.3812809Z ##[endgroup]
+2026-12-15T19:37:26.3813211Z ##[group]Fetching the repository
+2026-12-15T19:37:26.3823439Z [command]"C:\Program Files\Git\bin\git.exe" -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +0ea3357e8afb37f7f4300cd7babaa5cd631ee93e:refs/remotes/origin/claude/defender-eicar-fix
+2026-12-15T19:37:27.9688773Z From https://github.com/yutiam15/PK-SMART-ATTENDANCE
+2026-12-15T19:37:27.9689783Z  * [new ref]         0ea3357e8afb37f7f4300cd7babaa5cd631ee93e -> origin/claude/defender-eicar-fix
+2026-12-15T19:37:27.9723517Z ##[endgroup]
+2026-12-15T19:37:27.9723937Z ##[group]Determining the checkout info
+2026-12-15T19:37:27.9725721Z ##[endgroup]
+2026-12-15T19:37:27.9733514Z [command]"C:\Program Files\Git\bin\git.exe" sparse-checkout disable
+2026-12-15T19:37:28.0172524Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all extensions.worktreeConfig
+2026-12-15T19:37:28.0462456Z ##[group]Checking out the ref
+2026-12-15T19:37:28.0470272Z [command]"C:\Program Files\Git\bin\git.exe" checkout --progress --force -B claude/defender-eicar-fix refs/remotes/origin/claude/defender-eicar-fix
+2026-12-15T19:37:28.1878057Z Switched to a new branch 'claude/defender-eicar-fix'
+2026-12-15T19:37:28.1973113Z branch 'claude/defender-eicar-fix' set up to track 'origin/claude/defender-eicar-fix'.
+2026-12-15T19:37:28.2018736Z ##[endgroup]
+2026-12-15T19:37:28.2396901Z [command]"C:\Program Files\Git\bin\git.exe" log -1 --format=%H
+2026-12-15T19:37:28.2623596Z 0ea3357e8afb37f7f4300cd7babaa5cd631ee93e
+2026-12-15T19:37:28.2962056Z ##[group]Run # หลักการ: แยก 3 ผลให้ชัด — สะอาด (exit 0 + "found no threats") / พบภัยคุกคาม (มีบรรทัด Threat → ล้มทันที ไม่ลองซ้ำ)
+2026-12-15T19:37:28.2962896Z # หลักการ: แยก 3 ผลให้ชัด — สะอาด (exit 0 + "found no threats") / พบภัยคุกคาม (มีบรรทัด Threat → ล้มทันที ไม่ลองซ้ำ)
+2026-12-15T19:37:28.2963316Z # / สแกนไม่สำเร็จ (เช่น CmdTool: Failed with hr = …) → ลองใหม่ได้ไม่เกิน 3 ครั้ง ถ้ายังไม่สำเร็จ → ล้ม · ไม่มีการปิด Defender หรือยกเว้นไฟล์
+2026-12-15T19:37:28.2963672Z $mp = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+2026-12-15T19:37:28.2963916Z & $mp -SignatureUpdate | Select-Object -Last 3
+2026-12-15T19:37:28.2964325Z Get-MpComputerStatus | Format-List AMEngineVersion, AntivirusSignatureVersion, AntivirusSignatureLastUpdated, AMServiceEnabled, AntivirusEnabled
+2026-12-15T19:37:28.2965440Z $dir = Join-Path $env:RUNNER_TEMP 'scan'; New-Item -ItemType Directory -Force $dir | Out-Null
+2026-12-15T19:37:28.2965819Z # ตัวควบคุม EICAR อยู่คนละแฟ้มกับไฟล์ที่ตรวจ และสแกนหลังสุด เพื่อไม่ให้ปนกับผลของไฟล์จริง
+2026-12-15T19:37:28.2966158Z $ctl = Join-Path $env:RUNNER_TEMP 'scan-control'; New-Item -ItemType Directory -Force $ctl | Out-Null
+2026-12-15T19:37:28.2966506Z $eicarText = 'X5O!P%@AP[4\PZX54(P^)7CC)7}$EICAR-' + 'STANDARD-ANTIVIRUS-TEST-FILE!$H+H*'
+2026-12-15T19:37:28.2966776Z function Invoke-Scan([string]$t, [int]$max = 3) {
+2026-12-15T19:37:28.2966967Z   for ($i = 1; $i -le $max; $i++) {
+2026-12-15T19:37:28.2967199Z     $out = (& $mp -Scan -ScanType 3 -File $t -DisableRemediation 2>&1 | Out-String)
+2026-12-15T19:37:28.2967428Z     $rc = $LASTEXITCODE
+2026-12-15T19:37:28.2967708Z     $out.TrimEnd().Split("`n") | Select-Object -Last 6 | ForEach-Object { Write-Host "  $($_.TrimEnd())" }
+2026-12-15T19:37:28.2968080Z     if ($out -match '(?m)^Threat\s+:') { return @{ kind = 'THREAT'; rc = $rc; attempt = $i } }
+2026-12-15T19:37:28.2968420Z     if ($rc -eq 0 -and $out -match 'found no threats') { return @{ kind = 'CLEAN'; rc = $rc; attempt = $i } }
+2026-12-15T19:37:28.2968723Z     Write-Host "  SCAN_ERROR attempt=$i/$max exit=$rc :: $t"
+2026-12-15T19:37:28.2968948Z     $log = Join-Path $env:TEMP 'MpCmdRun.log'
+2026-12-15T19:37:28.2969230Z     if (Test-Path $log) { Get-Content $log -Tail 15 | ForEach-Object { Write-Host "  [MpCmdRun.log] $_" } }
+2026-12-15T19:37:28.2969499Z     if ($i -lt $max) {
+2026-12-15T19:37:28.2969667Z       Start-Sleep -Seconds 30
+2026-12-15T19:37:28.2969923Z       $svc = Get-Service WinDefend; Write-Host "  WinDefend=$($svc.Status)"
+2026-12-15T19:37:28.2970138Z     }
+2026-12-15T19:37:28.2970242Z   }
+2026-12-15T19:37:28.2970387Z   return @{ kind = 'SCAN_ERROR'; rc = $rc; attempt = $max }
+2026-12-15T19:37:28.2970563Z }
+2026-12-15T19:37:28.2970734Z # ไฟล์ PostgreSQL ที่เครื่องมือดาวน์โหลด (เวอร์ชันเดียวกับที่ใช้จริง)
+2026-12-15T19:37:28.2971054Z $zip = Join-Path $dir 'postgresql-17.12-1-windows-x64-binaries.zip'
+2026-12-15T19:37:28.2971534Z Invoke-WebRequest -Uri 'https://get.enterprisedb.com/postgresql/postgresql-17.12-1-windows-x64-binaries.zip' -OutFile $zip -UseBasicParsing
+2026-12-15T19:37:28.2971934Z $zh = (Get-FileHash $zip -Algorithm SHA256).Hash
+2026-12-15T19:37:28.2972232Z "zip SHA256 $zh (ค่าที่ตรึงในเครื่องมือ A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C)"
+2026-12-15T19:37:28.2972689Z if ($zh -ne 'A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C') { 'STOP: ไฟล์จาก EnterpriseDB ไม่ตรงกับค่าที่ตรึงไว้'; exit 1 }
+2026-12-15T19:37:28.2973085Z Expand-Archive $zip (Join-Path $dir 'edb') -Force
+2026-12-15T19:37:28.2973278Z $bin = Join-Path $dir 'edb\pgsql\bin'
+2026-12-15T19:37:28.2974504Z $targets = @("$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip, $bin)
+2026-12-15T19:37:28.2974924Z # ทดสอบตัวเอง (สั่งด้วยมือเท่านั้น): threat = วางไฟล์ EICAR ในแฟ้มที่ตรวจ ต้องได้ FAIL · scan-error = ใส่เป้าที่ไม่มีอยู่ ต้องได้ FAIL
+2026-12-15T19:37:28.2975409Z if ($env:SELFTEST -eq 'threat') { $p = Join-Path $bin 'selftest-eicar.txt'; [IO.File]::WriteAllText($p, $eicarText); "SELFTEST: วาง $p" }
+2026-12-15T19:37:28.2975883Z if ($env:SELFTEST -eq 'scan-error') { $targets += (Join-Path $dir 'selftest-missing\none.exe'); 'SELFTEST: เพิ่มเป้าที่ไม่มีอยู่' }
+2026-12-15T19:37:28.2976192Z $threats = 0; $errors = 0
+2026-12-15T19:37:28.2976335Z foreach ($t in $targets) {
+2026-12-15T19:37:28.2976597Z   $r = Invoke-Scan $t
+2026-12-15T19:37:28.2976775Z   "RESULT $($r.kind) exit=$($r.rc) attempt=$($r.attempt) :: $t"
+2026-12-15T19:37:28.2977071Z   if ($r.kind -eq 'THREAT') { $threats++ } elseif ($r.kind -ne 'CLEAN') { $errors++ }
+2026-12-15T19:37:28.2977287Z }
+2026-12-15T19:37:28.2977596Z Get-FileHash "$pwd\tools\backup\PKSA-Backup.cmd", "$pwd\tools\backup\pksa-backup.ps1", $zip -Algorithm SHA256 | Format-Table -AutoSize Hash, Path
+2026-12-15T19:37:28.2978193Z foreach ($f in 'pg_dump.exe', 'pg_restore.exe', 'psql.exe') { $s = Get-AuthenticodeSignature (Join-Path $bin $f); "$f signature=$($s.Status) signer=$($s.SignerCertificate.Subject)" }
+2026-12-15T19:37:28.2978670Z # ตัวควบคุมผลบวก (สแกนหลังสุด แยกแฟ้ม): ต้องถูกตรวจพบ เพื่อยืนยันว่าเครื่องยนต์สแกนทำงานจริง แล้วลบทิ้ง
+2026-12-15T19:37:28.2978927Z $eicar = Join-Path $ctl 'eicar-control.txt'
+2026-12-15T19:37:28.2979113Z [IO.File]::WriteAllText($eicar, $eicarText)
+2026-12-15T19:37:28.2979293Z $c = Invoke-Scan $eicar
+2026-12-15T19:37:28.2979471Z "EICAR control: $($c.kind) exit=$($c.rc) (ต้องเป็น THREAT)"
+2026-12-15T19:37:28.2979719Z Remove-Item $eicar -Force -ErrorAction SilentlyContinue
+2026-12-15T19:37:28.2979960Z # รายการตรวจพบทั้งหมดของเครื่องนี้ — นอกจากไฟล์ควบคุม ต้องไม่มีรายการอื่น
+2026-12-15T19:37:28.2980203Z $det = @(Get-MpThreatDetection -ErrorAction SilentlyContinue)
+2026-12-15T19:37:28.2980420Z "Defender detections ทั้งหมด: $($det.Count)"
+2026-12-15T19:37:28.2980580Z $other = 0
+2026-12-15T19:37:28.2980699Z foreach ($d in $det) {
+2026-12-15T19:37:28.2980929Z   $name = (Get-MpThreat -ThreatID $d.ThreatID -ErrorAction SilentlyContinue).ThreatName
+2026-12-15T19:37:28.2981179Z   foreach ($res in $d.Resources) {
+2026-12-15T19:37:28.2981336Z     $ok = $res -like "*$ctl*"
+2026-12-15T19:37:28.2981548Z     "  DETECTION $name :: $res" + $(if ($ok) { ' (ตัวควบคุม)' } else { ' (นอกตัวควบคุม)' })
+2026-12-15T19:37:28.2981787Z     if (-not $ok) { $other++ }
+2026-12-15T19:37:28.2981923Z   }
+2026-12-15T19:37:28.2982020Z }
+2026-12-15T19:37:28.2982720Z if ($c.kind -ne 'THREAT') { 'STOP: ตัวควบคุม EICAR ไม่ถูกตรวจพบ — ผลสแกนเชื่อถือไม่ได้'; exit 1 }
+2026-12-15T19:37:28.2983060Z if ($threats -or $other) { "FAIL: พบภัยคุกคาม $threats ไฟล์ / รายการตรวจพบนอกตัวควบคุม $other"; exit 1 }
+2026-12-15T19:37:28.2983392Z if ($errors) { "FAIL: สแกนไม่สำเร็จ $errors รายการ (ไม่ใช่การพบภัยคุกคาม แต่ยังรับรองไม่ได้)"; exit 1 }
+2026-12-15T19:37:28.2983727Z 'PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์ (ตรวจพบเฉพาะตัวควบคุม EICAR)'
+2026-12-15T19:37:28.2984083Z # ไฟล์ควบคุมถูกสแกนหลังสุด ค่า LASTEXITCODE จึงเป็น 2 — ต้องจบด้วย 0 อย่างชัดแจ้งเมื่อผ่านทุกเงื่อนไขข้างต้น
+2026-12-15T19:37:28.2984346Z exit 0
+2026-12-15T19:37:28.3494009Z shell: C:\Program Files\PowerShell\7\pwsh.EXE -command ". '{0}'"
+2026-12-15T19:37:28.3494485Z env:
+2026-12-15T19:37:28.3494607Z   SELFTEST: none
+2026-12-15T19:37:28.3494724Z ##[endgroup]
+2026-12-15T19:37:36.3016134Z AntiSpyware Signature Version: 1.467.11.0
+2026-12-15T19:37:36.3017447Z AntiVirus Signature Version: 1.467.11.0
+2026-12-15T19:37:36.3018635Z Signature update finished. No updates needed
+2026-12-15T19:37:40.3133584Z 
+2026-12-15T19:37:40.3176322Z AMEngineVersion               : 1.1.26110.10
+2026-12-15T19:37:40.3176748Z AntivirusSignatureVersion     : 1.467.11.0
+2026-12-15T19:37:40.3178448Z AntivirusSignatureLastUpdated : 12/15/2026 11:30:07 AM
+2026-12-15T19:37:40.3178866Z AMServiceEnabled              : True
+2026-12-15T19:37:40.3179172Z AntivirusEnabled              : True
+2026-12-15T19:37:40.3179340Z 
+2026-12-15T19:37:44.3646395Z zip SHA256 A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C (ค่าที่ตรึงในเครื่องมือ A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C)
+2026-12-15T19:38:03.2924809Z   Scan starting...
+2026-12-15T19:38:03.2929093Z   Scan finished.
+2026-12-15T19:38:03.2932915Z   Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd found no threats.
+2026-12-15T19:38:03.2962711Z RESULT CLEAN exit=0 attempt=1 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\PKSA-Backup.cmd
+2026-12-15T19:38:03.3365718Z   Scan starting...
+2026-12-15T19:38:03.3368125Z   Scan finished.
+2026-12-15T19:38:03.3372327Z   Scanning D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1 found no threats.
+2026-12-15T19:38:03.3375362Z RESULT CLEAN exit=0 attempt=1 :: D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\backup\pksa-backup.ps1
+2026-12-15T19:40:58.8278016Z   Scan starting...
+2026-12-15T19:40:58.8280769Z   Scan finished.
+2026-12-15T19:40:58.8284767Z   Scanning D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip found no threats.
+2026-12-15T19:40:58.8301736Z RESULT CLEAN exit=0 attempt=1 :: D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binaries.zip
+2026-12-15T19:40:59.3738578Z   Scan starting...
+2026-12-15T19:40:59.3741943Z   Scan finished.
+2026-12-15T19:40:59.3745681Z   Scanning D:\a\_temp\scan\edb\pgsql\bin found no threats.
+2026-12-15T19:40:59.3749305Z RESULT CLEAN exit=0 attempt=1 :: D:\a\_temp\scan\edb\pgsql\bin
+2026-12-15T19:40:59.3794905Z 
+2026-12-15T19:40:59.7563735Z Hash                                                             Path
+2026-12-15T19:40:59.7564207Z ----                                                             ----
+2026-12-15T19:40:59.7564781Z 35492B0CD3C5D9625D731FCC5AB62A3AB21C6907A78365E17AD0C01F32DA01BD D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\ba…
+2026-12-15T19:40:59.7565359Z D85ED007FED9AE4B1055C701E7D485FB19ACD678520E56F21AAB9997DFFBBF0D D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE\tools\ba…
+2026-12-15T19:40:59.7566804Z A2CD8A774389347B70BE7748AC4A37EF43CB6EE539C5FC3E85AE264B15E4A04C D:\a\_temp\scan\postgresql-17.12-1-windows-x64-binari…
+2026-12-15T19:40:59.7567314Z 
+2026-12-15T19:40:59.8349597Z pg_dump.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+2026-12-15T19:40:59.8606019Z pg_restore.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+2026-12-15T19:40:59.8905698Z psql.exe signature=Valid signer=CN=EnterpriseDB Corporation, O=EnterpriseDB Corporation, L=Wilmington, S=Delaware, C=US
+2026-12-15T19:40:59.9191906Z   <===========================LIST OF DETECTED THREATS==========================>
+2026-12-15T19:40:59.9194615Z   ----------------------------- Threat information ------------------------------
+2026-12-15T19:40:59.9197722Z   Threat                  : Virus:DOS/EICAR_Test_File
+2026-12-15T19:40:59.9200642Z   Resources               : 1 total
+2026-12-15T19:40:59.9203768Z       file                : D:\a\_temp\scan-control\eicar-control.txt
+2026-12-15T19:40:59.9207447Z   -------------------------------------------------------------------------------
+2026-12-15T19:40:59.9210530Z EICAR control: THREAT exit=2 (ต้องเป็น THREAT)
+2026-12-15T19:40:59.9968287Z Defender detections ทั้งหมด: 0
+2026-12-15T19:40:59.9977768Z PASS: Microsoft Defender ไม่พบไวรัส/มัลแวร์ในทุกไฟล์ (ตรวจพบเฉพาะตัวควบคุม EICAR)
+2026-12-15T19:41:00.0710541Z Post job cleanup.
+2026-12-15T19:41:00.1792000Z [command]"C:\Program Files\Git\bin\git.exe" version
+2026-12-15T19:41:00.2043020Z git version 2.56.1.windows.2
+2026-12-15T19:41:00.2092569Z Temporarily overriding HOME='D:\a\_temp\5ce22453-947a-48bc-9c54-f1e612e868fc' before making global git config changes
+2026-12-15T19:41:00.2093207Z Adding repository directory to the temporary git global config as a safe directory
+2026-12-15T19:41:00.2100190Z [command]"C:\Program Files\Git\bin\git.exe" config --global --add safe.directory D:\a\PK-SMART-ATTENDANCE\PK-SMART-ATTENDANCE
+2026-12-15T19:41:00.2425237Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp core\.sshCommand
+2026-12-15T19:41:00.2711837Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :\""
+2026-12-15T19:41:00.7418177Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+2026-12-15T19:41:00.7652791Z http.https://github.com/.extraheader
+2026-12-15T19:41:00.7690848Z [command]"C:\Program Files\Git\bin\git.exe" config --local --unset-all http.https://github.com/.extraheader
+2026-12-15T19:41:00.7971709Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "sh -c \"git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :\""
+2026-12-15T19:41:01.2207443Z [command]"C:\Program Files\Git\bin\git.exe" config --local --name-only --get-regexp ^includeIf\.gitdir:
+2026-12-15T19:41:01.2483029Z [command]"C:\Program Files\Git\bin\git.exe" submodule foreach --recursive "git config --local --show-origin --name-only --get-regexp remote.origin.url"
+2026-12-15T19:41:01.6932956Z Cleaning up orphan processes
+2026-12-15T19:41:01.7078718Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
