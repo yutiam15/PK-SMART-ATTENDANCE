@@ -1,0 +1,14 @@
+# VIP — integration ฐานข้อมูลจริง PostgreSQL 16 + PostGIS (migration ของระบบ · ข้อมูลสมมติ)
+# คำสั่ง: npx vitest run tests/integration/vip_isolation.test.ts --reporter=verbose · 2026-12-22T23:58:19Z
+ ✓ tests/integration/vip_isolation.test.ts > โครงสร้าง: ทุกตารางเปิด RLS · View ใช้สิทธิ์ผู้เรียก · anon ไม่มีสิทธิ์เรียกฟังก์ชัน > ตาราง public ทุกตารางเปิด RLS และ View ทุกตัวเป็น security_invoker 2ms
+ ✓ tests/integration/vip_isolation.test.ts > โครงสร้าง: ทุกตารางเปิด RLS · View ใช้สิทธิ์ผู้เรียก · anon ไม่มีสิทธิ์เรียกฟังก์ชัน > ผู้ไม่ได้เข้าสู่ระบบ (anon) เรียกฟังก์ชันใน public/app ไม่ได้เลย 10ms
+ ✓ tests/integration/vip_isolation.test.ts > Cross-Organization: ผู้อำนวยการหน่วยงานอื่น / anon อ่านข้อมูลหน่วยงานต้นทางไม่ได้ (ทุกตาราง/View) > ผู้อำนวยการหน่วยงานอื่น: ทุกตาราง/View เห็นข้อมูลหน่วยงานต้นทาง 0 แถว 46ms
+ ✓ tests/integration/vip_isolation.test.ts > Cross-Organization: ผู้อำนวยการหน่วยงานอื่น / anon อ่านข้อมูลหน่วยงานต้นทางไม่ได้ (ทุกตาราง/View) > anon: ทุกตาราง/View เห็นข้อมูลหน่วยงานต้นทาง 0 แถว 34ms
+ ✓ tests/integration/vip_isolation.test.ts > Cross-Organization: ผู้อำนวยการหน่วยงานอื่น / anon อ่านข้อมูลหน่วยงานต้นทางไม่ได้ (ทุกตาราง/View) > ตัวควบคุม: ผู้อำนวยการหน่วยงานต้นทางเห็นข้อมูลของตน (ยืนยันว่าชุดทดสอบตรวจได้จริง) 7ms
+ ✓ tests/integration/vip_isolation.test.ts > Cross-Organization: ผู้อำนวยการหน่วยงานอื่น / anon อ่านข้อมูลหน่วยงานต้นทางไม่ได้ (ทุกตาราง/View) > RPC ผู้บริหาร: Dashboard/รายการรออนุมัติของหน่วยงานอื่นไม่มีคนของหน่วยงานต้นทาง · รายงาน/พิกัดรายบุคคล → NOT_FOUND 16ms
+ ✓ tests/integration/vip_isolation.test.ts > Cross-Organization: เขียน/แก้/ลบ/อนุมัติข้ามหน่วยงานไม่ได้ > ผู้อำนวยการหน่วยงานอื่น: อนุมัติคำขอ/ลงเวลา · แก้ใบลา · เพิ่มวันลา · ลบรายชื่อ · แก้บัญชี/สิทธิ์ของหน่วยงานต้นทาง → ไม่สำเร็จ 18ms
+ ✓ tests/integration/vip_isolation.test.ts > Privilege Escalation: ผู้อำนวยการ (ไม่ใช่ผู้ดูแลระบบ) ยกระดับสิทธิ์/เปลี่ยนค่าระบบส่วนกลางไม่ได้ > ให้ตนเอง/ผู้อื่นเป็น SYSTEM_ADMIN · เพิ่ม user_roles ตรง · ย้ายหน่วยงาน · ลบ/แก้ Audit Log → ไม่สำเร็จ 19ms
+ ✓ tests/integration/vip_isolation.test.ts > Privilege Escalation: ผู้อำนวยการ (ไม่ใช่ผู้ดูแลระบบ) ยกระดับสิทธิ์/เปลี่ยนค่าระบบส่วนกลางไม่ได้ > ผู้อำนวยการเปลี่ยนค่าทางเทคนิค (ค่าส่วนกลางของผู้ดูแลระบบ) ไม่ได้ 6ms
+ ✓ tests/integration/vip_isolation.test.ts > ข้อมูลหน่วยงานต้นทางไม่เปลี่ยนหลังการโจมตีทั้งหมด > ลายนิ้วมือทุกตารางเหมือนก่อนทดสอบ 91ms
+ Test Files  1 passed (1)
+      Tests  10 passed (10)

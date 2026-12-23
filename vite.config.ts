@@ -5,14 +5,14 @@ import { readFileSync } from 'node:fs';
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
 
 /** ฝัง CSP (เฉพาะ build), สร้าง version.json และใส่เลขเวอร์ชันใน sw.js */
-function pksaBuild(supabaseUrl: string, buildId: string): Plugin {
+function pksaBuild(supabaseUrl: string, buildId: string, env = ''): Plugin {
   let origin = 'https://*.supabase.co';
   try { if (supabaseUrl) origin = new URL(supabaseUrl).origin; } catch { /* keep default */ }
   const ws = origin.replace(/^http/, 'ws');
   const csp = [
     "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https://tile.openstreetmap.org https://*.tile.openstreetmap.org", "font-src 'self'",
-    `connect-src 'self' ${origin} ${ws} https://nominatim.openstreetmap.org`, "manifest-src 'self'", "worker-src 'self'",
+    (env === 'vipdemo' ? `connect-src 'self' ${origin}` : `connect-src 'self' ${origin} ${ws} https://nominatim.openstreetmap.org`), "manifest-src 'self'", "worker-src 'self'",
     "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; ');
   return {
@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => {
   const buildId = env.GITHUB_SHA?.slice(0, 7) || new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
   return {
     base: env.VITE_BASE_PATH || '/PK-SMART-ATTENDANCE/',
-    plugins: [react(), pksaBuild(env.VITE_SUPABASE_URL ?? '', buildId)],
+    plugins: [react(), pksaBuild(env.VITE_SUPABASE_URL ?? '', buildId, env.VITE_APP_ENV ?? '')],
     define: {
       __APP_VERSION__: JSON.stringify(pkg.version),
       __BUILD_ID__: JSON.stringify(buildId),

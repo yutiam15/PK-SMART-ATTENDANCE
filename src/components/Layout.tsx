@@ -45,7 +45,7 @@ function Banners() {
   const { status } = useAuth();
   const [reg, setReg] = useState<ServiceWorkerRegistration | null>(null);
   useEffect(() => { const off = onUpdateAvailable(setReg); return () => { off(); }; }, []);
-  const demo = appEnv === 'demo' || status?.organization.is_demo;
+  const demo = appEnv !== 'vipdemo' && (appEnv === 'demo' || status?.organization.is_demo);   // VIP Demo มีแถบของตนเอง (VipDemoBar)
   return (
     <>
       {demo && <div className="demo-ribbon" role="note">ระบบสาธิต (DEMO) — ข้อมูลสมมติ ไม่ใช่การลงเวลาทางราชการ</div>}

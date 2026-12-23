@@ -1,8 +1,11 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { sandboxFetch } from '../sandbox/backend';
+import { vipDemoFetch } from '../vipdemo/backend';
 
 /** build ทดสอบบนเครื่องจริง (คำสั่ง 040): Backend จำลองในเบราว์เซอร์ · ค่าคงที่ตอน build → build ปกติตัดโค้ด Sandbox ทิ้งทั้งหมด */
 export const isSandbox = import.meta.env.VITE_APP_ENV === 'sandbox';
+/** build VIP Demo (คำสั่ง VIP Demo Only): Backend จำลองในเบราว์เซอร์ ข้อมูลจำลองเท่านั้น · build ปกติตัดโค้ดทิ้งทั้งหมด */
+export const isVipDemo = import.meta.env.VITE_APP_ENV === 'vipdemo';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 // รองรับทั้ง Publishable Key (sb_publishable_…) และ Anon Key แบบเดิม — เป็นคีย์สาธารณะเท่านั้น
@@ -50,7 +53,7 @@ export const authLink: AuthLink | null = isConfigured ? takeAuthLink() : null;
 export const supabase: SupabaseClient | null = isConfigured
   ? createClient(url!, anonKey!, {
       auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-      global: { headers: { 'x-client-info': `pk-smart-attendance/${__APP_VERSION__}` }, ...(isSandbox ? { fetch: sandboxFetch } : {}) },
+      global: { headers: { 'x-client-info': `pk-smart-attendance/${__APP_VERSION__}` }, ...(isSandbox ? { fetch: sandboxFetch } : isVipDemo ? { fetch: vipDemoFetch } : {}) },
     })
   : null;
 

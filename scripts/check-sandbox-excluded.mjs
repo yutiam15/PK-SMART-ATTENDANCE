@@ -1,9 +1,10 @@
-// ตรวจว่า build ปกติ (Production/Demo) ไม่มีโค้ด Sandbox ของคำสั่ง 040 ติดไปด้วย
+// ตรวจว่า build ปกติ (Production/Demo) ไม่มีโค้ด Sandbox ของคำสั่ง 040 และโค้ด VIP Demo ติดไปด้วย
 // ใช้: node scripts/check-sandbox-excluded.mjs <dist> [--expect-present]
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const [dir = 'dist', flag] = process.argv.slice(2);
-const MARKERS = ['pksa.sandbox.v1', 'sandbox.pksa.invalid', 'Sandbox-2026', 'PKSA-040-SANDBOX-EVIDENCE'];
+const MARKERS = ['pksa.sandbox.v1', 'sandbox.pksa.invalid', 'Sandbox-2026', 'PKSA-040-SANDBOX-EVIDENCE',
+  'pksa.vipdemo.v1', 'vipdemo.pksa.invalid', 'PKSA-VIP-DEMO-EVIDENCE', 'vip-grants.json', 'VIP_FORBIDDEN'];
 const files = [];
 const walk = (d) => {
   for (const f of readdirSync(d)) {

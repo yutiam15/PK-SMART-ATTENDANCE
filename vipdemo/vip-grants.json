@@ -1,0 +1,14 @@
+{
+  "pilot": "PKSA-VIP-DEMO",
+  "enabled": true,
+  "grants": [
+    {
+      "id": "G01",
+      "label": "REVIEW-01",
+      "code_sha256": "ef9c77b63f2c58b2674f6640fd17c7997312ade0140052d8c22e511e2ac80a6c",
+      "issued_at": "2026-12-22T23:45:20.246Z",
+      "expires_at": "2027-01-21T23:45:20.246Z",
+      "revoked_at": null
+    }
+  ]
+}

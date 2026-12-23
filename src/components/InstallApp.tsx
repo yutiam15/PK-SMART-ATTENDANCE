@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { canPromptInstall, externalBrowserUrl, inAppBrowser, installPlatform, isStandalone, onInstallChange, promptInstall } from '../lib/pwa';
 
-const HIDE_KEY = import.meta.env.VITE_APP_ENV === 'sandbox' ? 'pksa-sandbox-install-hide-until' : 'pksa-install-hide-until';
+const HIDE_KEY = import.meta.env.VITE_APP_ENV === 'sandbox' ? 'pksa-sandbox-install-hide-until' : import.meta.env.VITE_APP_ENV === 'vipdemo' ? 'pksa-vipdemo-install-hide-until' : 'pksa-install-hide-until';
 const steps: Record<'ios' | 'android' | 'desktop', string[]> = {
   ios: ['เปิดแอปนี้ด้วย Safari (ถ้าเปิดจาก LINE ให้แตะ ⋯ หรือไอคอนเข็มทิศ → “เปิดใน Safari” ก่อน)', 'แตะปุ่ม แชร์ (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ที่แถบล่างหรือมุมขวาบน', 'เลื่อนลงแล้วแตะ “เพิ่มไปยังหน้าจอโฮม” → แตะ “เพิ่ม”'],
   android: ['เปิดแอปนี้ด้วย Chrome — ถ้าหน้าจอมีปุ่ม ✕ มุมซ้ายบน (เปิดจาก Gmail/LINE/Facebook) ให้แตะ ⋮ มุมขวาบน → “เปิดใน Chrome” ก่อน', 'แตะเมนู ⋮ มุมขวาบนของ Chrome', 'แตะ “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก” → แตะ “ติดตั้ง” · Samsung Internet: แตะ ≡ มุมขวาล่าง → “เพิ่มหน้าไปที่” → “หน้าจอหลัก”'],

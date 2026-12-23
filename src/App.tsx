@@ -1,8 +1,9 @@
 import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import type { ReactNode } from 'react';
 import { AuthProvider, useAuth } from './lib/session';
-import { isConfigured, isSandbox, secretKeyRejected } from './lib/supabase';
+import { isConfigured, isSandbox, isVipDemo, secretKeyRejected } from './lib/supabase';
 import { SandboxBar } from './sandbox/SandboxBar';
+import { VipDemoBar } from './vipdemo/VipDemoBar';
 import { Layout } from './components/Layout';
 import { Login } from './pages/Login';
 import { SetPassword } from './pages/SetPassword';
@@ -100,6 +101,7 @@ export function App() {
     <AuthProvider>
       <HashRouter>
         {isSandbox && <SandboxBar />}
+        {isVipDemo && <VipDemoBar />}
         {isConfigured ? <Routed /> : <NotConfigured />}
       </HashRouter>
     </AuthProvider>

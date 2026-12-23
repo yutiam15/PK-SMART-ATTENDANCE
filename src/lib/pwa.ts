@@ -31,7 +31,7 @@ export function registerServiceWorker() {
 /** ลบ cache ของรุ่น 1.0.0 (หน้าเว็บโหมดสาธิต DEMO) — Service Worker รุ่นเก่ายังควบคุมหน้าอยู่จนผู้ใช้กด "อัปเดต"
  *  และจะเปิด index.html ของ DEMO จาก cache ตอนออฟไลน์ · เมื่อลบแล้ว SW รุ่นเก่าจะหาไฟล์จาก cache ของรุ่นนี้แทน */
 export async function purgeDemoCaches(): Promise<string[]> {
-  if (!('caches' in window) || import.meta.env.VITE_APP_ENV === 'sandbox') return []; // Sandbox ไม่ลบ cache ของระบบจริง
+  if (!('caches' in window) || import.meta.env.VITE_APP_ENV === 'sandbox' || import.meta.env.VITE_APP_ENV === 'vipdemo') return []; // Sandbox ไม่ลบ cache ของระบบจริง
   const gone = (await caches.keys()).filter((k) => k.startsWith('pksa-static-1.0.0+'));
   await Promise.all(gone.map((k) => caches.delete(k)));
   return gone;
