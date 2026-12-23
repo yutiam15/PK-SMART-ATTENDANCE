@@ -1,7 +1,8 @@
 // แถบระบบทดลอง VIP (เฉพาะ build VIP Demo): แสดงทุกหน้า · ระบุชัดว่าเป็นข้อมูลจำลอง · วันสิ้นสุดสิทธิ์ · เครื่องมือข้อมูลตัวอย่าง
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/session';
-import { DEMO_BANNER, VIP_PERSONAS, demoAddStaff, demoEvidence, getSession, resetDemo } from './backend';
+import { sb } from '../lib/supabase';
+import { DEMO_BANNER, REVOKED_EVENT, VIP_PERSONAS, demoAddStaff, demoEvidence, getSession, resetDemo } from './backend';
 
 const thai = (iso: string) => new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'long', timeStyle: 'short' });
 
@@ -14,6 +15,15 @@ export function VipDemoBar() {
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 30_000); return () => clearInterval(t); }, []);
   const { status } = useAuth();   // เรนเดอร์ใหม่เมื่อเข้า/ออกจากระบบ
   const se = status ? getSession() : null;
+  // สิทธิ์ทดลองหมดอายุ/ถูกเพิกถอนระหว่างใช้งาน → ออกจากระบบและกลับหน้าเข้าสู่ระบบ
+  useEffect(() => {
+    const out = () => { void sb().auth.signOut().finally(() => { sessionStorage.setItem('pksa-vipdemo-ended', '1'); location.reload(); }); };
+    window.addEventListener(REVOKED_EVENT, out);
+    if (status && !getSession()) out();
+    return () => window.removeEventListener(REVOKED_EVENT, out);
+  });
+  if (se) sessionStorage.removeItem('pksa-vipdemo-ended');
+  const ended = !status && sessionStorage.getItem('pksa-vipdemo-ended') === '1';
   const isDir = se ? VIP_PERSONAS[se.email]?.vipRole === 'VIP_DIRECTOR' : false;
   const build = `${__APP_VERSION__}+${__BUILD_ID__}`;
   return (
@@ -21,6 +31,7 @@ export function VipDemoBar() {
       <b data-testid="vip-demo-banner" style={{ fontSize: 15 }}>{DEMO_BANNER}</b>
       <div style={{ fontSize: 13 }}>
         VIP Demo สำหรับผู้อำนวยการที่ได้รับเชิญ · ไม่เชื่อมต่อระบบจริง · ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น
+        {ended && <div role="alert" data-testid="vip-ended" style={{ fontWeight: 700 }}>สิทธิ์ทดลองหมดอายุหรือถูกเพิกถอนโดยเจ้าของโครงการ — ออกจากระบบแล้ว</div>}
         {se && <> · สิทธิ์ทดลองถึง <b data-testid="vip-expires">{thai(se.grant.expires_at)}</b></>}{' '}
         <button type="button" className="btn small secondary" onClick={() => setOpen(!open)} style={{ marginLeft: 4 }}>{open ? 'ปิด' : 'เครื่องมือระบบทดลอง'}</button>
       </div>

@@ -1,9 +1,9 @@
-# VIP Demo — smoke ในเบราว์เซอร์ Chromium (จำลองจอ 384×832 แบบ S25 Ultra · ผลจำลอง ไม่ใช่เครื่องจริง) · build ที่ local http://localhost:8766/pksa-vip-demo/ · 2026-12-22T23:58:33Z
+# VIP Demo — smoke ในเบราว์เซอร์ Chromium (จำลองจอ 384×832 แบบ S25 Ultra · ผลจำลอง ไม่ใช่เครื่องจริง) · build local http://localhost:8766/pksa-vip-demo/ · 2026-12-23T20:33:42Z
 # คำสั่ง: VIP_URL=… VIP_CODE=<รหัสตรวจรับ ไม่บันทึก> S=… node scripts/vipdemo-smoke.mjs
 PASS ข้อความระบบทดลอง: หน้าเข้าสู่ระบบ
 PASS รหัสเชิญผิด → เข้าไม่ได้
 PASS ข้อความระบบทดลอง: หน้าลงเวลา (บุคลากร)
-PASS ลงเวลาเข้า (ข้อมูลจำลอง) สำเร็จ · DEMO-20261223-000006
+PASS ลงเวลาเข้า (ข้อมูลจำลอง) สำเร็จ · DEMO-20261224-000006
 PASS แถบแสดงวันสิ้นสุดสิทธิ์: 22 มกราคม 2570 เวลา 06:45
 PASS ข้อความระบบทดลอง: Dashboard
 PASS หน้า Dashboard ไม่ error
@@ -33,7 +33,16 @@ PASS ใบลารอพิจารณา (ข้อมูลสมมติ)
 PASS Audit Log ของ Demo บันทึกการเข้าใช้/ลงเวลา
 PASS ตารางบุคลากรไม่มีตัวเลือกกำหนดสิทธิ์ (ไม่มีเมนูผู้ดูแลระบบ)
 PASS กดบันทึกค่าระบบ → ถูกปฏิเสธ (VIP_FORBIDDEN)
-PASS สิทธิ์ถูกเพิกถอน → เข้าไม่ได้ พร้อมข้อความ
+PASS ครบ 30 วันระหว่างใช้งาน → ถูกออกจากระบบ พร้อมข้อความแจ้ง
+PASS เพิกถอนรหัส → เข้าไม่ได้ พร้อมข้อความ
+PASS รหัสหมดอายุ → เข้าไม่ได้ พร้อมข้อความ
+PASS ปิดระบบทดลองทั้งหมด (enabled=false) → เข้าไม่ได้ พร้อมข้อความ
+PASS เข้าใหม่ได้เมื่อสิทธิ์ปกติ
+PASS เพิกถอนระหว่างใช้งาน → ถูกออกจากระบบภายในรอบตรวจ พร้อมข้อความแจ้ง
+PASS Service Worker scope อยู่ใต้ path ของ Demo: http://localhost:8766/pksa-vip-demo/
+PASS Cache Storage เฉพาะ pksa-vip-static-*: pksa-vip-static-1.0.1+202612232032
+PASS IndexedDB เฉพาะ pksa-vipdemo-device: pksa-vipdemo-device
+PASS ไม่มีร่องรอยโปรเจกต์ Supabase จริงใน storage
 PASS ไม่มีการเชื่อมต่อข้อมูลออกนอก origin (0)
 INFO ภาพแผนที่พื้นหลัง OpenStreetMap (GET ภาพเท่านั้น ไม่มีข้อมูลบุคคล): 18 คำขอ
 PASS localStorage: เฉพาะคีย์ของ VIP Demo · pksa.vipdemo.v1.G01

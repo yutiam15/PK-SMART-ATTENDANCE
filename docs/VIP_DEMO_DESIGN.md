@@ -64,10 +64,10 @@ CSP: connect-src 'self' https://vipdemo.pksa.invalid  → เบราว์เ�
 | Integration — ฐานข้อมูลจริง PostgreSQL 16 + migration ของระบบ (`tests/integration/vip_isolation.test.ts`) | ทุกตารางเปิด RLS · View ทุกตัว security_invoker · anon เรียกฟังก์ชันไม่ได้ · ผู้อำนวยการหน่วยงานอื่นและ anon เห็นข้อมูลหน่วยงานต้นทาง 0 แถวทุกตาราง/View · RPC ผู้บริหารไม่รั่ว · อนุมัติ/แก้/ลบ/เพิ่มข้ามหน่วยงานไม่ได้ 10 รูปแบบ · ผู้อำนวยการให้ตนเป็น SYSTEM_ADMIN/แก้ Audit/ย้ายหน่วยงานไม่ได้ · เปลี่ยนค่าทางเทคนิคไม่ได้ · ลายนิ้วมือข้อมูลทุกตารางไม่เปลี่ยนหลังโจมตี | **PASS 10/10** | `integration_vip_isolation_pg16.txt` |
 | Mutation — ยืนยันว่าชุดทดสอบจับข้อบกพร่องได้ | 17 การกลายพันธุ์: จับได้ 12 · ที่เหลือ 5 มีชั้นป้องกันอื่นอยู่ (ตรวจยืนยันรายข้อ) | ผ่านเกณฑ์ | `mutation.txt` |
 | Build audit (`scripts/vipdemo-audit.sh`) | ไม่พบ ref Production / JWT / connection string / URL ระบบจริง / คีย์ลับ · CSP เชื่อมเฉพาะ self · แยก cache/IndexedDB/manifest · robots ปิด · ไฟล์สิทธิ์มีแต่ hash · มีข้อความระบบทดลอง · ไม่มีโค้ด Sandbox 040 | **PASS** | `build_audit.txt` |
-| Smoke ในเบราว์เซอร์ (`scripts/vipdemo-smoke.mjs`, Chromium จำลองจอ S25 Ultra) | ข้อความระบบทดลองทุกหน้า (11 หน้า) · รหัสผิด/เพิกถอน → เข้าไม่ได้ · ลงเวลา · Dashboard · อนุมัติ · รายงาน · ใบลา · Audit · ปุ่มบันทึกค่าระบบถูกปฏิเสธ · **ไม่มีการเชื่อมต่อข้อมูลออกนอก origin (0)** · localStorage มีเฉพาะคีย์ Demo | **PASS 36/36** | `smoke_browser.txt`, `screens/` |
-| Regression ระบบเดิม | unit ทั้งหมด 128 · E2E 144 ผ่าน/8 ข้าม (เท่าเดิม) · lint 0 error (84 warning เท่าก่อนแก้ · ไฟล์ใหม่ 0) · tsc 0 · build ระบบจริงไม่มีโค้ด Demo · build Sandbox 040 audit PASS | **PASS** | รันในเซสชัน (คำสั่งในข้อ 5) |
-| ทดสอบบนโทรศัพท์จริง (S25 Ultra) | — | **NOT TESTED** | รอเปิดลิงก์ Demo |
-| Integration บน PostgreSQL 17 (Supabase image) | — | **NOT TESTED** ในเซสชัน (CI job pg17 รันชุด integration เมื่อเปิด PR) | — |
+| Smoke ในเบราว์เซอร์ (`scripts/vipdemo-smoke.mjs`, Chromium จำลองจอ S25 Ultra) | ข้อความระบบทดลองทุกหน้า (11 หน้า) · รหัสผิด/เพิกถอน/หมดอายุ/ปิดระบบ (`enabled=false`) → เข้าไม่ได้ · ครบ 30 วันและเพิกถอนระหว่างใช้งาน → ออกจากระบบพร้อมข้อความ · ลงเวลา · Dashboard · อนุมัติ · รายงาน · ใบลา · Audit · ปุ่มบันทึกค่าระบบถูกปฏิเสธ · **ไม่มีการเชื่อมต่อข้อมูลออกนอก origin (0)** · Service Worker scope/Cache (`pksa-vip-static-*`)/IndexedDB (`pksa-vipdemo-device`)/localStorage เฉพาะของ Demo ไม่มีร่องรอยโปรเจกต์ Supabase จริง | **PASS 45/45** | `smoke_browser.txt`, `screens/` |
+| Regression ระบบเดิม | unit ทั้งหมด 128 · integration PG16 ทั้งชุด 326 · E2E 144 ผ่าน/8 ข้าม (เท่าเดิม) · lint 0 error (84 warning เท่าก่อนแก้ · ไฟล์ใหม่ 0) · tsc 0 · build ระบบจริงไม่มีโค้ด Demo · build Sandbox 040 audit PASS | **PASS** | รันในเซสชัน (คำสั่งในข้อ 5) |
+| ทดสอบบนโทรศัพท์จริง (S25 Ultra) | ตามคู่มือ `docs/VIP_DEMO_S25_TEST.md` | **NOT TESTED** | รอเปิดลิงก์ Demo บน origin แยก |
+| Integration บน Supabase Postgres 17.12 (image เดียวกับ Production · container ชั่วคราว) — `scripts/pg17-vip-isolation.sh` | ชุดเดียวกับ PG16 บน migration ปัจจุบันทั้ง 18 ไฟล์ | **PASS 10/10** | `integration_vip_isolation_pg17.txt` |
 
 ## 4. ทะเบียนความเสี่ยง
 
@@ -75,7 +75,7 @@ CSP: connect-src 'self' https://vipdemo.pksa.invalid  → เบราว์เ�
 |---|---|---|---|
 | R1 | VIP เข้าถึงข้อมูลจริง สตจ.สิงห์บุรี | ต่ำมาก | ไม่มีบัญชีใน Production · build ไม่มี URL/คีย์ Production (audit) · CSP บล็อกเครือข่ายอื่น (smoke: 0 การเชื่อมต่อ) · หากอนาคตให้ VIP มีบัญชีจริง RLS แยกหน่วยงานได้ (integration 10/10) |
 | R2 | การตรวจอายุ/เพิกถอนทำในเบราว์เซอร์ ผู้มีความรู้เทคนิคอาจข้ามได้ | ต่ำ | ข้ามได้ก็เห็นเพียงข้อมูลสมมติในเครื่องตนเอง · มาตรการเด็ดขาด: เจ้าของโครงการปิด GitHub Pages ของรีโป Demo ได้ทันที (ไม่ต้องพึ่งผู้พัฒนา) · การเพิกถอนรายรหัสมีผลภายใน ~15 นาที (cache ของ Pages ≤10 นาที + รอบตรวจ 5 นาที) |
-| R3 | Demo อยู่ origin เดียวกับระบบจริง (`yutiam15.github.io`) จึงอ่าน localStorage ร่วมกันได้ทางเทคนิค | ต่ำ–กลาง | โค้ด Demo อ่านเฉพาะคีย์ของตน (smoke ตรวจ) · CSP connect-src ปิดการส่งออก · ข้อแนะนำ: เจ้าหน้าที่ สตจ.สิงห์บุรี ไม่ใช้เบราว์เซอร์เดียวกันเปิด Demo · ทางเลือกปิดความเสี่ยงสมบูรณ์: โฮสต์ Demo บนบัญชี GitHub อื่น (origin ต่าง) — รอเจ้าของโครงการตัดสินใจ |
+| R3 | Demo อยู่ origin เดียวกับระบบจริง (`yutiam15.github.io`) | ปิดโดยเงื่อนไข | คำสั่งตรวจรับข้อ 2 ห้ามใช้ origin เดียวกัน → **ไม่เผยแพร่ใต้ yutiam15.github.io** · ต้องโฮสต์บน origin แยก (เช่น GitHub Organization ฟรี `<org>.github.io`) · ยังคงมาตรการซ้อน: โค้ด Demo อ่านเฉพาะคีย์ของตน · CSP ปิดการส่งออก |
 | R4 | ผู้ทดลองพิมพ์ข้อมูลบุคคลจริงลงใน Demo | ต่ำ | ข้อมูลอยู่ในเบราว์เซอร์ผู้ทดลองเท่านั้น ไม่ส่งออก · มีข้อความเตือนในแถบเครื่องมือ · ปุ่ม "ล้างข้อมูลทดลอง" |
 | R5 | ผู้ทดลองสับสนว่าเป็นระบบจริง | ต่ำ | แถบข้อความทุกหน้า · ชื่อแอป/สีต่าง · หัวรายงาน/Excel ระบุระบบทดลอง · ชื่อทั้งหมด "ตัวอย่าง/สมมติ" |
 | R6 | ภาพแผนที่พื้นหลังโหลดจาก OpenStreetMap (เปิดเผยพิกัดโดยประมาณของพื้นที่แผนที่) | ต่ำ | เป็นคำขอภาพเท่านั้น ไม่มีข้อมูลบุคคล · ระบบจริงใช้แบบเดียวกัน · ปิดได้หากผู้ตรวจรับเห็นควร |
@@ -100,6 +100,6 @@ node scripts/vipdemo-grant.mjs disable vipdemo/vip-grants.json          # ปิ
 
 ## 6. สิ่งที่ยังไม่ได้ทำ (รออนุมัติ/รอตรวจรับ)
 
-1. ลิงก์ Demo: ต้องสร้างรีโปสาธารณะแยก (เช่น `pksa-vip-demo`) และเปิด GitHub Pages — **ยังไม่ทำ** เพราะเป็นการเปิดสาธารณะ ต้องได้รับอนุมัติก่อน (เข้าได้เฉพาะผู้มีรหัสตรวจรับ)
+1. ลิงก์ Demo: อนุมัติให้สร้างรีโปสาธารณะ `pksa-vip-demo` แล้ว แต่บัญชี GitHub ที่เชื่อมกับเซสชันคือ `yutiam15` (origin เดียวกับ Production) — **หยุดก่อนเผยแพร่ตามคำสั่งตรวจรับข้อ 3** รอเจ้าของโครงการเลือกที่โฮสต์ origin แยก
 2. ทดสอบบน S25 Ultra จริงหลังเปิดลิงก์
 3. ออกรหัสเชิญ VIP จริง — หลังผ่านการตรวจรับความปลอดภัยเท่านั้น

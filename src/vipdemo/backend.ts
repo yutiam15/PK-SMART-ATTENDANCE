@@ -13,6 +13,8 @@ const ORG_NAME = `สำนักงานตัวอย่าง (${DEMO_BANNE
 const STATE_PREFIX = 'pksa.vipdemo.v1';
 const SESSION_KEY = 'pksa.vipdemo.v1.session';
 const RECHECK_MS = 5 * 60_000;
+/** แจ้งหน้าจอเมื่อสิทธิ์ทดลองสิ้นสุดระหว่างใช้งาน → ออกจากระบบทันที */
+export const REVOKED_EVENT = 'pksa-vipdemo-revoked';
 
 /** บุคคลสมมติที่ผู้ทดลองใช้เข้าสู่ระบบ — ทั้งสองบัญชีต้องใช้รหัสเชิญที่ยังมีผลเป็นรหัสผ่าน */
 export const VIP_PERSONAS: Record<string, { id: string; vipRole: 'VIP_DIRECTOR' | 'VIP_STAFF'; label: string }> = {
@@ -520,7 +522,7 @@ export async function vipDemoFetch(input: RequestInfo | URL, init?: RequestInit)
     const file = await grantSource();
     const live = file?.grants?.find((g) => g.id === se!.grant.id);
     const bad = Date.now() >= Date.parse(se.grant.expires_at) || (file && (file.enabled !== true || !live || live.revoked_at || Date.now() >= Date.parse(live.expires_at)));
-    if (bad) { setSession(null); se = null; } else { se = { ...se, grant: live ?? se.grant, checked_at: file ? Date.now() : se.checked_at }; setSession(se); }
+    if (bad) { setSession(null); se = null; try { window.dispatchEvent(new Event(REVOKED_EVENT)); } catch { /* ไม่มี window (ทดสอบหน่วย) */ } } else { se = { ...se, grant: live ?? se.grant, checked_at: file ? Date.now() : se.checked_at }; setSession(se); }
   }
   const persona = se ? VIP_PERSONAS[se.email] : undefined;
   if (p === '/auth/v1/user') return persona ? res(200, { id: persona.id, email: se!.email, aud: 'authenticated', role: 'authenticated' }) : res(401, { msg: 'สิทธิ์ทดลองหมดอายุหรือถูกเพิกถอน' });

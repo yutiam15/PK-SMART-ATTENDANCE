@@ -1,6 +1,7 @@
 // ทดสอบ build VIP Demo ในเบราว์เซอร์ (Chromium จำลองจอ Samsung S25 Ultra) — ผลเป็น "ผลจำลอง" ไม่ใช่ผลบนเครื่องจริง
 // ใช้: VIP_URL=<url ลงท้าย /> VIP_CODE=<รหัสเชิญ> S=<ที่เก็บภาพ> node scripts/vipdemo-smoke.mjs
-// ตรวจ: ข้อความระบบทดลองทุกหน้า · ไม่มีการเชื่อมต่อออกนอก origin · ลงเวลา/Dashboard/อนุมัติ/รายงาน/ใบลา/Audit · รหัสผิด/เพิกถอน → เข้าไม่ได้
+// ตรวจ: ข้อความระบบทดลองทุกหน้า · ไม่มีการเชื่อมต่อออกนอก origin · ลงเวลา/Dashboard/อนุมัติ/รายงาน/ใบลา/Audit · รหัสผิด/เพิกถอน/หมดอายุ/ปิดระบบ → เข้าไม่ได้
+//      · หมดอายุ/เพิกถอนระหว่างใช้งาน → ออกจากระบบ · Service Worker/Cache/IndexedDB/localStorage แยกจากระบบจริง
 import { chromium } from 'playwright';
 import { existsSync } from 'node:fs';
 const BANNER = 'ระบบทดลอง — ข้อมูลจำลอง ไม่ใช่ข้อมูลการปฏิบัติราชการจริง';
@@ -16,6 +17,7 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   const ctx = await b.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, locale: 'th-TH', timezoneId: 'Asia/Bangkok',
     userAgent: 'Mozilla/5.0 (Linux; Android 15; SM-S938B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36' });
   const page = await ctx.newPage();
+  await page.clock.install();   // ควบคุมเวลาเพื่อทดสอบหมดอายุ/รอบตรวจซ้ำ (เดินตามเวลาจริงจนกว่าจะสั่งเลื่อน)
   const origin = new URL(base).origin;
   const ext = [];
   const tiles = [];
@@ -90,18 +92,43 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   ok(/VIP_FORBIDDEN|เปลี่ยนค่าระบบไม่ได้/.test(await page.locator('main').innerText()), 'กดบันทึกค่าระบบ → ถูกปฏิเสธ (VIP_FORBIDDEN)');
   await page.screenshot({ path: `${S}/vip-5-admin.png`, fullPage: true });
 
-  // เพิกถอน → เข้าใหม่ไม่ได้
+  // หมดอายุระหว่างใช้งาน (เดินนาฬิกาเบราว์เซอร์ไป 31 วัน) → ถูกออกจากระบบ
+  await page.clock.fastForward(31 * 864e5);
+  await go('dashboard'); await page.waitForTimeout(1200);
+  ok(await page.getByLabel('อีเมล').count() > 0 && await page.getByTestId('vip-ended').count() === 1, 'ครบ 30 วันระหว่างใช้งาน → ถูกออกจากระบบ พร้อมข้อความแจ้ง');
+  await page.clock.setSystemTime(Date.now());
   await logout();
-  await page.route(/vip-grants\.json/, async (r) => { const res = await r.fetch(); const j = await res.json(); j.grants.forEach((g) => { g.revoked_at = new Date().toISOString(); }); await r.fulfill({ json: j }); });
-  await login('vip.director@demo.pksa.invalid', code);
-  await page.waitForTimeout(800);
-  ok(/เพิกถอน/.test(await page.locator('body').innerText()), 'สิทธิ์ถูกเพิกถอน → เข้าไม่ได้ พร้อมข้อความ');
+  // ไฟล์สิทธิ์ (vip-grants.json) ถูกแก้: เพิกถอน / หมดอายุ / ปิดทั้งระบบ → เข้าใหม่ไม่ได้
+  const grantsAs = async (f) => { await page.unroute(/vip-grants\.json/); await page.route(/vip-grants\.json/, async (r) => { const res = await r.fetch(); const j = await res.json(); f(j); await r.fulfill({ json: j }); }); };
+  for (const [name, f, re] of [
+    ['เพิกถอนรหัส', (j) => j.grants.forEach((g) => { g.revoked_at = new Date().toISOString(); }), /เพิกถอน/],
+    ['รหัสหมดอายุ', (j) => j.grants.forEach((g) => { g.issued_at = new Date(Date.now() - 31 * 864e5).toISOString(); g.expires_at = new Date(Date.now() - 864e5).toISOString(); }), /หมดอายุ/],
+    ['ปิดระบบทดลองทั้งหมด (enabled=false)', (j) => { j.enabled = false; }, /ปิดระบบทดลอง/],
+  ]) {
+    await grantsAs(f); await go(''); await login('vip.director@demo.pksa.invalid', code); await page.waitForTimeout(800);
+    ok(re.test(await page.locator('body').innerText()) && await page.getByLabel('อีเมล').count() > 0, `${name} → เข้าไม่ได้ พร้อมข้อความ`);
+  }
   await page.unroute(/vip-grants\.json/);
+  // เพิกถอนระหว่างใช้งาน: เข้าได้ → ไฟล์ถูกแก้ → ภายในรอบตรวจ 5 นาทีถูกออกจากระบบ
+  await login('vip.director@demo.pksa.invalid', code); await page.waitForTimeout(900); await ack();
+  ok(await page.getByTestId('vip-expires').count() === 1, 'เข้าใหม่ได้เมื่อสิทธิ์ปกติ');
+  await grantsAs((j) => j.grants.forEach((g) => { g.revoked_at = new Date().toISOString(); }));
+  await page.clock.fastForward(6 * 60e3);
+  await go('dashboard'); await page.waitForTimeout(1200);
+  ok(await page.getByLabel('อีเมล').count() > 0 && await page.getByTestId('vip-ended').count() === 1, 'เพิกถอนระหว่างใช้งาน → ถูกออกจากระบบภายในรอบตรวจ พร้อมข้อความแจ้ง');
+  await page.unroute(/vip-grants\.json/);
+
+  // Service Worker / Cache / Storage (ป้องกันผลกระทบข้ามระบบ)
+  const sw = await page.evaluate(async () => { const r = await navigator.serviceWorker?.getRegistrations?.() ?? []; return { scopes: r.map((x) => x.scope), caches: await globalThis.caches.keys(), idb: (await globalThis.indexedDB.databases?.())?.map((d) => d.name) ?? [], session: Object.keys(sessionStorage) }; });
+  ok(sw.scopes.every((x) => x.startsWith(base)), 'Service Worker scope อยู่ใต้ path ของ Demo: ' + (sw.scopes.join(', ') || '(ยังไม่ลงทะเบียน)'));
+  ok(sw.caches.every((c) => c.startsWith('pksa-vip-static-')), 'Cache Storage เฉพาะ pksa-vip-static-*: ' + (sw.caches.join(', ') || '(ว่าง)'));
+  ok(sw.idb.every((n) => n === 'pksa-vipdemo-device'), 'IndexedDB เฉพาะ pksa-vipdemo-device: ' + (sw.idb.join(', ') || '(ว่าง)'));
+  ok(!JSON.stringify(sw).includes('ldtzsacbkaoolyyvfyhw'), 'ไม่มีร่องรอยโปรเจกต์ Supabase จริงใน storage');
 
   ok(ext.length === 0, `ไม่มีการเชื่อมต่อข้อมูลออกนอก origin (${ext.length})${ext.length ? ': ' + [...new Set(ext)].join(' | ') : ''}`);
   console.log(`INFO ภาพแผนที่พื้นหลัง OpenStreetMap (GET ภาพเท่านั้น ไม่มีข้อมูลบุคคล): ${tiles.length} คำขอ`);
   const ls = await page.evaluate(() => Object.keys(localStorage));
-  ok(ls.every((k) => k.startsWith('pksa.vipdemo.') || k.startsWith('pksa-vipdemo') || k.startsWith('sb-vipdemo')), 'localStorage: เฉพาะคีย์ของ VIP Demo · ' + ls.join(', '));
+  ok(ls.every((k) => k.startsWith('pksa.vipdemo.') || k.startsWith('pksa-vipdemo') || k.startsWith('sb-vipdemo')) && !ls.some((k) => k.includes('ldtzsacbkaoolyyvfyhw')), 'localStorage: เฉพาะคีย์ของ VIP Demo · ' + ls.join(', '));
   await b.close();
   console.log(fails ? `RESULT: FAIL (${fails})` : 'RESULT: PASS');
   process.exit(fails ? 1 : 0);

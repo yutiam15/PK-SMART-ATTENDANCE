@@ -5,7 +5,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type pg from 'pg';
 import { U, ack, asUser, attend, createDb, installTestClock, pool } from './db';
 
-const DBNAME = 'pksa_it_vip';
+// PKSA_PG17=1: ฐานข้อมูลเตรียมโดย scripts/pg17-vip-isolation.sh บน Supabase Postgres 17 (ไม่สร้างใหม่)
+const PG17 = process.env.PKSA_PG17 === '1';
+const DBNAME = PG17 ? 'postgres' : 'pksa_it_vip';
 const ORG1 = '10000000-0000-4000-a000-000000000001';
 const ORG2 = '10000000-0000-4000-a000-000000000002';
 const ORG1_USERS = [U.admin, U.director, U.hr, U.staff1, U.staff2, U.staff3];
@@ -42,7 +44,8 @@ const tryRun = async (user: string, sql: string, params: unknown[] = []) => {
 };
 
 beforeAll(async () => {
-  createDb(DBNAME); db = pool(DBNAME);
+  if (!PG17) createDb(DBNAME);
+  db = pool(DBNAME);
   await installTestClock(db);
   for (const u of [U.director, U.staff1, U.staff2, U.other]) await ack(db, u);
   // สร้างข้อมูลในหน่วยงานต้นทางให้ครบประเภท: ลงเวลา (ในสำนักงาน/นอกพื้นที่) · คำขอแก้ไข · ใบลา · วันลา · Audit Log

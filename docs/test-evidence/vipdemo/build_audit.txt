@@ -2,9 +2,9 @@
 0	./.nojekyll
 89804	./assets/Sarabun-Bold-BgATxLmo.ttf
 90220	./assets/Sarabun-Regular-Dax1MQhh.ttf
-927770	./assets/exceljs.min-BHnyFCfv.js
-975429	./assets/index-0SaGB1Ot.js
+927770	./assets/exceljs.min-zAWl8GPo.js
 23764	./assets/index-C-gbadmM.css
+976155	./assets/index-CKxvD1Z2.js
 43843	./icons/pk-apple-touch-180.png
 48771	./icons/pk-icon-192.png
 235869	./icons/pk-icon-512.png
@@ -15,8 +15,8 @@
 53769	./manual.html
 7426	./pk-favicon.png
 26	./robots.txt
-2367	./sw.js
-37	./version.json
+2372	./sw.js
+42	./version.json
 337	./vip-grants.json
 ## 1 ต้องไม่พบ (ศูนย์ไฟล์)
 ldtzsacbkaoolyyvfyhw             0 ไฟล์
@@ -46,7 +46,7 @@ vip.director@demo.pksa.invalid
 vip.staff@demo.pksa.invalid
 ## 5 คำนำหน้าชื่อบุคคลในโค้ด (ตรวจด้วยตา)
 & Good Governance`,developer:`นายประยุทธ เอี่ยมสร้�
-]+@[^@\s]+\.[^@\s]+$/,ip=/^(?:นางสาว|น\.ส\.|นาง|นา�
+]+@[^@\s]+\.[^@\s]+$/,ap=/^(?:นางสาว|น\.ส\.|นาง|นา�
 ษภาคม`,`มิถุนายน`,`กรกฎาคม`,`ส
 ## 6 scan-secrets
 ไม่พบคีย์ลับใน: <out>/dist

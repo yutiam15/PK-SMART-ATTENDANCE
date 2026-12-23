@@ -40,6 +40,8 @@ export async function asUser<T = any>(
     await c.query(`select set_config('request.jwt.claims', $1, true)`, [
       JSON.stringify(userId ? { sub: userId, role: 'authenticated', aal: opts.aal ?? 'aal1' } : { role: 'anon' }),
     ]);
+    // Supabase Postgres 17 image: auth.uid() อ่านค่าแบบเดิม request.jwt.claim.sub ด้วย (ใช้เมื่อรันชุดทดสอบบน image จริง)
+    await c.query(`select set_config('request.jwt.claim.sub', $1, true)`, [userId ?? '']);
     if (opts.now) await c.query(`select set_config('pk.test_now', $1, true)`, [opts.now]);
     const r = await c.query(sql, params);
     await c.query('commit');
