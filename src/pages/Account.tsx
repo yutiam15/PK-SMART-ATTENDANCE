@@ -6,6 +6,7 @@ import { ROLE_LABEL } from '../lib/labels';
 import { validatePassword } from './SetPassword';
 import { fetchServerVersion } from '../lib/pwa';
 import { InstallCard } from '../components/InstallApp';
+import { BRAND, VIP_DISCLAIMER } from '../branding';
 
 export function Account() {
   const { status, signOut, hasRole, session } = useAuth();
@@ -93,6 +94,7 @@ export function Account() {
       {msg && <div className={`alert ${msg.ok ? 'ok' : 'error'}`}>{msg.t}</div>}
       <section className="card">
         <h2>เกี่ยวกับโปรแกรม</h2>
+        {import.meta.env.VITE_APP_ENV === 'vipdemo' && <p data-testid="vip-about">Public Synthetic Demo · พัฒนาโดย {BRAND.developer}<br />{VIP_DISCLAIMER}</p>}
         <p>เวอร์ชันที่ใช้อยู่: <b>{__APP_VERSION__}+{__BUILD_ID__}</b> · เวอร์ชันล่าสุดบนเซิร์ฟเวอร์: <b>{serverVer ?? 'ตรวจสอบไม่ได้'}</b></p>
         {serverVer && serverVer !== `${__APP_VERSION__}+${__BUILD_ID__}` && (
           <button className="btn gold" onClick={() => window.location.reload()}>โหลดเวอร์ชันใหม่</button>

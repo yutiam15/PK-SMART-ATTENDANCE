@@ -4,7 +4,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 const [dir = 'dist', flag] = process.argv.slice(2);
 const MARKERS = ['pksa.sandbox.v1', 'sandbox.pksa.invalid', 'Sandbox-2026', 'PKSA-040-SANDBOX-EVIDENCE',
-  'pksa.vipdemo.v1', 'vipdemo.pksa.invalid', 'PKSA-VIP-DEMO-EVIDENCE', 'vip-grants.json', 'VIP_FORBIDDEN'];
+  'pksa.vipdemo.v1', 'vipdemo.pksa.invalid', 'PKSA-VIP-DEMO-EVIDENCE', 'vip-grants.json', 'VIP_FORBIDDEN',
+  'Prayut Iamsroy', 'ระบบทดลองส่วนบุคคล', 'Public Synthetic Demo'];
 const files = [];
 const walk = (d) => {
   for (const f of readdirSync(d)) {

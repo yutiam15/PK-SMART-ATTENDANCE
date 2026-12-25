@@ -1,10 +1,11 @@
 // ข้อความภาษาไทยและสีของสถานะ (แยก Location / Attendance / Work type / Approval)
 export type Tone = 'success' | 'info' | 'warning' | 'danger' | 'neutral' | 'gold';
 
+const VIP = import.meta.env.VITE_APP_ENV === 'vipdemo';  // VIP Demo: ไม่ระบุจังหวัดจริง
 export const LOCATION_STATUS: Record<string, { label: string; tone: Tone }> = {
   OFFICE: { label: 'ในสำนักงาน', tone: 'success' },
-  INSIDE_PROVINCE: { label: 'ในจังหวัดสิงห์บุรี (นอกสำนักงาน)', tone: 'info' },
-  OUTSIDE_PROVINCE: { label: 'นอกจังหวัดสิงห์บุรี', tone: 'danger' },
+  INSIDE_PROVINCE: { label: VIP ? 'ในพื้นที่ตัวอย่าง (นอกสำนักงาน)' : 'ในจังหวัดสิงห์บุรี (นอกสำนักงาน)', tone: 'info' },
+  OUTSIDE_PROVINCE: { label: VIP ? 'นอกพื้นที่ตัวอย่าง' : 'นอกจังหวัดสิงห์บุรี', tone: 'danger' },
   LOCATION_UNCERTAIN: { label: 'ยืนยันพื้นที่ไม่ได้แน่ชัด', tone: 'warning' },
   LOCATION_UNAVAILABLE: { label: 'ไม่มีข้อมูลพิกัด', tone: 'neutral' },
 };

@@ -25,4 +25,22 @@ echo "## 9 ไฟล์สิทธิ์ทดลอง (hash เท่าน�
 grep -qE '"code"|"password"' "$O/vip-grants.json" && bad "vip-grants.json มีฟิลด์รหัส" || echo "ไม่มีฟิลด์ code/password"
 echo "## 10 ข้อความระบบทดลองในโค้ด"; grep -qaF 'ระบบทดลอง — ข้อมูลจำลอง ไม่ใช่ข้อมูลการปฏิบัติราชการจริง' "$O"/assets/*.js && echo "พบข้อความระบบทดลอง" || bad "ไม่พบข้อความระบบทดลอง"
 echo "## 11 ไม่มีโค้ด Sandbox 040 ปน"; ! grep -qaE 'pksa\.sandbox\.v1|Sandbox-2026' "$O"/assets/*.js && echo "ไม่พบ" || bad "พบโค้ด Sandbox 040"
+echo "## 12 ไม่มีชื่อหน่วยงาน/ตำแหน่งราชการ (Public Synthetic Demo) — ศูนย์ไฟล์"
+for p in 'สิงห์บุรี' 'ตรวจเงินแผ่นดิน' 'ผตจ' 'สตจ' 'นายประยุทธ' 'เอี่ยมสร้อย' 'SAO Digital Audit'; do
+  n=$(grep -rlaF "$p" "$O" | wc -l); printf '%-20s %s ไฟล์\n' "$p" "$n"; [ "$n" = 0 ] || bad "พบ $p"; done
+for f in "$O"/assets/index-*.js "$O/manual.html"; do
+  grep -qaF 'ระบบทดลองส่วนบุคคล ใช้ข้อมูลจำลองเท่านั้น ไม่ใช่ระบบที่หน่วยงานราชการรับรองอย่างเป็นทางการ' "$f" && grep -qaF 'Prayut Iamsroy' "$f" \
+    && echo "ข้อความระบบทดลองส่วนบุคคล + เครดิต Prayut Iamsroy: $(basename "$f")" || bad "ไม่มีข้อความ/เครดิตใน $(basename "$f")"; done
+echo "## 13 ไม่มี Source Map / ไฟล์ภายใน"
+n=$(find "$O" -name '*.map' | wc -l); m=$(grep -rlaE 'sourceMappingURL|sourceURL=' "$O" | wc -l); echo ".map $n ไฟล์ · sourceMappingURL $m ไฟล์"; [ "$n$m" = 00 ] || bad "พบ source map"
+odd=$( (cd "$O" && find . -type f) | grep -vE '^\./(\.nojekyll|index\.html|manual\.html|manifest\.webmanifest|robots\.txt|sw\.js|version\.json|vip-grants\.json|pk-favicon\.png|icons/[a-z0-9-]+\.(png|webp)|assets/[A-Za-z0-9._-]+\.(js|css|ttf|woff2?))$' || true)
+[ -z "$odd" ] && echo "ไฟล์ทุกไฟล์อยู่ในรายการที่อนุญาต" || bad "ไฟล์นอกรายการ: $odd"
+echo "## 14 URL ภายนอกในโค้ด — ต้องอยู่ในรายการอนุญาต (ลิงก์เอกสาร/ภาพแผนที่ · namespace XML ของ Excel ไม่ใช่การเชื่อมต่อ · การเชื่อมต่อจริงถูก CSP จำกัดตามข้อ 2)"
+ALLOW='^https://(vipdemo\.pksa\.invalid|tile\.openstreetmap\.org|\*\.tile\.openstreetmap\.org|www\.openstreetmap\.org|github\.com|reactrouter\.com|react\.dev|stuk\.github\.io|rolldown\.rs|leafletjs\.com)$'
+unk=$(grep -rhoaE 'https?://[a-zA-Z0-9.*-]+' "$O"/assets/*.js "$O"/*.html "$O/sw.js" | sed 's#^http://#https://#' | sort -u | grep -vE "$ALLOW" | grep -vE '^https://(www\.w3\.org|purl\.org|schemas\.microsoft\.com|schemas\.openxmlformats\.org|localhost)$' || true)
+[ -z "$unk" ] && echo "ไม่มีโดเมนนอกรายการ" || bad "โดเมนนอกรายการ: $unk"
+n=$(grep -rlaF 'nominatim' "$O" | wc -l); echo "nominatim (ค้นชื่อสถานที่) $n ไฟล์"; [ "$n" = 0 ] || bad "ยังมีโค้ดค้นชื่อสถานที่ภายนอก"
+echo "## 15 Service Worker"
+grep -qaE 'https?://' "$O/sw.js" && bad "sw.js มี URL ภายนอก" || echo "sw.js ไม่มี URL ภายนอก · cache เฉพาะ origin เดียวกัน"
+grep -qaE 'importScripts' "$O/sw.js" && bad "sw.js โหลดสคริปต์ภายนอก" || echo "sw.js ไม่มี importScripts"
 [ $FAIL = 0 ] && echo "RESULT: PASS" || { echo "RESULT: FAIL"; exit 1; }

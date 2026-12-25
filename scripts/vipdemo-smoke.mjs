@@ -29,6 +29,8 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   });
   const banner = async (where) => ok((await page.getByTestId('vip-demo-banner').innerText().catch(() => '')) === BANNER, `ข้อความระบบทดลอง: ${where}`);
   const login = async (email, pw) => { await page.getByLabel('อีเมล').fill(email); await page.getByLabel('รหัสผ่าน').fill(pw); await page.getByRole('button', { name: 'เข้าสู่ระบบ' }).click(); };
+  const DISC = 'ระบบทดลองส่วนบุคคล ใช้ข้อมูลจำลองเท่านั้น ไม่ใช่ระบบที่หน่วยงานราชการรับรองอย่างเป็นทางการ';
+  const AGENCY = /สิงห์บุรี|ตรวจเงินแผ่นดิน|ผตจ|สตจ|นายประยุทธ|SAO Digital Audit/;
   const go = async (h) => { await page.goto(base + '#/' + h); await page.waitForTimeout(700); };
   const ack = async () => { await page.waitForTimeout(500); if (await page.getByTestId('ack-privacy').count()) { await page.getByTestId('ack-privacy').click(); await page.waitForTimeout(500); } };
   const logout = async () => { await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('sb-') || k === 'pksa.vipdemo.v1.session') localStorage.removeItem(k); }); await page.goto(base); await page.waitForTimeout(500); };
@@ -59,8 +61,15 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   ok(await page.getByTestId('vip-expires').count() === 1, 'แถบแสดงวันสิ้นสุดสิทธิ์: ' + await page.getByTestId('vip-expires').innerText().catch(() => '-'));
   for (const [h, name] of [['dashboard', 'Dashboard'], ['approvals', 'อนุมัติ'], ['reports', 'รายงาน'], ['leave', 'ใบลา'], ['history', 'ประวัติ'], ['corrections', 'คำขอแก้ไข'], ['hr', 'งานบุคคล'], ['admin', 'ตั้งค่า/บุคลากร'], ['ot', 'OT'], ['account', 'บัญชี']]) {
     await go(h); await banner(name);
-    ok(!/เกิดข้อผิดพลาด|Unexpected Application Error/.test(await page.locator('body').innerText()), `หน้า ${name} ไม่ error`);
+    const body = await page.locator('body').innerText();
+    ok(!/เกิดข้อผิดพลาด|Unexpected Application Error/.test(body), `หน้า ${name} ไม่ error`);
+    ok(!AGENCY.test(body), `หน้า ${name} ไม่มีชื่อหน่วยงาน/ตำแหน่งราชการจริง`);
   }
+  ok((await page.getByTestId('vip-disclaimer').innerText().catch(() => '')) === DISC && /Prayut Iamsroy/.test(await page.locator('footer').innerText()), 'ส่วนท้าย: เครดิต Prayut Iamsroy + ข้อความระบบทดลองส่วนบุคคล');
+  await go('account');
+  ok((await page.getByTestId('vip-about').innerText().catch(() => '')).includes(DISC), 'หน้าเกี่ยวกับโปรแกรม: Public Synthetic Demo + ข้อความระบบทดลองส่วนบุคคล');
+  await page.goto(base + 'manual.html'); await page.waitForTimeout(500);
+  { const m = await page.locator('body').innerText(); ok(m.includes(DISC) && /Prayut Iamsroy/.test(m) && !AGENCY.test(m), 'คู่มือ: มีข้อความระบบทดลองส่วนบุคคล + เครดิต · ไม่มีชื่อหน่วยงานจริง'); }
   await go('dashboard');
   const dash = await page.locator('main').innerText();
   ok(/DEMO-001|กานดา/.test(dash) && !/หน่วยงานอื่น/.test(dash), 'Dashboard: มีบุคลากรจำลอง ไม่มีข้อมูลหน่วยงานอื่น');
@@ -89,6 +98,7 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   ok(/VIP_LOGIN/.test(adm) && /ATTENDANCE_RECORDED/.test(adm), 'Audit Log ของ Demo บันทึกการเข้าใช้/ลงเวลา');
   ok(await page.locator('table input[type=checkbox]').count() === 0, 'ตารางบุคลากรไม่มีตัวเลือกกำหนดสิทธิ์ (ไม่มีเมนูผู้ดูแลระบบ)');
   await page.getByRole('button', { name: 'บันทึกการตั้งค่า' }).click(); await page.waitForTimeout(700);
+  ok(/ปิดในระบบทดลอง ไม่ส่งพิกัดออกภายนอก ไม่ใช่ระบบขัดข้อง/.test(await page.getByTestId('vip-geocode-off').innerText().catch(() => '')), 'ตั้งค่า: ค้นชื่อสถานที่แจ้งว่าปิดในระบบทดลอง (ไม่ใช่ระบบขัดข้อง)');
   ok(/VIP_FORBIDDEN|เปลี่ยนค่าระบบไม่ได้/.test(await page.locator('main').innerText()), 'กดบันทึกค่าระบบ → ถูกปฏิเสธ (VIP_FORBIDDEN)');
   await page.screenshot({ path: `${S}/vip-5-admin.png`, fullPage: true });
 

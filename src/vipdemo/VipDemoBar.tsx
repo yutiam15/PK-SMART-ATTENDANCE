@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/session';
 import { sb } from '../lib/supabase';
+import { VIP_DISCLAIMER } from '../branding';
 import { DEMO_BANNER, REVOKED_EVENT, VIP_PERSONAS, demoAddStaff, demoEvidence, getSession, resetDemo } from './backend';
 
 const thai = (iso: string) => new Date(iso).toLocaleString('th-TH', { timeZone: 'Asia/Bangkok', dateStyle: 'long', timeStyle: 'short' });
@@ -30,9 +31,9 @@ export function VipDemoBar() {
     <div role="note" data-testid="vip-demo-bar" className="vip-demo-bar" style={{ background: '#9a3412', color: '#fff', padding: '8px 10px', fontSize: 14, lineHeight: 1.5 }}>
       <b data-testid="vip-demo-banner" style={{ fontSize: 15 }}>{DEMO_BANNER}</b>
       <div style={{ fontSize: 13 }}>
-        VIP Demo สำหรับผู้อำนวยการที่ได้รับเชิญ · ไม่เชื่อมต่อระบบจริง · ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น
+        Public Synthetic Demo — {VIP_DISCLAIMER} · ไม่เชื่อมต่อระบบจริง · ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น · รหัสเชิญเป็นเพียงตัวกรองการใช้งานในเบราว์เซอร์ ไม่ใช่การควบคุมสิทธิ์
         {ended && <div role="alert" data-testid="vip-ended" style={{ fontWeight: 700 }}>สิทธิ์ทดลองหมดอายุหรือถูกเพิกถอนโดยเจ้าของโครงการ — ออกจากระบบแล้ว</div>}
-        {se && <> · สิทธิ์ทดลองถึง <b data-testid="vip-expires">{thai(se.grant.expires_at)}</b></>}{' '}
+        {se && <> · รหัสเชิญใช้ได้ถึง <b data-testid="vip-expires">{thai(se.grant.expires_at)}</b></>}{' '}
         <button type="button" className="btn small secondary" onClick={() => setOpen(!open)} style={{ marginLeft: 4 }}>{open ? 'ปิด' : 'เครื่องมือระบบทดลอง'}</button>
       </div>
       {open && (

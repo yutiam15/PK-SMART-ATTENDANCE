@@ -23,6 +23,17 @@ const h = r(`${o}/index.html`, "utf8").replace(/<title>/, "<title>[ระบบ�
   .replace(/<meta name="theme-color" content="[^"]*"/, "<meta name=\"theme-color\" content=\"#9A3412\"");
 w(`${o}/index.html`, h);
 rmSync(`${o}/install.html`, { force: true });  // หน้าคู่มือติดตั้งของระบบจริง ไม่ใช้ใน Demo
+// คู่มือ: ตัดชื่อหน่วยงาน/จังหวัดจริง · เพิ่มข้อความระบบทดลองส่วนบุคคล + เครดิตผู้พัฒนา (คำสั่ง Pre-Push Security Gate ข้อ 1)
+const DISC = "ระบบทดลองส่วนบุคคล ใช้ข้อมูลจำลองเท่านั้น ไม่ใช่ระบบที่หน่วยงานราชการรับรองอย่างเป็นทางการ";
+let man = r(`${o}/manual.html`, "utf8")
+  .replaceAll("สำนักตรวจเงินแผ่นดินจังหวัดสิงห์บุรี", "หน่วยงานตัวอย่าง (สมมติ)")
+  .replaceAll("ในจังหวัดสิงห์บุรี (นอกสำนักงาน)", "ในพื้นที่ตัวอย่าง (นอกสำนักงาน)")
+  .replaceAll("นอกจังหวัดสิงห์บุรี", "นอกพื้นที่ตัวอย่าง")
+  .replace(/<title>/, "<title>[ระบบทดลอง ข้อมูลจำลอง] ")
+  .replace(/<body([^>]*)>/, `<body$1>\n<div role="note" style="background:#9a3412;color:#fff;padding:8px 12px;font-weight:700">ระบบทดลอง — ข้อมูลจำลอง ไม่ใช่ข้อมูลการปฏิบัติราชการจริง<br><span style="font-weight:400">Public Synthetic Demo · ${DISC}</span></div>`)
+  .replace(/<\/footer>/, `<p>พัฒนาโดย Prayut Iamsroy · ${DISC}</p></footer>`);
+for (const bad of ["สิงห์บุรี", "ตรวจเงินแผ่นดิน", "ผตจ", "สตจ", "นายประยุทธ"]) if (man.includes(bad)) { console.error(`manual.html ยังมี "${bad}"`); process.exit(1); }
+w(`${o}/manual.html`, man);
 console.log("OK: แยก cache/manifest/title ของ VIP Demo แล้ว");
 '
 node scripts/vipdemo-grant.mjs check "$GRANTS"

@@ -65,6 +65,8 @@ export const recordAttendance = (a: RecordArgs) =>
 
 /** ชื่อพื้นที่จาก Reverse Geocoding (ส่งเฉพาะพิกัด ไม่ส่งข้อมูลบุคคล) — ล้มเหลวได้โดยไม่กระทบการลงเวลา */
 export async function reverseGeocode(lat: number, lng: number, signal?: AbortSignal): Promise<string | null> {
+  // VIP Demo: ไม่ค้นชื่อสถานที่จากบริการภายนอก (CSP บล็อกอยู่แล้ว) — แสดงข้อความคงที่แทน ไม่ให้เข้าใจว่าระบบขัดข้อง
+  if (import.meta.env.VITE_APP_ENV === 'vipdemo') return 'ไม่แสดงชื่อสถานที่ในระบบทดลอง (พิกัดจำลอง)';
   try {
     const u = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&accept-language=th&lat=${lat.toFixed(5)}&lon=${lng.toFixed(5)}`;
     const r = await fetch(u, { signal, referrerPolicy: 'no-referrer', credentials: 'omit' });

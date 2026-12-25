@@ -22,7 +22,7 @@ function MapInner({ points = [], offices = [], province, height }: {
     const group = L.featureGroup().addTo(map);
     if (province) {
       L.geoJSON(province as any, { style: { color: '#C5A05C', weight: 2, fill: true, fillOpacity: 0.04, dashArray: '6 4' } })
-        .bindTooltip('ขอบเขตจังหวัดสิงห์บุรี').addTo(map);
+        .bindTooltip(import.meta.env.VITE_APP_ENV === 'vipdemo' ? 'ขอบเขตพื้นที่ตัวอย่าง' : 'ขอบเขตจังหวัดสิงห์บุรี').addTo(map);
     }
     for (const o of offices) {
       const c = o.is_confirmed === false ? '#BD932D' : '#278761';

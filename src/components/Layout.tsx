@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { BRAND } from '../branding';
+import { BRAND, VIP_DISCLAIMER } from '../branding';
 import { useAuth } from '../lib/session';
 import { useOnline } from '../lib/useOnline';
 import { appEnv } from '../lib/supabase';
@@ -33,7 +33,9 @@ export function Footer() {
   return (
     <footer className="footer">
       <div><b>{BRAND.appName}</b> v{__APP_VERSION__} ({__BUILD_ID__}) · {BRAND.concept}</div>
-      <div>{BRAND.organization} · พัฒนาโดย {BRAND.developer}</div>
+      {import.meta.env.VITE_APP_ENV === 'vipdemo'
+        ? <><div>พัฒนาโดย {BRAND.developer}</div><div data-testid="vip-disclaimer">{VIP_DISCLAIMER}</div></>
+        : <div>{BRAND.organization} · พัฒนาโดย {BRAND.developer}</div>}
       <div><a href={`${import.meta.env.BASE_URL}manual.html`} data-testid="footer-manual">คู่มือการใช้งาน</a></div>
       <div>แผนที่ © ผู้ร่วมให้ข้อมูล OpenStreetMap · ขอบเขตจังหวัด: geoBoundaries (ODbL)</div>
     </footer>
