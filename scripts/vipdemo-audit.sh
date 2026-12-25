@@ -43,4 +43,8 @@ n=$(grep -rlaF 'nominatim' "$O" | wc -l); echo "nominatim (ค้นชื่อ
 echo "## 15 Service Worker"
 grep -qaE 'https?://' "$O/sw.js" && bad "sw.js มี URL ภายนอก" || echo "sw.js ไม่มี URL ภายนอก · cache เฉพาะ origin เดียวกัน"
 grep -qaE 'importScripts' "$O/sw.js" && bad "sw.js โหลดสคริปต์ภายนอก" || echo "sw.js ไม่มี importScripts"
+echo "## 16 ภาพไอคอน/โลโก้ (ภาพของระบบจริงมีชื่อหน่วยงานในภาพ — ต้องเป็นภาพ Demo ที่ปิดแถบแล้ว)"
+for f in "$O"/icons/* "$O/pk-favicon.png"; do n=$(basename "$f")
+  [ -f "vipdemo/icons/$n" ] && cmp -s "$f" "vipdemo/icons/$n" && echo "$n = vipdemo/icons (SYNTHETIC DEMO)" || bad "$n ไม่ใช่ภาพของ Demo"; done
+[ "$(grep -rlaF 'data:image' "$O"/*.html | wc -l)" = 0 ] && echo "ไม่มีภาพฝังใน HTML" || bad "มีภาพฝังใน HTML (ตรวจด้วยตา)"
 [ $FAIL = 0 ] && echo "RESULT: PASS" || { echo "RESULT: FAIL"; exit 1; }

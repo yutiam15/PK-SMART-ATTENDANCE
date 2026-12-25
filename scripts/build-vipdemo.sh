@@ -36,6 +36,8 @@ for (const bad of ["สิงห์บุรี", "ตรวจเงินแ�
 w(`${o}/manual.html`, man);
 console.log("OK: แยก cache/manifest/title ของ VIP Demo แล้ว");
 '
+# ไอคอน/โลโก้ของ Demo: ภาพของระบบจริงมีชื่อหน่วยงานราชการในแถบล่าง → ใช้ภาพที่ปิดแถบแล้ว (scripts/vipdemo-icons.py)
+for f in vipdemo/icons/pk-*.png vipdemo/icons/pk-*.webp; do n=$(basename "$f"); if [ "$n" = pk-favicon.png ]; then cp "$f" "$OUT/$n"; else cp "$f" "$OUT/icons/$n"; fi; done
 node scripts/vipdemo-grant.mjs check "$GRANTS"
 cp "$GRANTS" "$OUT/vip-grants.json"
 node scripts/scan-secrets.mjs "$OUT"
