@@ -109,7 +109,9 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   await page.clock.setSystemTime(Date.now());
   await logout();
   // ไฟล์สิทธิ์ (vip-grants.json) ถูกแก้: เพิกถอน / หมดอายุ / ปิดทั้งระบบ → เข้าใหม่ไม่ได้
-  const grantsAs = async (f) => { await page.unroute(/vip-grants\.json/); await page.route(/vip-grants\.json/, async (r) => { const res = await r.fetch(); const j = await res.json(); f(j); await r.fulfill({ json: j }); }); };
+  // ไฟล์สิทธิ์ต้นฉบับอ่านผ่านเบราว์เซอร์ (ใช้เครือข่ายเดียวกับหน้าเว็บ) แล้วตอบกลับฉบับที่แก้ — ไม่แก้ไฟล์บนเว็บไซต์
+  const original = await page.evaluate(async (u) => (await fetch(u + 'vip-grants.json?t=' + Date.now(), { cache: 'no-store' })).text(), base);
+  const grantsAs = async (f) => { await page.unroute(/vip-grants\.json/); await page.route(/vip-grants\.json/, async (r) => { const j = JSON.parse(original); f(j); await r.fulfill({ json: j }); }); };
   for (const [name, f, re] of [
     ['เพิกถอนรหัส', (j) => j.grants.forEach((g) => { g.revoked_at = new Date().toISOString(); }), /เพิกถอน/],
     ['รหัสหมดอายุ', (j) => j.grants.forEach((g) => { g.issued_at = new Date(Date.now() - 31 * 864e5).toISOString(); g.expires_at = new Date(Date.now() - 864e5).toISOString(); }), /หมดอายุ/],
