@@ -1,5 +1,5 @@
 // แถบระบบทดลอง VIP (เฉพาะ build VIP Demo): แสดงทุกหน้า · ระบุชัดว่าเป็นข้อมูลจำลอง · วันสิ้นสุดสิทธิ์ · เครื่องมือข้อมูลตัวอย่าง
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/session';
 import { sb } from '../lib/supabase';
 import { VIP_DISCLAIMER } from '../branding';
@@ -27,17 +27,29 @@ export function VipDemoBar() {
   const ended = !status && sessionStorage.getItem('pksa-vipdemo-ended') === '1';
   const isDir = se ? VIP_PERSONAS[se.email]?.vipRole === 'VIP_DIRECTOR' : false;
   const build = `${__APP_VERSION__}+${__BUILD_ID__}`;
+  // D3: แถบติดขอบบนตลอดการเลื่อนหน้า · แถบหัวแอป (sticky) เลื่อนลงไปติดใต้แถบนี้ตามความสูงจริง (วัดด้วย ResizeObserver)
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = bar.current; if (!el) return;
+    const root = document.documentElement; root.classList.add('vip-demo-active');
+    const set = () => root.style.setProperty('--vip-bar-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    set(); const ro = new ResizeObserver(set); ro.observe(el);
+    return () => { ro.disconnect(); root.classList.remove('vip-demo-active'); root.style.removeProperty('--vip-bar-h'); };
+  }, []);
   return (
-    <div role="note" data-testid="vip-demo-bar" className="vip-demo-bar" style={{ background: '#9a3412', color: '#fff', padding: '8px 10px', fontSize: 14, lineHeight: 1.5 }}>
-      <b data-testid="vip-demo-banner" style={{ fontSize: 15 }}>{DEMO_BANNER}</b>
-      <div style={{ fontSize: 13 }}>
-        Public Synthetic Demo — {VIP_DISCLAIMER} · ไม่เชื่อมต่อระบบจริง · ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น · รหัสเชิญเป็นเพียงตัวกรองการใช้งานในเบราว์เซอร์ ไม่ใช่การควบคุมสิทธิ์
-        {ended && <div role="alert" data-testid="vip-ended" style={{ fontWeight: 700 }}>สิทธิ์ทดลองหมดอายุหรือถูกเพิกถอนโดยเจ้าของโครงการ — ออกจากระบบแล้ว</div>}
-        {se && <> · รหัสเชิญใช้ได้ถึง <b data-testid="vip-expires">{thai(se.grant.expires_at)}</b></>}{' '}
-        <button type="button" className="btn small secondary" onClick={() => setOpen(!open)} style={{ marginLeft: 4 }}>{open ? 'ปิด' : 'เครื่องมือระบบทดลอง'}</button>
+    <div ref={bar} role="note" data-testid="vip-demo-bar" className="vip-demo-bar">
+      <style>{VIP_BAR_CSS}</style>
+      <div className="vip-demo-line">
+        <b data-testid="vip-demo-banner" className="vip-demo-banner">{DEMO_BANNER}</b>
+        <button type="button" className="vip-demo-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'ปิด' : 'รายละเอียด'}</button>
       </div>
+      <div className="vip-demo-sub">
+        Public Synthetic Demo{se && <> · รหัสเชิญใช้ได้ถึง <b data-testid="vip-expires">{thai(se.grant.expires_at)}</b></>}
+      </div>
+      {ended && <div role="alert" data-testid="vip-ended" style={{ fontWeight: 700 }}>สิทธิ์ทดลองหมดอายุหรือถูกเพิกถอนโดยเจ้าของโครงการ — ออกจากระบบแล้ว</div>}
       {open && (
-        <div style={{ marginTop: 6, fontSize: 13 }}>
+        <div className="vip-demo-panel" data-testid="vip-demo-panel">
+          <div data-testid="vip-demo-disclaimer">Public Synthetic Demo — {VIP_DISCLAIMER} · ไม่เชื่อมต่อระบบจริง · ข้อมูลอยู่ในเบราว์เซอร์นี้เท่านั้น · รหัสเชิญเป็นเพียงตัวกรองการใช้งานในเบราว์เซอร์ ไม่ใช่การควบคุมสิทธิ์</div>
           <div>บัญชีทดลอง (รหัสผ่าน = รหัสเชิญที่ได้รับจากเจ้าของโครงการ):</div>
           <ul style={{ margin: '2px 0 6px 18px' }}>{Object.entries(VIP_PERSONAS).map(([e, p]) => <li key={e}><span className="mono">{e}</span> — {p.label}</li>)}</ul>
           {isDir && <button type="button" className="btn small" data-testid="vip-add-staff" onClick={() => { const n = demoAddStaff(); setMsg(n ? `เพิ่มบุคลากรตัวอย่าง ${n} แล้ว — เปิดหน้าใหม่เพื่อดูรายชื่อ` : 'ทำไม่ได้'); }}>เพิ่มบุคลากรตัวอย่าง</button>}{' '}
@@ -52,3 +64,15 @@ export function VipDemoBar() {
     </div>
   );
 }
+
+/** สไตล์ของแถบ (อยู่ใน build VIP Demo เท่านั้น · build ระบบจริงไม่มี) */
+const VIP_BAR_CSS = `
+.vip-demo-bar { position: sticky; top: 0; z-index: 1100; background: #9a3412; color: #fff; padding: calc(env(safe-area-inset-top) + 4px) 10px 4px; font-size: 13px; line-height: 1.35; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+.vip-demo-line { display: flex; align-items: center; gap: 8px; }
+.vip-demo-banner { flex: 1; min-width: 0; font-size: 14px; }
+.vip-demo-toggle { flex: none; font: inherit; font-size: 12px; font-weight: 700; color: #9a3412; background: #fff; border: 0; border-radius: 999px; padding: 4px 10px; min-height: 28px; cursor: pointer; }
+.vip-demo-sub { font-size: 12px; color: #fed7aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vip-demo-panel { margin-top: 6px; max-height: 55vh; overflow: auto; overscroll-behavior: contain; }
+.vip-demo-active .header { top: var(--vip-bar-h, 0px); padding-top: 10px; }
+@media (max-width: 480px) { .vip-demo-banner { font-size: 13px; } }
+`;

@@ -31,7 +31,7 @@ let man = r(`${o}/manual.html`, "utf8")
   .replaceAll("นอกจังหวัดสิงห์บุรี", "นอกพื้นที่ตัวอย่าง")
   .replace(/<title>/, "<title>[ระบบทดลอง ข้อมูลจำลอง] ")
   .replace(/ · <a href="install\.html">[^<]*<\/a>/g, "")   // Demo ไม่มีหน้า install.html (ไม่ให้เป็นลิงก์เสีย)
-  .replace(/<body([^>]*)>/, `<body$1>\n<div role="note" style="background:#9a3412;color:#fff;padding:8px 12px;font-weight:700">ระบบทดลอง — ข้อมูลจำลอง ไม่ใช่ข้อมูลการปฏิบัติราชการจริง<br><span style="font-weight:400">Public Synthetic Demo · ${DISC}</span></div>`)
+  .replace(/<body([^>]*)>/, `<body$1>\n<div role="note" style="position:sticky;top:0;z-index:10;background:#9a3412;color:#fff;padding:8px 12px;font-weight:700">ระบบทดลอง — ข้อมูลจำลอง ไม่ใช่ข้อมูลการปฏิบัติราชการจริง<br><span style="font-weight:400">Public Synthetic Demo · ${DISC}</span></div>`)
   .replace(/<\/footer>/, `<p>พัฒนาโดย Prayut Iamsroy · ${DISC}</p></footer>`);
 for (const bad of ["สิงห์บุรี", "ตรวจเงินแผ่นดิน", "ผตจ", "สตจ", "นายประยุทธ"]) if (man.includes(bad)) { console.error(`manual.html ยังมี "${bad}"`); process.exit(1); }
 w(`${o}/manual.html`, man);

@@ -37,7 +37,7 @@ function NotConfigured() {
 }
 
 function Guard({ when, children }: { when: boolean; children: ReactNode }) {
-  return when ? <>{children}</> : <section className="card"><h1>ไม่มีสิทธิ์เข้าถึงหน้านี้</h1><p>สิทธิ์ถูกตรวจสอบที่ฐานข้อมูลด้วย หากท่านควรมีสิทธิ์ กรุณาติดต่อผู้ดูแลระบบ</p></section>;
+  return when ? <>{children}</> : <section className="card"><h1>ไม่มีสิทธิ์เข้าถึงหน้านี้</h1><p>{import.meta.env.VITE_APP_ENV === 'vipdemo' ? 'บัญชีทดลองนี้ไม่มีสิทธิ์เปิดหน้านี้ (ระบบทดลองตรวจสิทธิ์ในเบราว์เซอร์ด้วยข้อมูลจำลอง) — ลองเข้าด้วยบัญชีผู้อำนวยการทดลองเพื่อดูหน้าผู้บริหาร' : 'สิทธิ์ถูกตรวจสอบที่ฐานข้อมูลด้วย หากท่านควรมีสิทธิ์ กรุณาติดต่อผู้ดูแลระบบ'}</p></section>;
 }
 
 function Routed() {

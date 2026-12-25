@@ -53,6 +53,9 @@ const ok = (cond, m) => { console.log(`${cond ? 'PASS' : 'FAIL'} ${m}`); if (!co
   await page.getByTestId('receipt').waitFor({ timeout: 15000 }).catch(() => {});
   ok(await page.getByTestId('receipt').count() > 0, 'ลงเวลาเข้า (ข้อมูลจำลอง) สำเร็จ · ' + (await page.getByTestId('receipt-ref').innerText().catch(() => '-')));
   await page.screenshot({ path: `${S}/vip-1-checkin.png` });
+  await go('admin');   // D4: บัญชีบุคลากรเปิดหน้าผู้ดูแล → ข้อความของระบบทดลอง (ไม่อ้างการตรวจที่ฐานข้อมูล)
+  { const t = await page.locator('main').innerText(); ok(/ไม่มีสิทธิ์เข้าถึงหน้านี้/.test(t) && /ระบบทดลองตรวจสิทธิ์ในเบราว์เซอร์ด้วยข้อมูลจำลอง/.test(t) && !/ตรวจสอบที่ฐานข้อมูล/.test(t), 'บัญชีบุคลากรเปิดหน้าผู้ดูแล → ปฏิเสธ พร้อมข้อความของระบบทดลอง (D4)'); }
+  await go('');
   await logout();
 
   // ฝั่งผู้อำนวยการ VIP
