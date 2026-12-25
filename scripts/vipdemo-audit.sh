@@ -21,6 +21,7 @@ grep -o '"name": "[^"]*"\|"short_name": "[^"]*"\|"theme_color": "[^"]*"' "$O/man
 grep -q 'ระบบทดลอง' "$O/manifest.webmanifest" || bad "manifest ไม่ระบุระบบทดลอง"
 echo "## 8 robots.txt"; cat "$O/robots.txt"; grep -q 'Disallow: /' "$O/robots.txt" || bad robots
 [ ! -e "$O/install.html" ] && echo "install.html (คู่มือระบบจริง): ไม่มี" || bad "มี install.html"
+[ "$(grep -rlaF 'install.html' "$O" | wc -l)" = 0 ] && echo "ไม่มีลิงก์ไปหน้าที่ตัดออก (install.html)" || bad "มีลิงก์ไป install.html"
 echo "## 9 ไฟล์สิทธิ์ทดลอง (hash เท่านั้น ไม่มีรหัสจริง)"; node scripts/vipdemo-grant.mjs check "$O/vip-grants.json" || bad "vip-grants.json"
 grep -qE '"code"|"password"' "$O/vip-grants.json" && bad "vip-grants.json มีฟิลด์รหัส" || echo "ไม่มีฟิลด์ code/password"
 echo "## 10 ข้อความระบบทดลองในโค้ด"; grep -qaF 'ระบบทดลอง — ข้อมูลจำลอง ไม่ใช่ข้อมูลการปฏิบัติราชการจริง' "$O"/assets/*.js && echo "พบข้อความระบบทดลอง" || bad "ไม่พบข้อความระบบทดลอง"
