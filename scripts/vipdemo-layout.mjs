@@ -33,6 +33,28 @@ for (const [name, vp, mobile] of [['S25 Ultra แนวตั้ง 384×832', {
       ok(m.barH <= Math.max(64, m.vh * 0.15), `${label}: แถบสูง ${Math.round(m.barH)} px ≤ 15% ของจอ (${m.vh} px) หรือ ≤ 64 px`);
     }
   }
+  // D5: เลื่อนโฟกัสด้วยคีย์บอร์ด (Shift+Tab จากท้ายหน้า · Tab จากต้นหน้า) — ช่อง/ปุ่มที่โฟกัสต้องไม่ถูกแถบระบบทดลอง/แถบหัวแอปบัง
+  for (const h of ['dashboard', 'reports', 'admin', 'leave']) {
+    for (const [key, start] of [['Shift+Tab', 100000], ['Tab', 0]]) {
+      await page.goto(base + '#/' + h); await page.waitForTimeout(900); await page.evaluate((v) => scrollTo(0, v), start); await page.waitForTimeout(200);
+      let n = 0; const bad = [];
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press(key); await page.waitForTimeout(30);
+        const v = await page.evaluate(() => {
+          const e = document.activeElement; if (!e || e === document.body || e.closest('[data-testid=vip-demo-bar], .header')) return null;
+          const r = e.getBoundingClientRect(); if (!r.width || !r.height) return null;
+          const hb = document.querySelector('.header').getBoundingClientRect().bottom;
+          const at = document.elementFromPoint(Math.min(Math.max(r.left + r.width / 2, 1), innerWidth - 1), Math.min(Math.max(r.top + Math.min(r.height / 2, 10), 1), innerHeight - 1));
+          const covered = !!at?.closest('[data-testid=vip-demo-bar], .header');
+          // เกณฑ์ D5: ขอบบนของช่องไม่อยู่ใต้แถบ · ช่องที่สูงเกินพื้นที่จอ (เช่น ตารางเลื่อนได้) ต้องมองเห็นบางส่วนใต้แถบ · ขอบล่างจอไม่ใช่ประเด็น D5
+          const tall = r.height > innerHeight - hb;
+          return { ok: tall ? r.bottom > hb + 24 && r.top < innerHeight : r.top >= hb - 1 && !covered, d: `${e.tagName} ${(e.innerText || e.getAttribute('aria-label') || e.getAttribute('name') || '').replace(/\s+/g, ' ').slice(0, 20)} top ${Math.round(r.top)} < ${Math.round(hb)}` };
+        });
+        if (!v) continue; n++; if (!v.ok) bad.push(v.d);
+      }
+      ok(n > 0 && bad.length === 0, `${name} · #/${h}: ${key} ${n} ช่อง — ช่องที่โฟกัสไม่ถูกแถบบัง (D5)${bad.length ? ' · บัง: ' + [...new Set(bad)].slice(0, 3).join(' | ') : ''}`);
+    }
+  }
   await page.goto(base + '#/dashboard'); await page.waitForTimeout(900); await page.evaluate(() => scrollTo(0, 900)); await page.waitForTimeout(300);
   await page.screenshot({ path: `${S}/d3-${vp.width}x${vp.height}-scrolled.png` });
   await page.getByRole('button', { name: 'รายละเอียด' }).click(); await page.waitForTimeout(300);

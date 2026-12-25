@@ -28,13 +28,22 @@ export function VipDemoBar() {
   const isDir = se ? VIP_PERSONAS[se.email]?.vipRole === 'VIP_DIRECTOR' : false;
   const build = `${__APP_VERSION__}+${__BUILD_ID__}`;
   // D3: แถบติดขอบบนตลอดการเลื่อนหน้า · แถบหัวแอป (sticky) เลื่อนลงไปติดใต้แถบนี้ตามความสูงจริง (วัดด้วย ResizeObserver)
+  // D5: วัดความสูงแถบหัวแอปด้วย → scroll-padding-top ให้เบราว์เซอร์เลื่อนช่องที่โฟกัส (Tab/ปุ่มถัดไป) มาอยู่ใต้แถบทั้งสอง ไม่ถูกบัง
   const bar = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = bar.current; if (!el) return;
     const root = document.documentElement; root.classList.add('vip-demo-active');
-    const set = () => root.style.setProperty('--vip-bar-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
-    set(); const ro = new ResizeObserver(set); ro.observe(el);
-    return () => { ro.disconnect(); root.classList.remove('vip-demo-active'); root.style.removeProperty('--vip-bar-h'); };
+    let header: Element | null = null;
+    const set = () => {
+      root.style.setProperty('--vip-bar-h', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+      const h = document.querySelector('.header');
+      if (h !== header) { if (header) ro.unobserve(header); header = h; if (h) ro.observe(h); }
+      root.style.setProperty('--vip-header-h', `${h ? Math.ceil(h.getBoundingClientRect().height) : 0}px`);
+    };
+    const ro = new ResizeObserver(set); ro.observe(el);
+    const mo = new MutationObserver(set); mo.observe(document.body, { childList: true, subtree: true });   // แถบหัวแอปถูกสร้างใหม่เมื่อเข้า/ออกจากระบบ
+    set();
+    return () => { ro.disconnect(); mo.disconnect(); root.classList.remove('vip-demo-active'); root.style.removeProperty('--vip-bar-h'); root.style.removeProperty('--vip-header-h'); };
   }, []);
   return (
     <div ref={bar} role="note" data-testid="vip-demo-bar" className="vip-demo-bar">
@@ -74,5 +83,6 @@ const VIP_BAR_CSS = `
 .vip-demo-sub { font-size: 12px; color: #fed7aa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vip-demo-panel { margin-top: 6px; max-height: 55vh; overflow: auto; overscroll-behavior: contain; }
 .vip-demo-active .header { top: var(--vip-bar-h, 0px); padding-top: 10px; }
+html.vip-demo-active { scroll-padding-top: calc(var(--vip-bar-h, 0px) + var(--vip-header-h, 0px) + 24px); scroll-padding-bottom: 8px; }
 @media (max-width: 480px) { .vip-demo-banner { font-size: 13px; } }
 `;
